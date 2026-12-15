@@ -1,0 +1,48 @@
+// World persistence. Today: one JSON file per world on disk.
+// The WorldStore interface is the seam to swap in PostgreSQL / Firestore / object storage later.
+import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+
+export interface SavedWorld {
+  id: string;
+  code: string;
+  name: string;
+  owner: string;
+  members: string[];
+  w: number;
+  h: number;
+  tiles: number[];
+  /** last known position per user id */
+  positions: Record<string, { x: number; y: number }>;
+  created: number;
+}
+
+export interface WorldStore {
+  list(): Promise<SavedWorld[]>;
+  save(world: SavedWorld): Promise<void>;
+}
+
+export class FileWorldStore implements WorldStore {
+  constructor(private dir: string) {}
+
+  async list(): Promise<SavedWorld[]> {
+    await mkdir(this.dir, { recursive: true });
+    const out: SavedWorld[] = [];
+    for (const f of await readdir(this.dir)) {
+      if (!f.endsWith(".json")) continue;
+      try {
+        out.push(JSON.parse(await readFile(join(this.dir, f), "utf8")));
+      } catch (e) {
+        console.error("Skipping unreadable world file", f, e);
+      }
+    }
+    return out;
+  }
+
+  async save(world: SavedWorld): Promise<void> {
+    await mkdir(this.dir, { recursive: true });
+    const file = join(this.dir, `${world.id}.json`);
+    await writeFile(file + ".tmp", JSON.stringify(world)); // write-then-rename: no half-written saves
+    await rename(file + ".tmp", file);
+  }
+}

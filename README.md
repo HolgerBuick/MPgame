@@ -1,0 +1,40 @@
+# MPgame
+
+Small private 2D multiplayer worlds (2–8 players each), playable in a phone or PC browser.
+
+## Run it
+
+```bash
+npm install
+npm run dev:server     # game server on :3000
+npm run dev:client     # client on http://localhost:5173 (proxies to :3000)
+```
+
+Or one process: `npm run build && npm start`, then open http://localhost:3000.
+
+Open two browser tabs, log in with different names, create a world in one, and join with its code in the other.
+Controls: WASD / arrows (on-screen d-pad on touch), click or tap a tile to place the selected tile (click again to clear it).
+
+## Layout
+
+| Folder | What it is |
+|---|---|
+| `shared/` | Constants, tile table, network message types (used by both sides) |
+| `server/` | Node + `ws`. `manager.ts` starts/stops worlds, `world.ts` is the authoritative simulation, `store.ts` persists worlds |
+| `client/` | Phaser 3 + Vite, TypeScript |
+
+## Design
+
+- **One world = one small simulation**, capped at `MAX_PLAYERS_PER_WORLD`. A world only runs in memory while players are in it; when empty it is saved and unloaded.
+- **Server authoritative:** clients send inputs; the server moves players, checks collisions and reach, and rejects bad edits.
+- **Area of interest:** each client is only sent players within `INTEREST_RADIUS`.
+- Worlds are saved as JSON files under `data/worlds/` (`DATA_DIR` to change).
+
+## Known placeholders (to replace next)
+
+- **Login** is a guest name plus an HMAC token (`server/src/auth.ts`). Swap in Firebase Auth or similar and verify its token in `verifyToken`. Set `AUTH_SECRET` in production.
+- **Storage:** `FileWorldStore` implements `WorldStore`; swap for PostgreSQL/Firestore/object storage to run more than one server.
+- **Scaling out:** with one server process, worlds live in that process. For many servers, add a router that assigns each world to one server (the world manager is the seam).
+- **Protocol** is JSON; move to a binary format when bandwidth matters.
+- Client does no prediction, only smoothing, so movement has a little latency.
+- No rate limiting yet.
