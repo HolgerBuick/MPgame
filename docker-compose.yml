@@ -1,0 +1,27 @@
+# Production setup: game server + Caddy (automatic HTTPS).
+# Needs a .env file next to this one (see .env.example).
+services:
+  game:
+    build: .
+    restart: unless-stopped
+    environment:
+      AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET in .env}
+    volumes:
+      - worlds:/data
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on: [game]
+
+volumes:
+  worlds:
+  caddy_data:

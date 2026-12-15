@@ -48,3 +48,15 @@ Controls: WASD / arrows (on-screen d-pad on touch), click or tap a tile to place
 
 Stop the codespace when done to save your free hours. Server log: `/tmp/mpgame-server.log`.
 Restart the server manually with `bash .devcontainer/start.sh`.
+
+## Deploy on your own server (VPS with Docker)
+
+1. Rent a small Linux VPS (Ubuntu 24.04). Point a DNS **A record** of your (sub)domain to its IP address.
+2. On the server: `curl -fsSL https://get.docker.com | sh`
+3. `git clone https://github.com/HolgerBuick/MPgame && cd MPgame && git checkout <branch>`
+4. `cp .env.example .env`, then edit it: set `DOMAIN` and `AUTH_SECRET` (`openssl rand -hex 32`).
+5. `docker compose up -d --build`. Caddy gets the HTTPS certificate automatically; open `https://<DOMAIN>`.
+
+Update later: `git pull && docker compose up -d --build`. Worlds live in the `worlds` Docker volume.
+Back up: `docker run --rm -v mpgame_worlds:/d -v $PWD:/b alpine tar czf /b/worlds.tgz -C /d .`
+Open only ports 22, 80 and 443 in the VPS firewall.
