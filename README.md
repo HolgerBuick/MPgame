@@ -38,3 +38,13 @@ Controls: WASD / arrows (on-screen d-pad on touch), click or tap a tile to place
 - **Protocol** is JSON; move to a binary format when bandwidth matters.
 - Client does no prediction, only smoothing, so movement has a little latency.
 - No rate limiting yet.
+
+## Try it from a phone with GitHub Codespaces
+
+1. Open the repo on github.com, tap **Code → Codespaces → Create codespace on branch** (pick the working branch).
+2. Wait until it has started. `.devcontainer/` installs everything and starts the server on port 3000.
+3. Open the **Ports** tab, and open the forwarded address of port 3000 in a browser. That is the game.
+4. To let friends join, set the port's visibility to **Public** in the Ports tab, and share the address.
+
+Stop the codespace when done to save your free hours. Server log: `/tmp/mpgame-server.log`.
+Restart the server manually with `bash .devcontainer/start.sh`.
