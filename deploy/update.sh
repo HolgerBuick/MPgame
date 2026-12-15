@@ -10,5 +10,8 @@ if [ "$(git rev-parse HEAD)" != "$(git rev-parse '@{u}')" ]; then
   echo "$(date -Is) updating to $(git rev-parse --short '@{u}')"
   git merge -q --ff-only '@{u}'
   docker compose up -d --build
+  # Free disk space: old image layers and build cache older than 2 days. Never touches volumes (the worlds).
+  docker image prune -f > /dev/null || true
+  docker builder prune -f --filter "until=48h" > /dev/null || true
   echo "$(date -Is) done"
 fi
