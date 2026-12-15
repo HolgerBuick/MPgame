@@ -12,6 +12,10 @@ export interface SavedWorld {
   w: number;
   h: number;
   tiles: number[];
+  /** growing crops by tile index */
+  crops: Record<string, { type: string; at: number }>;
+  /** items per user id (each world has its own inventories) */
+  inventories: Record<string, Record<string, number>>;
   /** last known position per user id */
   positions: Record<string, { x: number; y: number }>;
   created: number;

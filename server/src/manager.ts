@@ -19,7 +19,11 @@ export class WorldManager {
   }
 
   async load() {
-    for (const w of await this.store.list()) this.worlds.set(w.id, w);
+    for (const w of await this.store.list()) {
+      w.crops ??= {}; // worlds saved by older versions lack these fields
+      w.inventories ??= {};
+      this.worlds.set(w.id, w);
+    }
     console.log(`Loaded ${this.worlds.size} world(s)`);
   }
 
@@ -37,7 +41,7 @@ export class WorldManager {
       id, code, owner: owner.id, members: [owner.id],
       name: name.trim().slice(0, 32) || `${owner.name}'s world`,
       w: WORLD_W, h: WORLD_H, tiles: generateWorld(randomBytes(4).readUInt32LE()),
-      positions: {}, created: Date.now(),
+      crops: {}, inventories: {}, positions: {}, created: Date.now(),
     };
     this.worlds.set(id, w);
     await this.store.save(w);

@@ -18,13 +18,21 @@
     .row button { min-width: 0; }
     #worlds { display: flex; flex-direction: column; gap: 6px; max-height: 30vh; overflow: auto; }
     #msg { color: #ff8b8b; min-height: 1.2em; }
-    #hud { position: fixed; top: 8px; left: 8px; right: 8px; display: flex; gap: 8px; align-items: center; pointer-events: none; }
-    #hud > * { pointer-events: auto; background: #000a; padding: 6px 10px; border-radius: 8px; font-size: 14px; }
-    #palette { position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; }
-    #palette button { width: 44px; height: 44px; border-radius: 8px; border: 3px solid #0008; }
-    #palette button.sel { border-color: #fff; }
     #hint { font-size: 12px !important; animation: fade 1s 8s forwards; }
     @keyframes fade { to { opacity: 0; visibility: hidden; } }
+    #hotbar { position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; }
+    #hotbar button { min-width: 52px; height: 48px; padding: 0 10px; border-radius: 8px; border: 3px solid #0008; background: #1f2631ee; color: #fff; font-size: 18px; }
+    #hotbar button.sel { border-color: #fff; }
+    #craft h3 { margin: 0 0 8px; font-size: 15px; }
+    #craftList { display: flex; flex-direction: column; gap: 6px; }
+    #craft button { font-size: 15px; padding: 10px; border-radius: 8px; border: 0; background: #3d7de0; color: #fff; text-align: left; }
+    #craft button:disabled { background: #2b3444; color: #889; }
+    #hud { position: fixed; top: 8px; left: 8px; right: 8px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; pointer-events: none; }
+    #hud .bar { display: flex; gap: 6px; align-items: center; width: 100%; }
+    #hud .bar > *, #inv { background: #000a; padding: 6px 10px; border-radius: 8px; font-size: 14px; pointer-events: auto; color: #fff; border: 0; }
+    #info { white-space: nowrap; }
+    #craftBtn { margin-left: auto; }
+    #craft { width: 100%; max-width: 420px; background: #14181ff2; border: 1px solid #3a4352; border-radius: 12px; padding: 10px; pointer-events: auto; }
     .hidden { display: none !important; }
   </style>
 </head>
@@ -45,8 +53,12 @@
     <div id="msg"></div>
   </div>
 
-  <div id="hud" class="hidden"><span id="info"></span><span id="hint">Drag the figure to move · tap to place</span><button id="leaveBtn" style="margin-left:auto;border:0;color:#fff;background:#000a">Leave</button></div>
-  <div id="palette" class="hidden"></div>
+  <div id="hud" class="hidden">
+    <div class="bar"><span id="info"></span><span id="hint">Drag the figure to move · tap a tile to use the item</span><button id="craftBtn">Craft</button><button id="leaveBtn">Leave</button></div>
+    <div id="inv"></div>
+    <div id="craft" class="hidden"><h3>Craft</h3><div id="craftList"></div></div>
+  </div>
+  <div id="hotbar" class="hidden"></div>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

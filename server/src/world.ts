@@ -1,7 +1,8 @@
 import type { WebSocket } from "ws";
 import {
-  INTEREST_RADIUS, MAX_PLAYERS_PER_WORLD, PLAYER_SPEED, REACH, TICK_RATE, TILES, WORLD_H, WORLD_W,
-  isSolid, type ClientMsg, type PlayerState, type ServerMsg,
+  CROPS, GATHER, INTEREST_RADIUS, MAX_PLAYERS_PER_WORLD, MAX_STACK, PLAYER_SPEED, RECIPES, REACH, START_ITEMS,
+  TICK_RATE, TILE, USABLE, WORLD_H, WORLD_W, isItem, isSolid,
+  type ClientMsg, type CropId, type CropState, type Inventory, type ItemId, type PlayerState, type ServerMsg,
 } from "@mpgame/shared";
 import type { SavedWorld } from "./store.js";
 import type { User } from "./auth.js";
@@ -49,8 +50,9 @@ export class World {
     this.conns.set(user.id, { user, ws, x: p.x, y: p.y, dx: 0, dy: 0 });
     if (!this.data.members.includes(user.id)) { this.data.members.push(user.id); this.dirty = true; }
 
+    const crops: CropState[] = Object.entries(this.data.crops).map(([i, c]) => ({ i: Number(i), type: c.type as CropId, at: c.at }));
     this.send(ws, {
-      t: "welcome", you: user.id,
+      t: "welcome", you: user.id, now: Date.now(), inv: this.inventory(user.id), crops,
       world: { name: this.data.name, code: this.data.code, w: WORLD_W, h: WORLD_H, tiles: this.data.tiles },
     });
     if (!this.timer) this.timer = setInterval(() => this.step(1 / TICK_RATE), 1000 / TICK_RATE);
@@ -80,21 +82,96 @@ export class World {
       const dy = Math.max(-1, Math.min(1, Number(msg.dy) || 0));
       const len = Math.hypot(dx, dy) || 1;
       c.dx = dx / Math.max(1, len); c.dy = dy / Math.max(1, len);
-    } else if (msg.t === "set") {
-      const x = Math.floor(msg.x), y = Math.floor(msg.y), tile = msg.tile;
-      if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H) return;
-      if (!Number.isInteger(tile) || tile < 0 || tile >= TILES.length) return;
-      if (Math.hypot(x + 0.5 - c.x, y + 0.5 - c.y) > REACH) return; // server enforces reach
-      if (this.data.tiles[y * WORLD_W + x] === tile) return;
-      // Don't allow walling a player in: refuse solid tiles on top of anyone.
-      if (isSolid(tile)) {
-        for (const o of this.conns.values()) {
-          if (Math.floor(o.x) === x && Math.floor(o.y) === y) return;
-        }
+    } else if (msg.t === "use") {
+      this.use(c, msg);
+    } else if (msg.t === "craft") {
+      this.craft(c, String(msg.id));
+    }
+  }
+
+  // ---- inventory ----
+  private inventory(userId: string): Inventory {
+    return (this.data.inventories[userId] ??= { ...START_ITEMS });
+  }
+  private count(c: Conn, item: ItemId) { return this.inventory(c.user.id)[item] ?? 0; }
+  private give(c: Conn, items: Inventory) {
+    const inv = this.inventory(c.user.id);
+    for (const [k, n] of Object.entries(items) as [ItemId, number][]) inv[k] = Math.min(MAX_STACK, (inv[k] ?? 0) + n);
+  }
+  private take(c: Conn, items: Inventory) {
+    const inv = this.inventory(c.user.id);
+    for (const [k, n] of Object.entries(items) as [ItemId, number][]) inv[k] = (inv[k] ?? 0) - n;
+  }
+  private sendInv(c: Conn) {
+    this.dirty = true;
+    this.send(c.ws, { t: "inv", items: { ...this.inventory(c.user.id) } });
+  }
+
+  private craft(c: Conn, id: string) {
+    const r = RECIPES.find((x) => x.id === id);
+    if (!r) return;
+    for (const [k, n] of Object.entries(r.needs) as [ItemId, number][]) if (this.count(c, k) < n) return;
+    this.take(c, r.needs);
+    this.give(c, r.out);
+    this.sendInv(c);
+  }
+
+  // ---- using an item (or bare hands) on a tile ----
+  private setTile(i: number, tile: number) {
+    this.data.tiles[i] = tile;
+    this.dirty = true;
+    this.broadcast({ t: "tile", x: i % WORLD_W, y: Math.floor(i / WORLD_W), tile });
+  }
+  private setCrop(i: number, crop: { type: CropId; at: number } | null) {
+    if (crop) this.data.crops[i] = crop; else delete this.data.crops[i];
+    this.dirty = true;
+    this.broadcast({ t: "crop", i, crop });
+  }
+
+  private use(c: Conn, msg: Extract<ClientMsg, { t: "use" }>) {
+    const x = Math.floor(msg.x), y = Math.floor(msg.y);
+    if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H) return;
+    if (Math.hypot(x + 0.5 - c.x, y + 0.5 - c.y) > REACH) return; // server enforces reach
+
+    const item = msg.item;
+    if (item !== null) {
+      if (!isItem(item) || !USABLE.includes(item) || this.count(c, item) < 1) return;
+    }
+    const i = y * WORLD_W + x;
+    const tile = this.data.tiles[i];
+    const crop = this.data.crops[i];
+
+    if (crop) {
+      // Only bare hands do anything to a crop: harvest it when ripe.
+      const def = CROPS[crop.type as CropId];
+      if (item === null && def && Date.now() - crop.at >= def.growMs) {
+        this.give(c, def.yields);
+        this.setCrop(i, null);
+        this.sendInv(c);
       }
-      this.data.tiles[y * WORLD_W + x] = tile;
-      this.dirty = true;
-      this.broadcast({ t: "tile", x, y, tile });
+      return;
+    }
+
+    const standsOn = () => [...this.conns.values()].some((o) => Math.floor(o.x) === x && Math.floor(o.y) === y);
+    const placeable = tile === TILE.GRASS || tile === TILE.SAND;
+
+    if (item === null) {
+      const gathered = GATHER[tile];
+      if (gathered) { this.give(c, gathered); this.setTile(i, TILE.GRASS); this.sendInv(c); }
+      else if (tile === TILE.FENCE) { this.give(c, { fence: 1 }); this.setTile(i, TILE.GRASS); this.sendInv(c); }
+      else if (tile === TILE.FLOOR) { this.give(c, { floor: 1 }); this.setTile(i, TILE.GRASS); this.sendInv(c); }
+    } else if (item === "hoe") {
+      if (tile === TILE.GRASS) this.setTile(i, TILE.SOIL);
+    } else if (item === "seeds") {
+      if (tile === TILE.SOIL) {
+        this.take(c, { seeds: 1 });
+        this.setCrop(i, { type: "wheat", at: Date.now() });
+        this.sendInv(c);
+      }
+    } else if (item === "fence") {
+      if (placeable && !standsOn()) { this.take(c, { fence: 1 }); this.setTile(i, TILE.FENCE); this.sendInv(c); }
+    } else if (item === "floor") {
+      if (placeable) { this.take(c, { floor: 1 }); this.setTile(i, TILE.FLOOR); this.sendInv(c); }
     }
   }
 

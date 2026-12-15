@@ -13,7 +13,15 @@ npm run dev:client     # client on http://localhost:5173 (proxies to :3000)
 Or one process: `npm run build && npm start`, then open http://localhost:3000.
 
 Open two browser tabs, log in with different names, create a world in one, and join with its code in the other.
-Controls: WASD / arrows (on-screen d-pad on touch), click or tap a tile to place the selected tile (click again to clear it).
+Controls: WASD / arrows, or press on the figure and drag (touch / mouse). Tap a tile to use the selected hotbar item on it.
+
+## Gameplay (the island)
+
+Gather → craft → farm. ✋ bare hands chop trees (wood), mine rocks (stone), pick up fences/floors and harvest ripe wheat.
+Craft a hoe (2 wood + 1 stone), till grass into soil, plant seeds, wait ~90 s, harvest wheat (and more seeds).
+Fences and wooden floors can be crafted from wood and placed. Each world keeps its own inventories, crops and tiles.
+
+All content (tiles, items, recipes, crops) is data in `shared/src/index.ts`; rules are in `server/src/world.ts` (`use`, `craft`).
 
 ## Layout
 
