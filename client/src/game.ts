@@ -1,8 +1,10 @@
 import Phaser from "phaser";
 import {
-  CROPS, REACH, TILES, WORLD_H, WORLD_W,
-  type ClientMsg, type CropId, type Inventory, type ItemId, type PlayerState, type ServerMsg,
+  CROPS, REACH, WORLD_H, WORLD_W, actionFor, isSolid,
+  type ClientMsg, type Crop, type Inventory, type ItemId, type PlayerState, type ServerMsg, type Stats,
 } from "@mpgame/shared";
+import { makeTileTexture } from "./tiles";
+import { t } from "./i18n";
 
 const T = 32; // pixels per tile on screen
 
@@ -11,12 +13,60 @@ export interface GameHandle {
   /** Select the item used by taps (null = bare hands). */
   setItem(item: ItemId | null): void;
   craft(id: string): void;
+  /** Make the camera follow the figure again. */
+  recenter(): void;
 }
 
 interface Callbacks {
   onInfo(text: string): void;
-  onInv(items: Inventory): void;
+  onInv(items: Inventory, stats: Stats): void;
+  onToast(text: string): void;
+  onFollow(following: boolean): void;
   onClose(reason: string): void;
+}
+
+type Tile = { x: number; y: number };
+interface Route { path: Tile[]; idx: number; then: { x: number; y: number; item: ItemId | null } | null; checkAt: number; checkPos: Tile }
+
+/** Shortest walkable path (8 directions, no corner cutting) from `start` to the first tile where `goal` is true. */
+function findPath(tiles: number[], start: Tile, goal: (x: number, y: number) => boolean): Tile[] | null {
+  const prev = new Int32Array(WORLD_W * WORLD_H).fill(-2);
+  const si = start.y * WORLD_W + start.x;
+  prev[si] = -1;
+  const queue = [si];
+  const free = (x: number, y: number) => x >= 0 && y >= 0 && x < WORLD_W && y < WORLD_H && !isSolid(tiles[y * WORLD_W + x]);
+  for (let qi = 0; qi < queue.length; qi++) {
+    const i = queue[qi], x = i % WORLD_W, y = (i / WORLD_W) | 0;
+    if (goal(x, y)) {
+      const path: Tile[] = [];
+      for (let j = i; j !== si; j = prev[j]) path.push({ x: j % WORLD_W, y: (j / WORLD_W) | 0 });
+      return path.reverse();
+    }
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue;
+      const nx = x + dx, ny = y + dy;
+      if (!free(nx, ny)) continue;
+      if (dx && dy && !(free(x + dx, y) && free(x, y + dy))) continue; // no squeezing past corners
+      const j = ny * WORLD_W + nx;
+      if (prev[j] !== -2) continue;
+      prev[j] = i;
+      queue.push(j);
+    }
+  }
+  return null;
+}
+
+/** Why using `item` on a tile does nothing (null = no explanation needed, e.g. plain walking). */
+function explain(item: ItemId | null, tile: number, crop: Crop | undefined, now: number): string | null {
+  if (crop) {
+    const left = Math.max(1, Math.ceil((CROPS[crop.type].growMs - (now - crop.at)) / 1000));
+    return crop.type === "tree" ? t("treeGrowing", left) : t("growing", left);
+  }
+  if (item === "hoe") return t("hoeOnGrass");
+  if (item === "seeds") return t("seedsOnSoil");
+  if (item === "sapling") return t("saplingOnGrass");
+  if (item === "fence" || item === "floor" || item === "scarecrow") return t("placeOnGrass");
+  return null;
 }
 
 export function startGame(parent: HTMLElement, token: string, code: string, cb: Callbacks): GameHandle {
@@ -24,58 +74,73 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   let you = "";
   let tiles: number[] = [];
   let selectedItem: ItemId | null = null;
-  const crops = new Map<number, { type: CropId; at: number }>();
+  const crops = new Map<number, Crop>();
   let timeOffset = 0; // server time minus local time
   let flash: { x: number; y: number; until: number; ok: boolean } | null = null;
   let nextCropDraw = 0;
   let sentDir = { x: 9, y: 9 };
-  // Drag-to-move: touching within GRAB tiles of the figure makes it walk toward the finger.
-  const GRAB = 1.6;
+  let lastSend = 0;
+  let route: Route | null = null;
+  let following = true;
+  // Pressing within GRAB tiles of the figure and dragging makes it walk toward the finger.
+  const GRAB = 1.4;
   let dragPtr: Phaser.Input.Pointer | null = null;
-  let tap: { id: number; x: number; y: number; t: number } | null = null;
+  // Any other press: a tap (act / walk there), or, once it moves, panning the landscape.
+  let press: { id: number; x: number; y: number; lastX: number; lastY: number; t: number; panning: boolean } | null = null;
   const players = new Map<string, { target: PlayerState; sprite: Phaser.GameObjects.Arc; label: Phaser.GameObjects.Text }>();
-  let ground: Phaser.GameObjects.Graphics;
+  let layer: Phaser.Tilemaps.TilemapLayer | null = null;
+  let scene: MainScene | null = null;
   let closed = false;
 
   const send = (m: ClientMsg) => ws?.readyState === WebSocket.OPEN && ws.send(JSON.stringify(m));
+  const serverNow = () => Date.now() + timeOffset;
 
   class MainScene extends Phaser.Scene {
     keys!: Record<string, Phaser.Input.Keyboard.Key>;
-    finger!: Phaser.GameObjects.Graphics;
+    overlay!: Phaser.GameObjects.Graphics;
     cropsG!: Phaser.GameObjects.Graphics;
 
     create() {
-      ground = this.add.graphics();
-      this.cameras.main.setBackgroundColor(0x14181f);
-      const kb = this.input.keyboard!;
-      this.keys = kb.addKeys("W,A,S,D,UP,DOWN,LEFT,RIGHT") as Record<string, Phaser.Input.Keyboard.Key>;
-
+      scene = this;
+      makeTileTexture(this, T);
+      this.cameras.main.setBackgroundColor(0x1d4f9a); // open sea around the island
+      this.keys = this.input.keyboard!.addKeys("W,A,S,D,UP,DOWN,LEFT,RIGHT") as Record<string, Phaser.Input.Keyboard.Key>;
       this.cropsG = this.add.graphics().setDepth(1);
-      this.finger = this.add.graphics().setDepth(5);
+      this.overlay = this.add.graphics().setDepth(5);
 
-      // Press on the figure: drag to walk. Press elsewhere: a quick tap/click uses the selected item on that tile.
       this.input.on("pointerdown", (p: Phaser.Input.Pointer) => {
         const me = players.get(you);
         const w = this.cameras.main.getWorldPoint(p.x, p.y);
         if (me && !dragPtr && Math.hypot(w.x - me.sprite.x, w.y - me.sprite.y) <= GRAB * T) {
           dragPtr = p;
-        } else {
-          tap = { id: p.id, x: p.x, y: p.y, t: performance.now() };
+          route = null;
+        } else if (!press) {
+          press = { id: p.id, x: p.x, y: p.y, lastX: p.x, lastY: p.y, t: performance.now(), panning: false };
         }
+      });
+      this.input.on("pointermove", (p: Phaser.Input.Pointer) => {
+        if (!press || press.id !== p.id || !p.isDown) return;
+        if (!press.panning && Math.hypot(p.x - press.x, p.y - press.y) > 10) {
+          press.panning = true;
+          setFollow(false);
+        }
+        if (press.panning) {
+          const cam = this.cameras.main;
+          cam.scrollX -= (p.x - press.lastX) / cam.zoom;
+          cam.scrollY -= (p.y - press.lastY) / cam.zoom;
+        }
+        press.lastX = p.x;
+        press.lastY = p.y;
       });
       const release = (p: Phaser.Input.Pointer) => {
         if (dragPtr?.id === p.id) dragPtr = null;
-        if (tap && tap.id === p.id) {
-          const quick = performance.now() - tap.t < 500 && Math.hypot(p.x - tap.x, p.y - tap.y) < 12;
-          tap = null;
-          if (!quick) return;
-          const w = this.cameras.main.getWorldPoint(p.x, p.y);
-          const x = Math.floor(w.x / T), y = Math.floor(w.y / T);
-          if (x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H) return;
-          const me = players.get(you);
-          const ok = !!me && Math.hypot(x + 0.5 - me.sprite.x / T, y + 0.5 - me.sprite.y / T) <= REACH;
-          flash = { x, y, until: performance.now() + 250, ok };
-          if (ok) send({ t: "use", x, y, item: selectedItem });
+        if (press && press.id === p.id) {
+          const wasTap = !press.panning && performance.now() - press.t < 600;
+          press = null;
+          if (wasTap) {
+            const w = this.cameras.main.getWorldPoint(p.x, p.y);
+            onTap(Math.floor(w.x / T), Math.floor(w.y / T));
+          }
         }
       };
       this.input.on("pointerup", release);
@@ -94,18 +159,21 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         timeOffset = m.now - Date.now();
         crops.clear();
         for (const c of m.crops) crops.set(c.i, { type: c.type, at: c.at });
-        cb.onInv(m.inv);
-        this.drawGround();
-        this.cameras.main.setBounds(0, 0, WORLD_W * T, WORLD_H * T);
-        cb.onInfo(`${m.world.name} · code ${m.world.code}`);
+        const rows: number[][] = [];
+        for (let y = 0; y < WORLD_H; y++) rows.push(tiles.slice(y * WORLD_W, (y + 1) * WORLD_W));
+        const map = this.make.tilemap({ data: rows, tileWidth: T, tileHeight: T });
+        layer = map.createLayer(0, map.addTilesetImage("tiles", "tiles", T, T, 0, 0)!, 0, 0)!.setDepth(0);
+        this.cameras.main.setBounds(-2 * T, -2 * T, (WORLD_W + 4) * T, (WORLD_H + 4) * T);
+        cb.onInfo(`${m.world.name} · ${t("code")} ${m.world.code}`);
+        cb.onInv(m.inv, m.stats);
       } else if (m.t === "inv") {
-        cb.onInv(m.items);
+        cb.onInv(m.items, m.stats);
       } else if (m.t === "crop") {
         if (m.crop) crops.set(m.i, m.crop); else crops.delete(m.i);
         nextCropDraw = 0;
       } else if (m.t === "tile") {
         tiles[m.y * WORLD_W + m.x] = m.tile;
-        this.drawGround();
+        layer?.putTileAt(m.tile, m.x, m.y);
       } else if (m.t === "state") {
         const seen = new Set<string>();
         for (const p of m.players) {
@@ -117,7 +185,6 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
             const label = this.add.text(p.x * T, p.y * T - T * 0.7, p.name, { fontSize: "12px", color: "#fff", stroke: "#000", strokeThickness: 3 }).setOrigin(0.5).setDepth(3);
             e = { target: p, sprite, label };
             players.set(p.id, e);
-            sprite.setPosition(p.x * T, p.y * T);
             if (mine) this.cameras.main.startFollow(sprite, true, 0.15, 0.15);
           }
           e.target = p;
@@ -131,26 +198,19 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       }
     }
 
-    drawGround() {
-      ground.clear();
-      for (let y = 0; y < WORLD_H; y++) {
-        for (let x = 0; x < WORLD_W; x++) {
-          ground.fillStyle(TILES[tiles[y * WORLD_W + x]]?.color ?? 0xff00ff);
-          ground.fillRect(x * T, y * T, T, T);
-        }
-      }
-    }
-
     drawCrops() {
       const g = this.cropsG;
       g.clear();
-      const now = Date.now() + timeOffset;
+      const now = serverNow();
       for (const [i, c] of crops) {
         const def = CROPS[c.type];
         if (!def) continue;
         const px = (i % WORLD_W) * T, py = Math.floor(i / WORLD_W) * T;
-        const p = (now - c.at) / def.growMs;
-        if (p < 0.34) {
+        const p = Math.min(1, (now - c.at) / def.growMs);
+        if (c.type === "tree") { // sapling growing into a tree
+          g.fillStyle(0x6d4c2f).fillRect(px + 15, py + 30 - (6 + 10 * p), 3, 6 + 10 * p);
+          g.fillStyle(0x3fa34d).fillCircle(px + 16, py + 30 - (6 + 10 * p), 4 + 6 * p);
+        } else if (p < 0.34) {
           g.fillStyle(0x6fcf5a).fillCircle(px + T / 2, py + T / 2, 4);
         } else if (p < 1) {
           g.fillStyle(0x4fbf3f).fillRect(px + T / 2 - 2, py + 10, 4, 14).fillCircle(px + T / 2, py + 10, 6);
@@ -161,23 +221,29 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     }
 
     update() {
-      if (performance.now() >= nextCropDraw) { this.drawCrops(); nextCropDraw = performance.now() + 500; }
-      // Smooth remote + local motion toward the latest server position.
-      for (const e of players.values()) {
-        const k = 0.35;
-        e.sprite.x += (e.target.x * T - e.sprite.x) * k;
-        e.sprite.y += (e.target.y * T - e.sprite.y) * k;
-        e.label.setPosition(e.sprite.x, e.sprite.y - T * 0.7);
-      }
+      const now = performance.now();
+      if (now >= nextCropDraw) { this.drawCrops(); nextCropDraw = now + 500; }
+      const me = players.get(you);
+
+      // Keyboard (desktop)
       const k = this.keys;
       let x = (k.D.isDown || k.RIGHT.isDown ? 1 : 0) - (k.A.isDown || k.LEFT.isDown ? 1 : 0);
       let y = (k.S.isDown || k.DOWN.isDown ? 1 : 0) - (k.W.isDown || k.UP.isDown ? 1 : 0);
-      this.finger.clear();
-      if (flash && performance.now() < flash.until) {
-        this.finger.lineStyle(3, flash.ok ? 0xffffff : 0xff5555, 0.9).strokeRect(flash.x * T + 1, flash.y * T + 1, T - 2, T - 2);
+      if (x || y) { route = null; if (!following) setFollow(true); }
+
+      // Overlay: reach circle, tap feedback, finger marker
+      const o = this.overlay;
+      o.clear();
+      if (me) o.lineStyle(1, 0xffffff, 0.25).strokeCircle(me.sprite.x, me.sprite.y, REACH * T);
+      if (flash && now < flash.until) {
+        o.lineStyle(3, flash.ok ? 0xffffff : 0xff5555, 0.9).strokeRect(flash.x * T + 1, flash.y * T + 1, T - 2, T - 2);
       }
-      const me = players.get(you);
-      if (x === 0 && y === 0 && dragPtr && me) {
+      if (route) {
+        const end = route.path[route.path.length - 1] ?? route.then;
+        if (end) o.fillStyle(0xffffff, 0.35).fillCircle(end.x * T + T / 2, end.y * T + T / 2, 5);
+      }
+
+      if (!x && !y && dragPtr && me) {
         // Walk toward the finger; slow down and stop as the figure reaches it.
         const w = this.cameras.main.getWorldPoint(dragPtr.x, dragPtr.y);
         const dx = (w.x - me.sprite.x) / T, dy = (w.y - me.sprite.y) / T;
@@ -187,19 +253,102 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
           x = Math.round((dx / dist) * speed * 100) / 100;
           y = Math.round((dy / dist) * speed * 100) / 100;
         }
-        this.finger.lineStyle(2, 0xffffff, 0.6).strokeCircle(w.x, w.y, T * 0.45);
+        o.lineStyle(2, 0xffffff, 0.6).strokeCircle(w.x, w.y, T * 0.45);
+      } else if (!x && !y && route && me) {
+        [x, y] = followRoute(me.target, now);
       }
-      if (x !== sentDir.x || y !== sentDir.y) {
+
+      // Smooth all figures toward the latest server position.
+      for (const e of players.values()) {
+        e.sprite.x += (e.target.x * T - e.sprite.x) * 0.35;
+        e.sprite.y += (e.target.y * T - e.sprite.y) * 0.35;
+        e.label.setPosition(e.sprite.x, e.sprite.y - T * 0.7);
+      }
+
+      // Send direction changes, at most 20 per second (a stop is always sent at once).
+      if ((x !== sentDir.x || y !== sentDir.y) && (now - lastSend >= 50 || (!x && !y))) {
         sentDir = { x, y };
+        lastSend = now;
         send({ t: "input", dx: x, dy: y });
       }
     }
+  }
+
+  function setFollow(on: boolean) {
+    const cam = scene?.cameras.main;
+    const me = players.get(you);
+    if (!cam) return;
+    if (on && me) cam.startFollow(me.sprite, true, 0.15, 0.15);
+    else cam.stopFollow();
+    following = on && !!me;
+    cb.onFollow(following);
+  }
+
+  /** Tap on tile (x, y): use the selected item there if that does something (walking into reach first), else walk there. */
+  function onTap(x: number, y: number) {
+    const me = players.get(you);
+    if (!me || x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H) return;
+    route = null;
+    const i = y * WORLD_W + x;
+    const pos = me.target;
+    const inReach = Math.hypot(x + 0.5 - pos.x, y + 0.5 - pos.y) <= REACH - 0.2;
+    const action = actionFor(selectedItem, tiles[i], crops.get(i), serverNow());
+    flash = { x, y, until: performance.now() + 300, ok: !!action };
+
+    if (action) {
+      if (inReach) send({ t: "use", x, y, item: selectedItem });
+      else walk(x, y, { x, y, item: selectedItem });
+      return;
+    }
+    const why = explain(selectedItem, tiles[i], crops.get(i), serverNow());
+    if (why && inReach) cb.onToast(why);
+    else walk(x, y, null);
+  }
+
+  function walk(tx: number, ty: number, then: Route["then"]) {
+    const me = players.get(you)!;
+    const start = { x: Math.floor(me.target.x), y: Math.floor(me.target.y) };
+    const target = tiles[ty * WORLD_W + tx];
+    const goal = then
+      ? (x: number, y: number) => Math.hypot(tx - x, ty - y) <= REACH - 0.8 // close enough to act
+      : isSolid(target)
+        ? (x: number, y: number) => Math.max(Math.abs(tx - x), Math.abs(ty - y)) <= 1 // next to water/rock
+        : (x: number, y: number) => x === tx && y === ty;
+    const path = findPath(tiles, start, goal);
+    if (!path) { cb.onToast(t("blocked")); return; }
+    if (!following) setFollow(true);
+    route = { path, idx: 0, then, checkAt: performance.now() + 800, checkPos: { x: me.target.x, y: me.target.y } };
+  }
+
+  /** Direction to steer along the route; acts or stops at its end. */
+  function followRoute(pos: PlayerState, now: number): [number, number] {
+    const r = route!;
+    let wp = r.path[r.idx];
+    while (wp) {
+      const last = r.idx === r.path.length - 1;
+      if (Math.hypot(wp.x + 0.5 - pos.x, wp.y + 0.5 - pos.y) > (last ? 0.15 : 0.35)) break;
+      wp = r.path[++r.idx];
+    }
+    if (!wp) {
+      if (r.then) send({ t: "use", x: r.then.x, y: r.then.y, item: r.then.item });
+      route = null;
+      return [0, 0];
+    }
+    if (now >= r.checkAt) { // stuck (e.g. another player in the way)?
+      if (Math.hypot(pos.x - r.checkPos.x, pos.y - r.checkPos.y) < 0.1) { route = null; return [0, 0]; }
+      r.checkAt = now + 800;
+      r.checkPos = { x: pos.x, y: pos.y };
+    }
+    const dx = wp.x + 0.5 - pos.x, dy = wp.y + 0.5 - pos.y, d = Math.hypot(dx, dy);
+    const speed = r.idx === r.path.length - 1 ? Math.min(1, d / 0.6) : 1;
+    return [Math.round((dx / d) * speed * 100) / 100, Math.round((dy / d) * speed * 100) / 100];
   }
 
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent,
     scale: { mode: Phaser.Scale.RESIZE, width: "100%", height: "100%" },
+    render: { roundPixels: true },
     scene: MainScene,
     input: { activePointers: 3 },
   });
@@ -208,5 +357,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     destroy() { closed = true; ws?.close(); game.destroy(true); players.clear(); },
     setItem(item) { selectedItem = item; },
     craft(id) { send({ t: "craft", id }); },
+    recenter() { setFollow(true); },
   };
 }
+

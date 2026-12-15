@@ -1,0 +1,68 @@
+// Draws every tile type once into a texture ("tiles"), used by the tilemap.
+import type Phaser from "phaser";
+import { TILE, TILES } from "@mpgame/shared";
+
+function grass(g: Phaser.GameObjects.Graphics, x: number, y: number, s: number) {
+  g.fillStyle(0x4a9d4a).fillRect(x, y, s, s);
+  g.fillStyle(0x3f8c40);
+  for (const [bx, by] of [[5, 7], [19, 4], [12, 18], [25, 22], [4, 26]]) g.fillRect(x + bx, y + by, 2, 4);
+}
+
+export function drawTileArt(g: Phaser.GameObjects.Graphics, id: number, x: number, y: number, s: number) {
+  switch (id) {
+    case TILE.WATER:
+      g.fillStyle(0x2f6fd6).fillRect(x, y, s, s);
+      g.lineStyle(2, 0x5b8fe6, 1);
+      g.lineBetween(x + 4, y + 9, x + 13, y + 9).lineBetween(x + 18, y + 22, x + 28, y + 22);
+      break;
+    case TILE.SAND:
+      g.fillStyle(0xe0cf8a).fillRect(x, y, s, s);
+      g.fillStyle(0xcdb870);
+      for (const [bx, by] of [[6, 6], [20, 10], [12, 22], [26, 26], [3, 17]]) g.fillRect(x + bx, y + by, 2, 2);
+      break;
+    case TILE.STONE: // a rock on grass
+      grass(g, x, y, s);
+      g.fillStyle(0x6b6b6b).fillEllipse(x + 16, y + 19, 26, 20);
+      g.fillStyle(0x9a9a9a).fillEllipse(x + 15, y + 16, 22, 16);
+      g.fillStyle(0xbdbdbd).fillEllipse(x + 11, y + 12, 8, 5);
+      break;
+    case TILE.TREE: // trunk + crown on grass
+      grass(g, x, y, s);
+      g.fillStyle(0x6d4c2f).fillRect(x + 13, y + 18, 6, 12);
+      g.fillStyle(0x1f6a2c).fillCircle(x + 16, y + 13, 12);
+      g.fillStyle(0x2e8b3d).fillCircle(x + 13, y + 10, 7);
+      break;
+    case TILE.SOIL:
+      g.fillStyle(0x7a5230).fillRect(x, y, s, s);
+      g.fillStyle(0x5e3e22);
+      for (const ry of [6, 14, 22]) g.fillRect(x + 3, y + ry, s - 6, 3);
+      break;
+    case TILE.FENCE:
+      grass(g, x, y, s);
+      g.fillStyle(0x8a5a2b).fillRect(x, y + 10, s, 4).fillRect(x, y + 20, s, 4);
+      g.fillStyle(0xb07a3a).fillRect(x + 4, y + 5, 5, 24).fillRect(x + 23, y + 5, 5, 24);
+      break;
+    case TILE.FLOOR:
+      g.fillStyle(0xc99a5b).fillRect(x, y, s, s);
+      g.fillStyle(0xa87a40);
+      for (const ry of [0, 8, 16, 24]) g.fillRect(x, y + ry, s, 1);
+      g.fillRect(x + 10, y, 1, 8).fillRect(x + 22, y + 8, 1, 8).fillRect(x + 6, y + 16, 1, 8).fillRect(x + 18, y + 24, 1, 8);
+      break;
+    case TILE.SCARECROW:
+      grass(g, x, y, s);
+      g.fillStyle(0x8a5a2b).fillRect(x + 15, y + 8, 3, 23).fillRect(x + 5, y + 14, 23, 3);
+      g.fillStyle(0xc0392b).fillRect(x + 11, y + 14, 11, 9);
+      g.fillStyle(0xe8c07a).fillCircle(x + 16, y + 9, 5);
+      g.fillStyle(0x5d4037).fillTriangle(x + 9, y + 6, x + 23, y + 6, x + 16, y);
+      break;
+    default:
+      grass(g, x, y, s);
+  }
+}
+
+export function makeTileTexture(scene: Phaser.Scene, size: number) {
+  const g = scene.make.graphics({}, false);
+  for (const tl of TILES) drawTileArt(g, tl.id, tl.id * size, 0, size);
+  g.generateTexture("tiles", size * TILES.length, size);
+  g.destroy();
+}

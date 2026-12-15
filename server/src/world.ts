@@ -1,8 +1,8 @@
 import type { WebSocket } from "ws";
 import {
-  CROPS, GATHER, INTEREST_RADIUS, MAX_PLAYERS_PER_WORLD, MAX_STACK, PLAYER_SPEED, RECIPES, REACH, START_ITEMS,
-  TICK_RATE, TILE, USABLE, WORLD_H, WORLD_W, isItem, isSolid,
-  type ClientMsg, type CropId, type CropState, type Inventory, type ItemId, type PlayerState, type ServerMsg,
+  CROPS, INTEREST_RADIUS, MAX_PLAYERS_PER_WORLD, MAX_STACK, PLAYER_SPEED, RECIPES, REACH, START_ITEMS,
+  TICK_RATE, TILE, USABLE, WORLD_H, WORLD_W, actionFor, isItem, isSolid,
+  type ClientMsg, type Crop, type CropState, type Inventory, type ItemId, type PlayerState, type ServerMsg, type Stats,
 } from "@mpgame/shared";
 import type { SavedWorld } from "./store.js";
 import type { User } from "./auth.js";
@@ -44,15 +44,16 @@ export class World {
     const existing = this.conns.get(user.id);
     if (existing) existing.ws.close(4000, "Logged in elsewhere"); // one connection per user
     else if (this.isFull) return false;
+    this.growTrees(); // before adding the newcomer, so they get the result in the welcome message
 
     const saved = this.data.positions[user.id];
     const p = saved && !this.blockedAt(saved) ? saved : SPAWN;
     this.conns.set(user.id, { user, ws, x: p.x, y: p.y, dx: 0, dy: 0 });
     if (!this.data.members.includes(user.id)) { this.data.members.push(user.id); this.dirty = true; }
 
-    const crops: CropState[] = Object.entries(this.data.crops).map(([i, c]) => ({ i: Number(i), type: c.type as CropId, at: c.at }));
+    const crops: CropState[] = Object.entries(this.data.crops).map(([i, c]) => ({ i: Number(i), ...(c as Crop) }));
     this.send(ws, {
-      t: "welcome", you: user.id, now: Date.now(), inv: this.inventory(user.id), crops,
+      t: "welcome", you: user.id, now: Date.now(), inv: this.inventory(user.id), stats: this.stats(user.id), crops,
       world: { name: this.data.name, code: this.data.code, w: WORLD_W, h: WORLD_H, tiles: this.data.tiles },
     });
     if (!this.timer) this.timer = setInterval(() => this.step(1 / TICK_RATE), 1000 / TICK_RATE);
@@ -102,9 +103,16 @@ export class World {
     const inv = this.inventory(c.user.id);
     for (const [k, n] of Object.entries(items) as [ItemId, number][]) inv[k] = (inv[k] ?? 0) - n;
   }
+  private stats(userId: string): Stats {
+    return (this.data.stats[userId] ??= {});
+  }
+  private count1(c: Conn, key: string) {
+    const st = this.stats(c.user.id);
+    st[key] = (st[key] ?? 0) + 1;
+  }
   private sendInv(c: Conn) {
     this.dirty = true;
-    this.send(c.ws, { t: "inv", items: { ...this.inventory(c.user.id) } });
+    this.send(c.ws, { t: "inv", items: { ...this.inventory(c.user.id) }, stats: { ...this.stats(c.user.id) } });
   }
 
   private craft(c: Conn, id: string) {
@@ -113,6 +121,7 @@ export class World {
     for (const [k, n] of Object.entries(r.needs) as [ItemId, number][]) if (this.count(c, k) < n) return;
     this.take(c, r.needs);
     this.give(c, r.out);
+    this.count1(c, `craft:${r.id}`);
     this.sendInv(c);
   }
 
@@ -122,10 +131,14 @@ export class World {
     this.dirty = true;
     this.broadcast({ t: "tile", x: i % WORLD_W, y: Math.floor(i / WORLD_W), tile });
   }
-  private setCrop(i: number, crop: { type: CropId; at: number } | null) {
+  private setCrop(i: number, crop: Crop | null) {
     if (crop) this.data.crops[i] = crop; else delete this.data.crops[i];
     this.dirty = true;
     this.broadcast({ t: "crop", i, crop });
+  }
+  private someoneOn(x: number, y: number) {
+    for (const o of this.conns.values()) if (Math.abs(o.x - (x + 0.5)) < 0.5 + HALF && Math.abs(o.y - (y + 0.5)) < 0.5 + HALF) return true;
+    return false;
   }
 
   private use(c: Conn, msg: Extract<ClientMsg, { t: "use" }>) {
@@ -139,44 +152,55 @@ export class World {
     }
     const i = y * WORLD_W + x;
     const tile = this.data.tiles[i];
-    const crop = this.data.crops[i];
+    const a = actionFor(item, tile, this.data.crops[i] as Crop | undefined, Date.now());
+    if (!a) return;
 
-    if (crop) {
-      // Only bare hands do anything to a crop: harvest it when ripe.
-      const def = CROPS[crop.type as CropId];
-      if (item === null && def && Date.now() - crop.at >= def.growMs) {
-        this.give(c, def.yields);
+    switch (a.kind) {
+      case "gather":
+        this.give(c, a.gives);
+        this.count1(c, tile === TILE.TREE ? "chop" : tile === TILE.STONE ? "mine" : "pickup");
+        this.setTile(i, TILE.GRASS);
+        break;
+      case "harvest":
+        this.give(c, a.gives);
+        this.count1(c, "harvest");
         this.setCrop(i, null);
-        this.sendInv(c);
-      }
-      return;
+        break;
+      case "till":
+        this.count1(c, "till");
+        this.setTile(i, TILE.SOIL);
+        break;
+      case "plant":
+        this.take(c, { [item!]: 1 });
+        this.count1(c, `plant:${a.crop}`);
+        this.setCrop(i, { type: a.crop, at: Date.now() });
+        break;
+      case "place":
+        if (isSolid(a.tile) && this.someoneOn(x, y)) return; // don't wall anybody in
+        this.take(c, { [item!]: 1 });
+        this.count1(c, `place:${item}`);
+        this.setTile(i, a.tile);
+        break;
     }
+    this.sendInv(c);
+  }
 
-    const standsOn = () => [...this.conns.values()].some((o) => Math.floor(o.x) === x && Math.floor(o.y) === y);
-    const placeable = tile === TILE.GRASS || tile === TILE.SAND;
-
-    if (item === null) {
-      const gathered = GATHER[tile];
-      if (gathered) { this.give(c, gathered); this.setTile(i, TILE.GRASS); this.sendInv(c); }
-      else if (tile === TILE.FENCE) { this.give(c, { fence: 1 }); this.setTile(i, TILE.GRASS); this.sendInv(c); }
-      else if (tile === TILE.FLOOR) { this.give(c, { floor: 1 }); this.setTile(i, TILE.GRASS); this.sendInv(c); }
-    } else if (item === "hoe") {
-      if (tile === TILE.GRASS) this.setTile(i, TILE.SOIL);
-    } else if (item === "seeds") {
-      if (tile === TILE.SOIL) {
-        this.take(c, { seeds: 1 });
-        this.setCrop(i, { type: "wheat", at: Date.now() });
-        this.sendInv(c);
-      }
-    } else if (item === "fence") {
-      if (placeable && !standsOn()) { this.take(c, { fence: 1 }); this.setTile(i, TILE.FENCE); this.sendInv(c); }
-    } else if (item === "floor") {
-      if (placeable) { this.take(c, { floor: 1 }); this.setTile(i, TILE.FLOOR); this.sendInv(c); }
+  /** Crops that turn into a tile when grown (saplings -> trees). Skips tiles someone stands on. */
+  private growTrees() {
+    const now = Date.now();
+    for (const [key, c] of Object.entries(this.data.crops)) {
+      const def = CROPS[c.type as Crop["type"]];
+      if (def?.becomes === undefined || now - c.at < def.growMs) continue;
+      const i = Number(key);
+      if (this.someoneOn(i % WORLD_W, Math.floor(i / WORLD_W))) continue;
+      this.setCrop(i, null);
+      this.setTile(i, def.becomes);
     }
   }
 
   private step(dt: number) {
     this.tick++;
+    if (this.tick % TICK_RATE === 0) this.growTrees();
     for (const c of this.conns.values()) {
       const nx = c.x + c.dx * PLAYER_SPEED * dt, ny = c.y + c.dy * PLAYER_SPEED * dt;
       if (!this.blocked(nx, c.y)) c.x = nx; // axis-separated so players slide along walls

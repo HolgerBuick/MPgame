@@ -2,6 +2,7 @@ import { defineConfig } from "vite";
 
 // In dev, the Vite server (5173) proxies API + WebSocket calls to the game server (3000).
 export default defineConfig({
+  define: { __BUILD__: JSON.stringify(new Date().toISOString()) },
   server: {
     host: true,
     proxy: {

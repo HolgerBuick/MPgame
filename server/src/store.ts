@@ -16,6 +16,8 @@ export interface SavedWorld {
   crops: Record<string, { type: string; at: number }>;
   /** items per user id (each world has its own inventories) */
   inventories: Record<string, Record<string, number>>;
+  /** progress counters per user id (for goals) */
+  stats: Record<string, Record<string, number>>;
   /** last known position per user id */
   positions: Record<string, { x: number; y: number }>;
   created: number;

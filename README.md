@@ -13,15 +13,18 @@ npm run dev:client     # client on http://localhost:5173 (proxies to :3000)
 Or one process: `npm run build && npm start`, then open http://localhost:3000.
 
 Open two browser tabs, log in with different names, create a world in one, and join with its code in the other.
-Controls: WASD / arrows, or press on the figure and drag (touch / mouse). Tap a tile to use the selected hotbar item on it.
+Controls (touch or mouse): tap a spot to walk there (path-finding), press on the figure and drag to steer,
+drag the landscape to look around (📍 recenters). Tap a tile to use the selected hotbar item there; the figure
+walks into reach first. Keyboard: WASD / arrows. UI is German or English, by browser language.
 
 ## Gameplay (the island)
 
-Gather → craft → farm. ✋ bare hands chop trees (wood), mine rocks (stone), pick up fences/floors and harvest ripe wheat.
-Craft a hoe (2 wood + 1 stone), till grass into soil, plant seeds, wait ~90 s, harvest wheat (and more seeds).
-Fences and wooden floors can be crafted from wood and placed. Each world keeps its own inventories, crops and tiles.
+New worlds are islands. Step-by-step goals guide new players: chop a tree, mine a rock, craft a hoe, till grass,
+sow wheat, harvest it, plant a sapling, put up a scarecrow. Chopping a tree also gives a sapling; planted on grass
+it grows into a new tree (2 min). Wheat ripens in ~90 s.
 
-All content (tiles, items, recipes, crops) is data in `shared/src/index.ts`; rules are in `server/src/world.ts` (`use`, `craft`).
+All content is data in `shared/src/index.ts` (tiles, items, recipes, crops, `actionFor` = the rules, used by both
+server and client). Tile graphics: `client/src/tiles.ts`. Texts and goals: `client/src/i18n.ts`.
 
 ## Layout
 
