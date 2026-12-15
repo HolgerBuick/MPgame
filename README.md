@@ -60,3 +60,10 @@ Restart the server manually with `bash .devcontainer/start.sh`.
 Update later: `git pull && docker compose up -d --build`. Worlds live in the `worlds` Docker volume.
 Back up: `docker run --rm -v mpgame_worlds:/d -v $PWD:/b alpine tar czf /b/worlds.tgz -C /d .`
 Open only ports 22, 80 and 443 in the VPS firewall.
+
+## Automatic updates on the server
+
+One-time, on the server: `cd /opt/MPgame && git pull && bash deploy/install-autoupdate.sh`.
+From then on the server checks every 5 minutes for new commits on its branch and rebuilds only if something changed
+(`deploy/update.sh`, log: `/var/log/mpgame-update.log`). If a build fails, the running version stays up.
+Run an update immediately with `bash deploy/update.sh`. Disable with `crontab -r`.
