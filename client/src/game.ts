@@ -6,7 +6,6 @@ const T = 32; // pixels per tile on screen
 export interface GameHandle {
   destroy(): void;
   setTile(tile: number): void;
-  setDir(dx: number, dy: number): void;
 }
 
 interface Callbacks {
@@ -19,8 +18,11 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   let you = "";
   let tiles: number[] = [];
   let selectedTile = 2;
-  let dir = { x: 0, y: 0 };
   let sentDir = { x: 9, y: 9 };
+  // Drag-to-move: touching within GRAB tiles of the figure makes it walk toward the finger.
+  const GRAB = 1.6;
+  let dragPtr: Phaser.Input.Pointer | null = null;
+  let tap: { id: number; x: number; y: number; t: number } | null = null;
   const players = new Map<string, { target: PlayerState; sprite: Phaser.GameObjects.Arc; label: Phaser.GameObjects.Text }>();
   let ground: Phaser.GameObjects.Graphics;
   let closed = false;
@@ -29,6 +31,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
 
   class MainScene extends Phaser.Scene {
     keys!: Record<string, Phaser.Input.Keyboard.Key>;
+    finger!: Phaser.GameObjects.Graphics;
 
     create() {
       ground = this.add.graphics();
@@ -36,12 +39,33 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       const kb = this.input.keyboard!;
       this.keys = kb.addKeys("W,A,S,D,UP,DOWN,LEFT,RIGHT") as Record<string, Phaser.Input.Keyboard.Key>;
 
-      // Click / tap a tile to place the selected tile. Clicking a tile that already holds it clears it to grass.
+      this.finger = this.add.graphics().setDepth(5);
+
+      // Press on the figure: drag to walk. Press elsewhere: a quick tap/click places the selected tile
+      // (tapping a tile that already holds it clears it to grass).
       this.input.on("pointerdown", (p: Phaser.Input.Pointer) => {
-        const x = Math.floor(p.worldX / T), y = Math.floor(p.worldY / T);
-        if (x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H) return;
-        send({ t: "set", x, y, tile: tiles[y * WORLD_W + x] === selectedTile ? 0 : selectedTile });
+        const me = players.get(you);
+        const w = this.cameras.main.getWorldPoint(p.x, p.y);
+        if (me && !dragPtr && Math.hypot(w.x - me.sprite.x, w.y - me.sprite.y) <= GRAB * T) {
+          dragPtr = p;
+        } else {
+          tap = { id: p.id, x: p.x, y: p.y, t: performance.now() };
+        }
       });
+      const release = (p: Phaser.Input.Pointer) => {
+        if (dragPtr?.id === p.id) dragPtr = null;
+        if (tap && tap.id === p.id) {
+          const quick = performance.now() - tap.t < 500 && Math.hypot(p.x - tap.x, p.y - tap.y) < 12;
+          tap = null;
+          if (!quick) return;
+          const w = this.cameras.main.getWorldPoint(p.x, p.y);
+          const x = Math.floor(w.x / T), y = Math.floor(w.y / T);
+          if (x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H) return;
+          send({ t: "set", x, y, tile: tiles[y * WORLD_W + x] === selectedTile ? 0 : selectedTile });
+        }
+      };
+      this.input.on("pointerup", release);
+      this.input.on("pointerupoutside", release);
 
       const proto = location.protocol === "https:" ? "wss" : "ws";
       ws = new WebSocket(`${proto}://${location.host}/ws?token=${encodeURIComponent(token)}&code=${encodeURIComponent(code)}`);
@@ -105,7 +129,20 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       const k = this.keys;
       let x = (k.D.isDown || k.RIGHT.isDown ? 1 : 0) - (k.A.isDown || k.LEFT.isDown ? 1 : 0);
       let y = (k.S.isDown || k.DOWN.isDown ? 1 : 0) - (k.W.isDown || k.UP.isDown ? 1 : 0);
-      if (x === 0 && y === 0) { x = dir.x; y = dir.y; } // on-screen d-pad
+      this.finger.clear();
+      const me = players.get(you);
+      if (x === 0 && y === 0 && dragPtr && me) {
+        // Walk toward the finger; slow down and stop as the figure reaches it.
+        const w = this.cameras.main.getWorldPoint(dragPtr.x, dragPtr.y);
+        const dx = (w.x - me.sprite.x) / T, dy = (w.y - me.sprite.y) / T;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 0.2) {
+          const speed = Math.min(1, dist / 1.2);
+          x = Math.round((dx / dist) * speed * 100) / 100;
+          y = Math.round((dy / dist) * speed * 100) / 100;
+        }
+        this.finger.lineStyle(2, 0xffffff, 0.6).strokeCircle(w.x, w.y, T * 0.45);
+      }
       if (x !== sentDir.x || y !== sentDir.y) {
         sentDir = { x, y };
         send({ t: "input", dx: x, dy: y });
@@ -124,6 +161,5 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   return {
     destroy() { closed = true; ws?.close(); game.destroy(true); players.clear(); },
     setTile(t) { selectedTile = t; },
-    setDir(x, y) { dir = { x, y }; },
   };
 }

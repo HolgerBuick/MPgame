@@ -6,12 +6,11 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const show = (id: string, on: boolean) => $(id).classList.toggle("hidden", !on);
 
 let game: GameHandle | null = null;
-let heldDirs = new Set<string>();
 
 function setScreen(s: "login" | "lobby" | "game") {
   show("login", s === "login");
   show("lobby", s === "lobby");
-  for (const id of ["hud", "palette", "dpad"]) show(id, s === "game");
+  for (const id of ["hud", "palette"]) show(id, s === "game");
 }
 
 async function showLobby(message = "") {
@@ -48,7 +47,6 @@ function play(code: string) {
 function leave() {
   game?.destroy();
   game = null;
-  heldDirs.clear();
 }
 
 // Palette: one button per tile type.
@@ -63,18 +61,6 @@ TILES.forEach((t) => {
   };
   if (t.id === 2) b.classList.add("sel");
   palette.appendChild(b);
-});
-
-// On-screen d-pad (shown on touch devices).
-$("dpad").querySelectorAll<HTMLButtonElement>("button[data-d]").forEach((b) => {
-  const d = b.dataset.d!;
-  const update = () => {
-    let x = 0, y = 0;
-    for (const h of heldDirs) { const [a, c] = h.split(",").map(Number); x += a; y += c; }
-    game?.setDir(Math.sign(x), Math.sign(y));
-  };
-  b.addEventListener("pointerdown", (e) => { e.preventDefault(); heldDirs.add(d); update(); });
-  for (const ev of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(ev, () => { heldDirs.delete(d); update(); });
 });
 
 $("loginBtn").onclick = async () => {

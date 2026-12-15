@@ -23,9 +23,8 @@
     #palette { position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; }
     #palette button { width: 44px; height: 44px; border-radius: 8px; border: 3px solid #0008; }
     #palette button.sel { border-color: #fff; }
-    #dpad { position: fixed; bottom: 16px; left: 16px; display: none; grid-template: repeat(3, 56px) / repeat(3, 56px); gap: 4px; }
-    #dpad button { border-radius: 12px; border: 0; background: #ffffff33; color: #fff; font-size: 22px; touch-action: none; }
-    @media (pointer: coarse) { #dpad { display: grid; } }
+    #hint { font-size: 12px !important; animation: fade 1s 8s forwards; }
+    @keyframes fade { to { opacity: 0; visibility: hidden; } }
     .hidden { display: none !important; }
   </style>
 </head>
@@ -46,13 +45,8 @@
     <div id="msg"></div>
   </div>
 
-  <div id="hud" class="hidden"><span id="info"></span><button id="leaveBtn" style="margin-left:auto;border:0;color:#fff;background:#000a">Leave</button></div>
+  <div id="hud" class="hidden"><span id="info"></span><span id="hint">Drag the figure to move · tap to place</span><button id="leaveBtn" style="margin-left:auto;border:0;color:#fff;background:#000a">Leave</button></div>
   <div id="palette" class="hidden"></div>
-  <div id="dpad" class="hidden">
-    <span></span><button data-d="0,-1">▲</button><span></span>
-    <button data-d="-1,0">◀</button><span></span><button data-d="1,0">▶</button>
-    <span></span><button data-d="0,1">▼</button><span></span>
-  </div>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
