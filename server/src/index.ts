@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize, resolve } from "node:path";
+import { gzipSync } from "node:zlib";
 import { WebSocketServer } from "ws";
 import type { ClientMsg } from "@mpgame/shared";
 import { guestLogin, verifyToken, type User } from "./auth.js";
@@ -41,6 +42,9 @@ const MIME: Record<string, string> = {
   ".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".map": "application/json",
 };
 
+const COMPRESSIBLE = new Set([".html", ".js", ".css", ".json", ".svg", ".map"]);
+const gzipCache = new Map<string, Buffer>(); // files only change with a new build (= new container)
+
 async function serveStatic(req: IncomingMessage, res: ServerResponse) {
   if (!existsSync(CLIENT_DIST)) {
     res.writeHead(404, { "content-type": "text/plain" });
@@ -51,7 +55,21 @@ async function serveStatic(req: IncomingMessage, res: ServerResponse) {
   if (!file.startsWith(CLIENT_DIST)) { res.writeHead(403); return res.end(); }
   try {
     const data = await readFile(file);
-    res.writeHead(200, { "content-type": MIME[extname(file)] ?? "application/octet-stream" });
+    const ext = extname(file);
+    const headers: Record<string, string> = {
+      "content-type": MIME[ext] ?? "application/octet-stream",
+      // Built assets have a content hash in their name and never change; the page itself is always re-checked.
+      "cache-control": url.pathname.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "no-cache",
+      vary: "accept-encoding",
+    };
+    if (COMPRESSIBLE.has(ext) && /\bgzip\b/.test(String(req.headers["accept-encoding"] ?? ""))) {
+      let gz = gzipCache.get(file);
+      if (!gz) { gz = gzipSync(data, { level: 9 }); gzipCache.set(file, gz); }
+      headers["content-encoding"] = "gzip";
+      res.writeHead(200, headers);
+      return res.end(gz);
+    }
+    res.writeHead(200, headers);
     res.end(data);
   } catch {
     res.writeHead(404); res.end("Not found");

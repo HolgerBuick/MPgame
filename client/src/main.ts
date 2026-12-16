@@ -150,4 +150,6 @@ $("createBtn").onclick = async () => {
 $("joinBtn").onclick = () => play($<HTMLInputElement>("joinCode").value);
 $("leaveBtn").onclick = () => { leave(); void showLobby(); };
 
+(window as unknown as { __started: boolean }).__started = true;
+if (!$("boot").classList.contains("err")) show("boot", false);
 if (api.hasToken()) void showLobby(); else setScreen("login");

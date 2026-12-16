@@ -41,16 +41,35 @@
     #hotbar button.sel { border-color: #fff; }
     #centerBtn { position: fixed; right: 12px; bottom: 70px; width: 48px; height: 48px; border-radius: 24px; border: 0; background: #000a; font-size: 22px; }
     #toast { position: fixed; left: 50%; bottom: 72px; transform: translateX(-50%); max-width: calc(100% - 90px); background: #000c; color: #fff; padding: 8px 12px; border-radius: 8px; font-size: 14px; text-align: center; pointer-events: none; }
+    #boot { position: fixed; left: 8px; right: 8px; bottom: 36px; z-index: 10; text-align: center; color: #9aa; font-size: 14px; }
+    #boot.err { top: 8px; bottom: auto; background: #b33; color: #fff; padding: 10px; border-radius: 8px; }
     .hidden { display: none !important; }
   </style>
 </head>
 <body>
   <div id="game"></div>
+  <div id="boot">Lädt… / Loading…</div>
+  <script>
+    // Shows loading problems and errors on screen, so they can be reported without developer tools.
+    (function () {
+      var boot = document.getElementById("boot");
+      function fail(msg) { boot.className = "err"; boot.textContent = "⚠️ " + msg; }
+      window.addEventListener("error", function (e) {
+        var src = e.target && e.target.src;
+        if (src) return fail("Could not load " + src.split("/").pop() + " – bitte Seite neu laden / please reload");
+        fail((e.message || "Error") + (e.filename ? " (" + e.filename.split("/").pop() + ":" + e.lineno + ")" : ""));
+      }, true);
+      window.addEventListener("unhandledrejection", function (e) { fail(String((e.reason && e.reason.message) || e.reason)); });
+      setTimeout(function () {
+        if (!window.__started) fail("Das Spiel startet nicht – bitte Seite neu laden. / The game doesn't start – please reload.");
+      }, 20000);
+    })();
+  </script>
 
   <div id="login" class="panel">
     <h1>MPgame</h1>
-    <input id="name" data-i18n-ph="namePh" maxlength="16" />
-    <button id="loginBtn" data-i18n="play"></button>
+    <input id="name" placeholder="Name" data-i18n-ph="namePh" maxlength="16" />
+    <button id="loginBtn" data-i18n="play">▶</button>
     <div class="version"></div>
   </div>
 
