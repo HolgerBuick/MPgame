@@ -4,10 +4,13 @@ import {
   type ActionOption, type Notice, type ClientMsg, type Crop, type Inventory, type ItemId, type PlayerState, type ServerMsg, type Stats,
 } from "@mpgame/shared";
 import { makeTileTexture } from "./tiles";
+import { FIGURE_SCALE, figureTexture, frameName, type Facing } from "./figure";
 import { cropName, t } from "./i18n";
 import { play, type Sfx } from "./sfx";
 
 const T = 32; // pixels per tile on screen
+/** The figure's feet are a little below the middle of its tile. */
+const FEET = 0.8;
 
 export interface GameHandle {
   destroy(): void;
@@ -115,7 +118,9 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   const minZoom = () => Math.min(0.5, window.innerWidth / MAP_W, window.innerHeight / MAP_H);
   let zoom = Math.min(MAX_ZOOM, Math.max(minZoom(), Number(localStorage.getItem("zoom")) || 1));
   const players = new Map<string, {
-    target: PlayerState; sprite: Phaser.GameObjects.Arc; label: Phaser.GameObjects.Text; ride: Phaser.GameObjects.Text;
+    target: PlayerState; sprite: Phaser.GameObjects.Sprite; label: Phaser.GameObjects.Text; ride: Phaser.GameObjects.Text;
+    /** which way it looks, and how long it has been walking (for the walking frames) */
+    facing: Facing; walkT: number;
     plane: Phaser.GameObjects.Text; shadow: Phaser.GameObjects.Ellipse;
   }>();
   let layer: Phaser.Tilemaps.TilemapLayer | null = null;
@@ -132,6 +137,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
 
     create() {
       // for automated UI tests: where a world point is on screen
+      (window as unknown as { __me: unknown }).__me = () => { const e = players.get(you); return e && { x: e.target.x, y: e.target.y, facing: e.facing, frame: e.sprite.frame.name }; };
       (window as unknown as { __toScreen: unknown }).__toScreen = (wx: number, wy: number) => { const c = this.cameras.main; return { x: (wx - c.worldView.x) * c.zoom, y: (wy - c.worldView.y) * c.zoom }; };
       scene = this;
       makeTileTexture(this, T);
@@ -154,7 +160,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
           };
           press = null;
         } else if (!press && !pinch && !dragPtr) {
-          const onFigure = !!me && Math.hypot(w.x - me.sprite.x, w.y - me.sprite.y) <= grab;
+          const onFigure = !!me && Math.hypot(w.x - me.sprite.x, w.y - (me.sprite.y - T * 0.4)) <= grab; // its middle, not its feet
           press = { ptr: p, x: p.x, y: p.y, lastX: p.x, lastY: p.y, t: performance.now(), panning: false, onFigure, painting: false,
             tile: { x: Math.floor(w.x / T), y: Math.floor(w.y / T) } }; // the tile under the finger when it touched
         }
@@ -295,12 +301,13 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
           let e = players.get(p.id);
           if (!e) {
             const mine = p.id === you;
-            const sprite = this.add.circle(p.x * T, p.y * T, T * 0.35, mine ? 0xffd34d : 0xff6f6f).setStrokeStyle(2, 0x000000).setDepth(2);
+            const sprite = this.add.sprite(p.x * T, p.y * T, figureTexture(this, p.id), frameName("down", 0))
+              .setScale(FIGURE_SCALE).setOrigin(0.5, FEET).setDepth(2);
             const label = this.add.text(p.x * T, p.y * T - T * 0.7, p.name, { fontSize: "12px", color: "#fff", stroke: "#000", strokeThickness: 3 }).setOrigin(0.5).setDepth(3);
             const ride = this.add.text(p.x * T, p.y * T, "🚜", { fontSize: "34px" }).setOrigin(0.5, 0.55).setDepth(1.9).setVisible(false);
             const plane = this.add.text(p.x * T, p.y * T, "✈️", { fontSize: "40px" }).setOrigin(0.5).setDepth(7).setVisible(false);
             const shadow = this.add.ellipse(p.x * T, p.y * T, 30, 10, 0x000000, 0.3).setDepth(1.8).setVisible(false);
-            e = { target: p, sprite, label, ride, plane, shadow };
+            e = { target: p, sprite, label, ride, plane, shadow, facing: "down", walkT: 0 };
             players.set(p.id, e);
             if (mine) this.cameras.main.startFollow(sprite, true, 0.15, 0.15);
           }
@@ -342,7 +349,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       if ((after.coins ?? 0) > (before.coins ?? 0)) play("coins");
       else if (produce) play("harvest");
       else if (gained) play("pickup");
-      const txt = this.add.text(me.sprite.x, me.sprite.y - T * 1.4, parts.join("  "), {
+      const txt = this.add.text(me.sprite.x, me.sprite.y - T * 1.7, parts.join("  "), {
         fontSize: "16px", color: gained ? "#fff" : "#ffd0d0", stroke: "#000", strokeThickness: 4,
       }).setOrigin(0.5).setDepth(6);
       this.tweens.add({ targets: txt, y: txt.y - T * 1.4, alpha: 0, delay: 700, duration: 1100, onComplete: () => txt.destroy() });
@@ -465,13 +472,23 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
 
       // Smooth all figures toward the latest server position.
       for (const e of players.values()) {
+        const ox = e.sprite.x, oy = e.sprite.y;
         e.sprite.x += (e.target.x * T - e.sprite.x) * 0.35;
         e.sprite.y += (e.target.y * T - e.sprite.y) * 0.35;
-        e.label.setPosition(e.sprite.x, e.sprite.y - T * 0.7);
+        // walking frames: look the way it moves, step while moving
+        const vx = e.sprite.x - ox, vy = e.sprite.y - oy;
+        const moving = Math.hypot(vx, vy) > 0.25;
+        if (moving) {
+          e.facing = Math.abs(vx) > Math.abs(vy) ? (vx > 0 ? "right" : "left") : vy > 0 ? "down" : "up";
+          e.walkT += this.game.loop.delta / 1000;
+        } else e.walkT = 0;
+        e.label.setPosition(e.sprite.x, e.sprite.y - T * 1.45);
         // on a tractor: the tractor below, the figure as a small driver on top
         const flying = !!e.target.flying, riding = !!e.target.tractor && !flying;
         e.ride.setVisible(riding).setPosition(e.sprite.x, e.sprite.y + 2);
-        e.sprite.setVisible(!flying).setScale(riding ? 0.55 : 1).setDisplayOrigin(e.sprite.width / 2, e.sprite.height / 2 + (riding ? 10 : 0));
+        // on a tractor the farmer sits small on the seat and doesn't step; walking: 8 steps a second
+        e.sprite.setFrame(frameName(e.facing, moving && !riding ? Math.floor(e.walkT * 8) % 4 : 0));
+        e.sprite.setVisible(!flying).setScale(riding ? FIGURE_SCALE * 0.62 : FIGURE_SCALE).setOrigin(0.5, riding ? 1.02 : FEET);
         // in the air: the plane high above its shadow, a little bobbing
         e.plane.setVisible(flying).setPosition(e.sprite.x, e.sprite.y - T * 0.9 + Math.sin(now / 300) * 2);
         e.shadow.setVisible(flying).setPosition(e.sprite.x, e.sprite.y + 6);

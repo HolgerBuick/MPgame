@@ -53,6 +53,8 @@ Everything is done by tapping, there is no tool to pick:
   Bridges (2 wood + 1 stone) are built on water next to land or another bridge; anybody may cross them.
 - **Plane ✈️:** workshop, 20 wood + 20 iron + 10 gold (or 1500 coins). "Take off" (top bar): fly anywhere at
   `PLANE_SPEED` over water and everything, no work while flying, land only where you could stand.
+- **Figure:** a farmer with a straw hat, drawn in code (`client/src/figure.ts`): front, back and both sides with
+  4 walking frames each; shirt, trousers, skin and hair colours come from the player id, so everyone looks different.
 - **Sound 🔊:** made with the Web Audio API in `client/src/sfx.ts` (no files); can be switched off in ☰.
 - Step-by-step goals at the top lead new players through all of this. ☰ has the invite code, help and "leave".
 
