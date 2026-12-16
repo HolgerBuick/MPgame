@@ -132,6 +132,52 @@ export function actionFor(item: ItemId | null, tile: number, crop: Crop | undefi
   return null;
 }
 
+// ---- Walking: path-finding on the tile grid (used by the server to walk players to a tapped spot) ----
+
+export interface Tile { x: number; y: number }
+
+/** Shortest walkable path (8 directions, no corner cutting) from `start` to the first tile where `goal` is true. */
+export function findPath(tiles: number[], start: Tile, goal: (x: number, y: number) => boolean): Tile[] | null {
+  const prev = new Int32Array(WORLD_W * WORLD_H).fill(-2);
+  const si = start.y * WORLD_W + start.x;
+  if (si < 0 || si >= prev.length) return null;
+  prev[si] = -1;
+  const queue = [si];
+  const free = (x: number, y: number) => x >= 0 && y >= 0 && x < WORLD_W && y < WORLD_H && !isSolid(tiles[y * WORLD_W + x]);
+  for (let qi = 0; qi < queue.length; qi++) {
+    const i = queue[qi], x = i % WORLD_W, y = (i / WORLD_W) | 0;
+    if (goal(x, y)) {
+      const path: Tile[] = [];
+      for (let j = i; j !== si; j = prev[j]) path.push({ x: j % WORLD_W, y: (j / WORLD_W) | 0 });
+      return path.reverse();
+    }
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue;
+      const nx = x + dx, ny = y + dy;
+      if (!free(nx, ny)) continue;
+      if (dx && dy && !(free(x + dx, y) && free(x, y + dy))) continue; // no squeezing past corners
+      const j = ny * WORLD_W + nx;
+      if (prev[j] !== -2) continue;
+      prev[j] = i;
+      queue.push(j);
+    }
+  }
+  return null;
+}
+
+/**
+ * Path for "walk to tile (tx, ty)". With `act`, it ends close enough to use an item on that tile;
+ * for water/rock etc. it ends next to it; otherwise on the tile itself.
+ */
+export function planRoute(tiles: number[], start: Tile, tx: number, ty: number, act: boolean): Tile[] | null {
+  const goal = act
+    ? (x: number, y: number) => Math.hypot(tx - x, ty - y) <= REACH - 0.8
+    : isSolid(tiles[ty * WORLD_W + tx])
+      ? (x: number, y: number) => Math.max(Math.abs(tx - x), Math.abs(ty - y)) <= 1
+      : (x: number, y: number) => x === tx && y === ty;
+  return findPath(tiles, start, goal);
+}
+
 /** Progress counters per player, used for the goals ("chop", "mine", "craft:hoe", "plant:wheat", ...). */
 export type Stats = Record<string, number>;
 
@@ -154,7 +200,8 @@ export interface WorldInfo {
 export type ClientMsg =
   | { t: "input"; dx: number; dy: number } // direction, each -1..1
   | { t: "use"; x: number; y: number; item: ItemId | null } // use the selected item (null = bare hands) on a tile
-  | { t: "craft"; id: string };
+  | { t: "craft"; id: string }
+  | { t: "goto"; x: number; y: number; act: boolean; item: ItemId | null }; // walk there (and use the item there if act)
 
 export interface CropState extends Crop {
   i: number; // tile index (y * WORLD_W + x)
@@ -170,4 +217,5 @@ export type ServerMsg =
   | { t: "crop"; i: number; crop: Crop | null }
   | { t: "state"; tick: number; players: PlayerState[] }
   | { t: "tile"; x: number; y: number; tile: number }
+  | { t: "routeEnd"; reason: "arrived" | "blocked" | "noPath" | "cancelled" }
   | { t: "error"; message: string };

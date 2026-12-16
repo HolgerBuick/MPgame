@@ -1,8 +1,8 @@
 import type { WebSocket } from "ws";
 import {
   CROPS, INTEREST_RADIUS, MAX_PLAYERS_PER_WORLD, MAX_STACK, PLAYER_SPEED, RECIPES, REACH, START_ITEMS,
-  TICK_RATE, TILE, USABLE, WORLD_H, WORLD_W, actionFor, isItem, isSolid,
-  type ClientMsg, type Crop, type CropState, type Inventory, type ItemId, type PlayerState, type ServerMsg, type Stats,
+  TICK_RATE, TILE, USABLE, WORLD_H, WORLD_W, actionFor, isItem, isSolid, planRoute,
+  type ClientMsg, type Crop, type CropState, type Inventory, type ItemId, type PlayerState, type ServerMsg, type Stats, type Tile,
 } from "@mpgame/shared";
 import type { SavedWorld } from "./store.js";
 import type { User } from "./auth.js";
@@ -14,6 +14,8 @@ interface Conn {
   y: number;
   dx: number;
   dy: number;
+  /** walking to a tapped spot: tile centres to pass, and what to do on arrival */
+  route: { path: Tile[]; idx: number; then: { x: number; y: number; item: ItemId | null } | null } | null;
 }
 
 const HALF = 0.3; // player collision half-size in tiles
@@ -48,7 +50,7 @@ export class World {
 
     const saved = this.data.positions[user.id];
     const p = saved && !this.blockedAt(saved) ? saved : SPAWN;
-    this.conns.set(user.id, { user, ws, x: p.x, y: p.y, dx: 0, dy: 0 });
+    this.conns.set(user.id, { user, ws, x: p.x, y: p.y, dx: 0, dy: 0, route: null });
     if (!this.data.members.includes(user.id)) { this.data.members.push(user.id); this.dirty = true; }
 
     const crops: CropState[] = Object.entries(this.data.crops).map(([i, c]) => ({ i: Number(i), ...(c as Crop) }));
@@ -83,10 +85,13 @@ export class World {
       const dy = Math.max(-1, Math.min(1, Number(msg.dy) || 0));
       const len = Math.hypot(dx, dy) || 1;
       c.dx = dx / Math.max(1, len); c.dy = dy / Math.max(1, len);
+      if ((c.dx || c.dy) && c.route) this.endRoute(c, "cancelled"); // steering by hand wins
     } else if (msg.t === "use") {
       this.use(c, msg);
     } else if (msg.t === "craft") {
       this.craft(c, String(msg.id));
+    } else if (msg.t === "goto") {
+      this.goto(c, msg);
     }
   }
 
@@ -185,6 +190,47 @@ export class World {
     this.sendInv(c);
   }
 
+  // ---- walking to a tapped spot (done here, so network delay can't make the figure overshoot) ----
+  private goto(c: Conn, msg: Extract<ClientMsg, { t: "goto" }>) {
+    const x = Math.floor(msg.x), y = Math.floor(msg.y);
+    if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H) return;
+    const item = msg.item ?? null;
+    if (item !== null && !isItem(item)) return;
+    const start = { x: Math.floor(c.x), y: Math.floor(c.y) };
+    const path = planRoute(this.data.tiles, start, x, y, !!msg.act);
+    if (!path) return this.endRoute(c, "noPath");
+    // first go to the centre of the current tile, then from centre to centre
+    c.route = { path: [start, ...path], idx: 0, then: msg.act ? { x, y, item } : null };
+    c.dx = c.dy = 0;
+  }
+
+  private endRoute(c: Conn, reason: "arrived" | "blocked" | "noPath" | "cancelled") {
+    const then = reason === "arrived" ? c.route?.then : null;
+    c.route = null;
+    if (then) this.use(c, { t: "use", ...then });
+    this.send(c.ws, { t: "routeEnd", reason });
+  }
+
+  /** Moves along the route at walking speed; exact, so it never overshoots a corner. */
+  private walkRoute(c: Conn, dt: number) {
+    const r = c.route!;
+    let budget = PLAYER_SPEED * dt;
+    while (budget > 0) {
+      const wp = r.path[r.idx];
+      if (!wp) return this.endRoute(c, "arrived");
+      const tx = wp.x + 0.5, ty = wp.y + 0.5;
+      const d = Math.hypot(tx - c.x, ty - c.y);
+      const step = Math.min(d, budget);
+      const nx = d > 0 ? c.x + ((tx - c.x) / d) * step : tx, ny = d > 0 ? c.y + ((ty - c.y) / d) * step : ty;
+      if (this.blocked(nx, ny)) return this.endRoute(c, "blocked"); // e.g. a fence was put up on the way
+      c.x = nx;
+      c.y = ny;
+      budget -= step;
+      if (step === d) r.idx++;
+    }
+    if (!r.path[r.idx]) this.endRoute(c, "arrived");
+  }
+
   /** Crops that turn into a tile when grown (saplings -> trees). Skips tiles someone stands on. */
   private growTrees() {
     const now = Date.now();
@@ -202,6 +248,7 @@ export class World {
     this.tick++;
     if (this.tick % TICK_RATE === 0) this.growTrees();
     for (const c of this.conns.values()) {
+      if (c.route) { this.walkRoute(c, dt); continue; }
       const nx = c.x + c.dx * PLAYER_SPEED * dt, ny = c.y + c.dy * PLAYER_SPEED * dt;
       if (!this.blocked(nx, c.y)) c.x = nx; // axis-separated so players slide along walls
       if (!this.blocked(c.x, ny)) c.y = ny;
