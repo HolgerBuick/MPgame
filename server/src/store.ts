@@ -2,6 +2,7 @@
 // The WorldStore interface is the seam to swap in PostgreSQL / Firestore / object storage later.
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import type { Inventory } from "@mpgame/shared";
 
 export interface SavedWorld {
   id: string;
@@ -30,6 +31,8 @@ export interface SavedWorld {
   notices: Record<string, { k: "rammed" | "broken" | "hit" | "shotDown"; who: string; tile: number; x: number; y: number; at: number }[]>;
   /** hits on each player's plane */
   planeDamage?: Record<string, number>;
+  /** vehicles nobody sits in: "userId/tractor" -> where it stands */
+  parked?: Record<string, { x: number; y: number; cargo?: Inventory }>;
   created: number;
 }
 

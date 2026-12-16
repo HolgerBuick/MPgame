@@ -2,7 +2,7 @@ import type { WebSocket } from "ws";
 import {
   AREA_ACTIONS, CRAFTS, DRIVE_UNDER, CROPS, INTEREST_RADIUS, ITEMS, TRACTOR_SPEED, MAX_PLAYERS_PER_WORLD, MAX_STACK, PLAYER_SPEED, START_ITEMS,
   TICK_RATE, TILE, WORLD_H, WORLD_W, actionsAt, canAfford, inReach, isBuilt, isItem, isSolid, planRoute, findPath,
-  HEAL_EVERY_MS, HOME, PLANE_SPEED, PLANE_HP, ROCKET_RANGE, ROCKET_HIT, FLAK_RANGE, FLAK_EVERY_MS, FLAK_HIT, capacityOf, RAM_EVERY_MS, RAM_HP, STORE_SIZE, fits, loadOf, takesRoom,
+  HEAL_EVERY_MS, HOME, PLANE_SPEED, PLANE_HP, ROCKET_RANGE, ROCKET_HIT, FLAK_RANGE, FLAK_EVERY_MS, FLAK_HIT, capacityOf, VEHICLES, VEHICLE_ROOM, type ParkedVehicle, type VehicleKind, RAM_EVERY_MS, RAM_HP, STORE_SIZE, fits, loadOf, takesRoom,
   type FailReason, type Notice, type ActionOption,
   type ClientMsg, type Crop, type CropState, type Inventory, type ItemId, type PlayerState, type ServerMsg, type Stats, type Tile,
 } from "@mpgame/shared";
@@ -17,7 +17,8 @@ interface Conn {
   dx: number;
   dy: number;
   /** walking to a tapped spot: tile centres to pass; `act`: do queue[0] on arrival */
-  route: { path: Tile[]; idx: number; act: boolean; land?: boolean } | null;
+  /** land: land on arrival (flying); board: get into / hitch that vehicle of mine on arrival */
+  route: { path: Tile[]; idx: number; act: boolean; land?: boolean; board?: VehicleKind } | null;
   /** waiting actions, done one after another (the first one is being walked to) */
   queue: { x: number; y: number; action: string }[];
   /** chosen repeat-mode action (a tractor does it while driving), the last tile worked from, "out of x" told */
@@ -26,6 +27,9 @@ interface Conn {
   /** a "can't do" already told while driving (not again until something works) */
   toldFail: boolean;
   flying: boolean;
+  /** sitting on my tractor, with my trailer behind it */
+  driving: boolean;
+  hitched: boolean;
   /** last time this tractor rammed something */
   ramAt: number;
 }
@@ -69,7 +73,7 @@ export class World {
 
     const saved = this.data.positions[user.id];
     const p = saved && !this.blocked(user.id, saved.x, saved.y) ? saved : SPAWN;
-    this.conns.set(user.id, { user, ws, x: p.x, y: p.y, dx: 0, dy: 0, route: null, queue: [], implement: null, workedFrom: -1, toldFail: false, flying: false, ramAt: 0,
+    this.conns.set(user.id, { user, ws, x: p.x, y: p.y, dx: 0, dy: 0, route: null, queue: [], implement: null, workedFrom: -1, toldFail: false, flying: false, driving: false, hitched: false, ramAt: 0,
     });
     if (!this.data.members.includes(user.id)) { this.data.members.push(user.id); this.dirty = true; }
 
@@ -80,6 +84,8 @@ export class World {
       world: { name: this.data.name, code: this.data.code, w: WORLD_W, h: WORLD_H, tiles: this.data.tiles },
     });
     delete this.data.notices[user.id]; // told now
+    this.checkVehicles(this.conns.get(user.id)!);
+    this.send(ws, { t: "vehicles", list: this.vehicleList() });
     if (!this.timer) this.timer = setInterval(() => this.step(1 / TICK_RATE), 1000 / TICK_RATE);
     return true;
   }
@@ -88,6 +94,7 @@ export class World {
   leave(user: User, ws: WebSocket) {
     const c = this.conns.get(user.id);
     if (!c || c.ws !== ws) return; // stale socket replaced by a newer one
+    this.getOut(c); // vehicles stay where one left them (a plane lands first)
     this.data.positions[user.id] = { x: c.x, y: c.y };
     this.dirty = true;
     this.conns.delete(user.id);
@@ -118,9 +125,15 @@ export class World {
       c.workedFrom = -1; // start working right where the tractor stands
       c.toldFail = false;
     } else if (msg.t === "store") {
-      this.store(c, msg.i, msg.item, msg.n);
+      this.store(c, msg.i, msg.item, msg.n, msg.from);
     } else if (msg.t === "fly") {
       this.fly(c, !!msg.on);
+    } else if (msg.t === "drive") {
+      if (msg.on) this.board(c, "tractor"); else this.leaveTractor(c);
+    } else if (msg.t === "hitch") {
+      if (msg.on) this.board(c, "trailer"); else this.unhitch(c);
+    } else if (msg.t === "cargo") {
+      this.cargo(c, msg.kind, msg.item, msg.n);
     } else if (msg.t === "drop") {
       this.drop(c, msg.item, msg.n);
     } else if (msg.t === "shoot") {
@@ -167,8 +180,8 @@ export class World {
     if (kind === "buy" && ITEMS[item].kind === "tool" && (count > 1 || this.count(c, item) > 0)) return; // one is enough
     if (c.flying) return this.fail(c, "flying");
     if (!this.nearMarket(c)) return this.fail(c, "farFromMarket");
-    if (kind === "sell" && ITEMS[item].kind === "tool" && !fits(this.withoutTool(c, item), {})) return this.fail(c, "full"); // the trailer is full
-    if (kind === "buy" && !fits(this.inventory(c.user.id), { [item]: count })) return this.fail(c, "full");
+    if (kind === "buy" && !this.fits(c, { [item]: count })) return this.fail(c, "full");
+    if (kind === "sell" && isVehicle(item) && !this.sellVehicle(c, item)) return;
     if (kind === "sell") {
       if (this.count(c, item) < count) return this.fail(c, "cantAfford");
       this.take(c, { [item]: count });
@@ -179,14 +192,9 @@ export class World {
       this.take(c, { coins: price * count });
       this.give(c, { [item]: count });
       this.add(c, `buy:${item}`, count);
-      if (item === "tractor" || item === "plane") this.add(c, item);
+      if (isVehicle(item)) { this.add(c, item); this.newVehicle(c, item); }
     }
     this.sendInv(c);
-  }
-
-  /** The inventory as it would be without that tool (to check that what it carries still fits in the rest). */
-  private withoutTool(c: Conn, tool: ItemId): Inventory {
-    return { ...this.inventory(c.user.id), [tool]: 0 };
   }
 
   /** Trading and the workshop only work standing next to a market. */
@@ -199,7 +207,7 @@ export class World {
   }
 
   // ---- storehouses: n > 0 puts things in, n < 0 takes them out, n = 0 only shows what is inside ----
-  private store(c: Conn, i: unknown, item: unknown, n: unknown) {
+  private store(c: Conn, i: unknown, item: unknown, n: unknown, from?: unknown) {
     const idx = Number(i);
     if (!Number.isInteger(idx) || idx < 0 || idx >= WORLD_W * WORLD_H || this.data.tiles[idx] !== TILE.STORE) return;
     if (this.data.builtBy[idx] !== c.user.id) return this.fail(c, "notYours");
@@ -208,7 +216,26 @@ export class World {
     if (count && isItem(item) && takesRoom(item) && Math.abs(count) <= MAX_STACK) {
       if (!inReach(c.x, c.y, idx % WORLD_W, Math.floor(idx / WORLD_W))) return this.send(c.ws, { t: "storage", i: idx, items: { ...box } });
       if (c.flying) return this.fail(c, "flying");
-      if (count > 0) {
+      if (from !== undefined) { // straight between my vehicle next to the storehouse and the storehouse
+        const v = isVehicleKind(from) ? this.parkedOf(c, from) : undefined;
+        if (!v || Math.hypot(v.x - (idx % WORLD_W + 0.5), v.y - (Math.floor(idx / WORLD_W) + 0.5)) > 3) return;
+        const cargo = (v.cargo ??= {});
+        if (count > 0) {
+          const m = Math.min(count, cargo[item] ?? 0, STORE_SIZE - loadOf(box));
+          if (m < 1) return this.fail(c, "storeFull");
+          cargo[item] = (cargo[item] ?? 0) - m;
+          if (!cargo[item]) delete cargo[item];
+          box[item] = (box[item] ?? 0) + m;
+          this.add(c, "store", m);
+        } else {
+          const m = Math.min(-count, box[item] ?? 0, VEHICLE_ROOM[from as VehicleKind] - loadOf(cargo));
+          if (m < 1) return this.fail(c, "vehicleFull");
+          box[item] = (box[item] ?? 0) - m;
+          if (!box[item]) delete box[item];
+          cargo[item] = (cargo[item] ?? 0) + m;
+        }
+        this.sendVehicles();
+      } else if (count > 0) {
         if (this.count(c, item) < count) return this.fail(c, "cantAfford");
         if (loadOf(box) + count > STORE_SIZE) return this.fail(c, "storeFull");
         this.take(c, { [item]: count });
@@ -217,7 +244,7 @@ export class World {
       } else {
         const m = Math.min(-count, box[item] ?? 0);
         if (!m) return;
-        if (!fits(this.inventory(c.user.id), { [item]: m })) return this.fail(c, "full");
+        if (!this.fits(c, { [item]: m })) return this.fail(c, "full");
         box[item] = (box[item] ?? 0) - m;
         if (!box[item]) delete box[item];
         this.give(c, { [item]: m });
@@ -241,13 +268,191 @@ export class World {
   // ---- flying ----
   private fly(c: Conn, on: boolean) {
     if (on === c.flying) return;
-    if (on && !(this.count(c, "plane") > 0)) return;
-    if (!on && this.blocked(c.user.id, c.x, c.y)) return this.fail(c, "cantLand"); // over water, a fence, a tree…
-    c.flying = on;
+    if (on) return this.board(c, "plane"); // walks to the plane first if it stands elsewhere
+    if (this.blocked(c.user.id, c.x, c.y)) return this.fail(c, "cantLand"); // over water, a fence, a tree…
+    c.flying = false;
+    c.x = Math.floor(c.x) + 0.5;
+    c.y = Math.floor(c.y) + 0.5;
+    this.park(c, "plane", c.x, c.y); // the plane stands here now, with what doesn't fit in the backpack
+    this.stepAside(c);
     c.queue = [];
     this.sendQueue(c);
     if (c.route && !c.route.land) this.endRoute(c, "cancelled");
-    if (on) this.add(c, "fly");
+  }
+
+  // ---- vehicles: they stand somewhere in the world; get in, get out, hitch the trailer ----
+  private parkedAll() { return (this.data.parked ??= {}); }
+  private parkedOf(c: Conn, kind: VehicleKind) { return this.parkedAll()[`${c.user.id}/${kind}`]; }
+  private vehicleList(): ParkedVehicle[] {
+    return Object.entries(this.parkedAll()).map(([k, v]) => {
+      const [owner, kind] = k.split("/") as [string, VehicleKind];
+      return { owner, kind, x: v.x, y: v.y, ...(v.cargo && Object.keys(v.cargo).length ? { cargo: { ...v.cargo } } : {}) };
+    });
+  }
+  private sendVehicles() { this.dirty = true; this.broadcast({ t: "vehicles", list: this.vehicleList() }); }
+
+  /** Leave vehicle `kind` standing at (x, y); what no longer fits in what I carry stays in it (biggest piles first). */
+  private park(c: Conn, kind: VehicleKind, x: number, y: number) {
+    const inv = this.inventory(c.user.id), cargo: Inventory = {};
+    let over = loadOf(inv) - this.cap(c);
+    for (const k of (Object.keys(inv) as ItemId[]).filter(takesRoom).sort((a, b) => (inv[b] ?? 0) - (inv[a] ?? 0))) {
+      if (over <= 0) break;
+      const m = Math.min(over, inv[k] ?? 0);
+      if (m <= 0) continue;
+      inv[k] = (inv[k] ?? 0) - m;
+      cargo[k] = m;
+      over -= m;
+    }
+    this.parkedAll()[`${c.user.id}/${kind}`] = { x: round(x), y: round(y), ...(Object.keys(cargo).length ? { cargo } : {}) };
+    this.sendVehicles();
+    this.sendInv(c);
+  }
+  /** Take vehicle `kind` (it is near): its load comes with me. */
+  private unpark(c: Conn, kind: VehicleKind) {
+    const v = this.parkedOf(c, kind);
+    if (!v) return;
+    delete this.parkedAll()[`${c.user.id}/${kind}`];
+    if (v.cargo) this.give(c, v.cargo);
+    this.sendVehicles();
+    this.sendInv(c);
+  }
+
+  /** Get on the tractor / into the plane / hitch the trailer; if it stands further away, go there first. */
+  private board(c: Conn, kind: VehicleKind) {
+    if (this.count(c, kind) < 1) return;
+    if (c.flying) return this.fail(c, "flying");
+    if (kind === "tractor" && c.driving) return;
+    if (kind === "trailer" && (c.hitched || !c.driving)) return;
+    const v = this.parkedOf(c, kind);
+    if (!v) return;
+    if (Math.hypot(v.x - c.x, v.y - c.y) > 1.6) { // go (or drive) there first
+      c.queue = [];
+      this.sendQueue(c);
+      const path = planRoute(this.data.tiles, { x: Math.floor(c.x), y: Math.floor(c.y) }, Math.floor(v.x), Math.floor(v.y), kind === "trailer", (i) => this.passable(c.user.id, i));
+      if (!path) return this.endRoute(c, "noPath");
+      c.route = { path: [{ x: Math.floor(c.x), y: Math.floor(c.y) }, ...path], idx: 0, act: false, board: kind };
+      c.dx = c.dy = 0;
+      return;
+    }
+    if (kind === "trailer") { c.hitched = true; this.unpark(c, "trailer"); return; }
+    if (kind === "plane") {
+      this.leaveTractor(c); // the tractor (and trailer) stay here
+      c.x = v.x; c.y = v.y;
+      c.flying = true;
+      this.unpark(c, "plane");
+      c.queue = [];
+      this.sendQueue(c);
+      this.add(c, "fly");
+      return;
+    }
+    if (!this.blocked(c.user.id, v.x, v.y)) { c.x = v.x; c.y = v.y; }
+    c.driving = true;
+    this.unpark(c, "tractor");
+    // the trailer, if it stands right there, is hitched on at once
+    const t = this.parkedOf(c, "trailer");
+    if (t && Math.hypot(t.x - c.x, t.y - c.y) <= 1.6) { c.hitched = true; this.unpark(c, "trailer"); }
+  }
+  private leaveTractor(c: Conn) {
+    if (!c.driving) return;
+    this.unhitch(c);
+    c.driving = false;
+    this.park(c, "tractor", Math.floor(c.x) + 0.5, Math.floor(c.y) + 0.5);
+    this.stepAside(c);
+  }
+  /** Getting out: the figure steps next to the vehicle (onto a free tile without another vehicle of mine). */
+  private stepAside(c: Conn) {
+    const taken = (x: number, y: number) => this.vehicleList().some((v) => v.owner === c.user.id && Math.floor(v.x) === Math.floor(x) && Math.floor(v.y) === Math.floor(y));
+    const bx = Math.floor(c.x) + 0.5, by = Math.floor(c.y) + 0.5;
+    for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+      const x = bx + dx, y = by + dy;
+      if (!this.blocked(c.user.id, x, y) && !taken(x, y)) { c.x = x; c.y = y; return; }
+    }
+  }
+  /** Leave the trailer standing behind the tractor (or right here). */
+  private unhitch(c: Conn) {
+    if (!c.hitched) return;
+    c.hitched = false;
+    const back = [[0, 1], [0, -1], [1, 0], [-1, 0]].map(([dx, dy]) => ({ x: c.x + dx, y: c.y + dy }))
+      .find((p) => !this.blocked(c.user.id, p.x, p.y)) ?? { x: c.x, y: c.y };
+    this.park(c, "trailer", Math.floor(back.x) + 0.5, Math.floor(back.y) + 0.5);
+  }
+  /** Out of every vehicle (leaving the game): a plane comes down on the nearest land. */
+  private getOut(c: Conn) {
+    if (c.flying) {
+      const spot = this.landSpot(c.x, c.y);
+      c.x = spot.x; c.y = spot.y;
+      this.fly(c, false);
+    }
+    this.leaveTractor(c);
+  }
+  /** The middle of the nearest tile one could stand on. */
+  private landSpot(x0: number, y0: number) {
+    const px = Math.floor(x0), py = Math.floor(y0);
+    for (let r = 0; r < 60; r++) {
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        if (!this.blocked("", px + dx + 0.5, py + dy + 0.5)) return { x: px + dx + 0.5, y: py + dy + 0.5 };
+      }
+    }
+    return SPAWN;
+  }
+  /** Bought or built a vehicle at the market: the tractor you get on, the others stand next to you. */
+  private newVehicle(c: Conn, kind: VehicleKind) {
+    if (kind === "tractor" && !c.flying) { c.driving = true; return; }
+    if (kind === "trailer" && c.driving && !c.hitched) { c.hitched = true; return; }
+    const spot = this.landSpot(c.x, c.y + 1);
+    this.parkedAll()[`${c.user.id}/${kind}`] = { x: spot.x, y: spot.y };
+    this.sendVehicles();
+  }
+  /** Every vehicle I own stands somewhere or carries me; ones from before vehicles stood anywhere are placed. */
+  private checkVehicles(c: Conn) {
+    let changed = false;
+    for (const kind of VEHICLES) {
+      const key = `${c.user.id}/${kind}`, owned = this.count(c, kind) > 0, v = this.parkedAll()[key];
+      if (!owned && v) { delete this.parkedAll()[key]; changed = true; }
+      if (owned && !v) {
+        if (kind === "tractor") c.driving = true; // as before: on the tractor
+        else if (kind === "trailer" && c.driving) c.hitched = true;
+        else { const s = this.landSpot(c.x, c.y + 1); this.parkedAll()[key] = { x: s.x, y: s.y }; changed = true; }
+      }
+    }
+    // (the trailer is checked after the tractor, so an old tractor owner gets theirs hitched)
+    if (changed) this.sendVehicles();
+  }
+  /** Selling a vehicle at the market: it must be empty; if I sit in it, I get out first. */
+  private sellVehicle(c: Conn, kind: VehicleKind): boolean {
+    if (kind === "tractor") this.leaveTractor(c);
+    if (kind === "trailer") this.unhitch(c);
+    const v = this.parkedOf(c, kind);
+    if (v?.cargo && loadOf(v.cargo) > 0) { this.fail(c, "notEmpty"); return false; }
+    delete this.parkedAll()[`${c.user.id}/${kind}`];
+    this.sendVehicles();
+    return true;
+  }
+  /** Loading my parked vehicle from my backpack (n > 0) or unloading it into the backpack (n < 0). */
+  private cargo(c: Conn, kind: unknown, item: unknown, n: unknown) {
+    if (!isVehicleKind(kind) || !isItem(item) || !takesRoom(item)) return;
+    const v = this.parkedOf(c, kind);
+    const count = Math.trunc(Number(n) || 0);
+    if (!v || !count || Math.abs(count) > MAX_STACK) return;
+    if (c.flying) return this.fail(c, "flying");
+    if (Math.hypot(v.x - c.x, v.y - c.y) > 1.6) return this.fail(c, "tooFar");
+    const cargo = (v.cargo ??= {});
+    if (count > 0) {
+      const m = Math.min(count, this.count(c, item), VEHICLE_ROOM[kind] - loadOf(cargo));
+      if (m < 1) return this.fail(c, this.count(c, item) < 1 ? "cantAfford" : "vehicleFull");
+      this.take(c, { [item]: m });
+      cargo[item] = (cargo[item] ?? 0) + m;
+    } else {
+      const m = Math.min(-count, cargo[item] ?? 0, this.cap(c) - loadOf(this.inventory(c.user.id)));
+      if (m < 1) return this.fail(c, "full");
+      cargo[item] = (cargo[item] ?? 0) - m;
+      if (!cargo[item]) delete cargo[item];
+      this.give(c, { [item]: m });
+    }
+    if (!Object.keys(cargo).length) delete v.cargo;
+    this.sendVehicles();
+    this.sendInv(c);
   }
 
   // ---- rockets and anti-aircraft guns against planes ----
@@ -286,16 +491,11 @@ export class World {
     c.route = null;
     c.queue = [];
     this.take(c, { plane: 1 });
-    const px = Math.floor(c.x), py = Math.floor(c.y);
-    outer: for (let r = 0; r < 40; r++) {
-      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
-        if (!this.blocked(c.user.id, px + dx + 0.5, py + dy + 0.5)) { c.x = px + dx + 0.5; c.y = py + dy + 0.5; break outer; }
-      }
-    }
+    const spot = this.landSpot(c.x, c.y);
+    c.x = spot.x; c.y = spot.y;
     const inv = this.inventory(c.user.id);
     // the cargo that only fitted in the plane falls out, the biggest piles first
-    let over = loadOf(inv) - capacityOf(inv);
+    let over = loadOf(inv) - this.cap(c);
     for (const k of (Object.keys(inv) as ItemId[]).filter(takesRoom).sort((a, b) => (inv[b] ?? 0) - (inv[a] ?? 0))) {
       if (over <= 0) break;
       const m = Math.min(over, inv[k] ?? 0);
@@ -398,11 +598,14 @@ export class World {
     this.take(c, cost);
     this.give(c, { [item]: 1 });
     this.add(c, `craft:${item}`);
-    if (item === "tractor" || item === "plane") this.add(c, item);
+    if (isVehicle(item)) { this.add(c, item); this.newVehicle(c, item); }
     this.sendInv(c);
   }
 
-  private hasTractor(c: Conn) { return this.count(c, "tractor") > 0; }
+  private hasTractor(c: Conn) { return c.driving; }
+  /** What I can carry right now (backpack, + trailer behind my tractor, + the plane I fly). */
+  private cap(c: Conn) { return capacityOf({ trailer: c.driving && c.hitched, flying: c.flying }); }
+  private fits(c: Conn, gives: Inventory, cost: Inventory = {}) { return fits(this.inventory(c.user.id), gives, cost, this.cap(c)); }
 
   private fail(c: Conn, reason: FailReason) {
     this.send(c.ws, { t: "fail", reason });
@@ -462,7 +665,7 @@ export class World {
     const owner = this.data.builtBy[i];
     if (owner && owner !== c.user.id) return "notYours"; // only the builder may change what they built
     if (!canAfford(this.inventory(c.user.id), opt.cost)) return "cantAfford";
-    if (!fits(this.inventory(c.user.id), opt.gives, opt.cost)) return "full";
+    if (!this.fits(c, opt.gives, opt.cost)) return "full";
     if (opt.tile !== undefined && isSolid(opt.tile) && this.someoneOn(x, y)) return "inTheWay";
 
     this.take(c, opt.cost);
@@ -568,7 +771,9 @@ export class World {
   private endRoute(c: Conn, reason: "arrived" | "blocked" | "noPath" | "cancelled") {
     const acting = c.route?.act;
     if (reason === "arrived" && c.route?.land && c.flying) this.fly(c, false); // flew to the spot: land
+    const board = reason === "arrived" ? c.route?.board : undefined;
     c.route = null;
+    if (board) this.board(c, board);
     if (acting && reason !== "cancelled") {
       const q = c.queue.shift(); // done, or not reachable: either way off the list
       if (q && reason === "arrived") this.reportAct(c, this.act(c, q.x, q.y, q.action));
@@ -659,7 +864,7 @@ export class World {
     }
     // Area of interest: each client only gets players near them.
     const all: PlayerState[] = [...this.conns.values()].map((c) => ({
-      id: c.user.id, name: c.user.name, x: round(c.x), y: round(c.y), ...(this.hasTractor(c) ? { tractor: true } : {}), ...(c.flying ? { flying: true } : {}),
+      id: c.user.id, name: c.user.name, x: round(c.x), y: round(c.y), ...(c.driving ? { tractor: true } : {}), ...(c.driving && c.hitched ? { trailer: true } : {}), ...(c.flying ? { flying: true } : {}),
     }));
     for (const c of this.conns.values()) {
       const near = all.filter((p) => Math.hypot(p.x - c.x, p.y - c.y) <= INTEREST_RADIUS);
@@ -699,3 +904,5 @@ export class World {
 }
 
 const round = (n: number) => Math.round(n * 100) / 100;
+const isVehicleKind = (v: unknown): v is VehicleKind => typeof v === "string" && (VEHICLES as string[]).includes(v);
+const isVehicle = (item: ItemId): item is VehicleKind => isVehicleKind(item);

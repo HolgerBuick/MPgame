@@ -51,7 +51,7 @@ export function isSolid(tile: number): boolean {
 
 export type ItemId =
   | "coins" | "wood" | "stone" | "iron" | "seeds" | "carrotSeeds" | "pumpkinSeeds" | "sapling" | "wheat" | "carrot" | "pumpkin"
-  | "gold" | "tractor" | "plane" | "rocket";
+  | "gold" | "tractor" | "plane" | "trailer" | "rocket";
 /** material: for building · seed: to sow/plant · produce: harvest, to sell · weapon: to shoot at planes */
 export type ItemKind = "money" | "material" | "seed" | "produce" | "tool" | "weapon";
 export interface ItemDef { icon: string; kind: ItemKind; sell?: number; buy?: number }
@@ -68,6 +68,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   gold: { icon: "🥇", kind: "material", sell: 25 },
   tractor: { icon: "🚜", kind: "tool", buy: 150, sell: 75 },
   plane: { icon: "✈️", kind: "tool", buy: 1500, sell: 750 },
+  trailer: { icon: "🛞", kind: "tool", buy: 120, sell: 60 },
   rocket: { icon: "🚀", kind: "weapon", buy: 20 },
   wheat: { icon: "🌾", kind: "produce", sell: 2 },
   carrot: { icon: "🥕", kind: "produce", sell: 6 },
@@ -80,6 +81,7 @@ export const isItem = (v: unknown): v is ItemId => typeof v === "string" && Obje
 export const CRAFTS: Partial<Record<ItemId, Inventory>> = {
   tractor: { wood: 10, iron: 5 },
   plane: { wood: 20, iron: 20, gold: 10 },
+  trailer: { wood: 8, iron: 4 },
 };
 /** Flying: fast, over water, fences and everything; you can't work while flying and only land where you can stand. */
 export const PLANE_SPEED = 12;
@@ -91,20 +93,25 @@ export const FLAK_RANGE = 6;
 export const FLAK_EVERY_MS = 4000;
 export const FLAK_HIT = 0.5;
 
-// ---- Carrying: the backpack is small, a tractor's trailer and a plane carry more; storehouses keep the rest ----
+// ---- Carrying: the backpack is small; a trailer (behind the tractor) and a plane carry more; storehouses keep the rest.
+// Vehicles stand somewhere in the world. What is loaded stays in the vehicle when you get out. ----
 export const BAG_SIZE = 50;
-export const TRAILER_SIZE = 60;
+export const TRAILER_SIZE = 100;
 export const PLANE_CARGO = 150;
 export const STORE_SIZE = 500;
 /** Coins and tools don't take room. */
 export const takesRoom = (item: ItemId) => ITEMS[item].kind !== "money" && ITEMS[item].kind !== "tool";
 export const loadOf = (inv: Inventory) =>
   (Object.entries(inv) as [ItemId, number][]).reduce((s, [k, n]) => s + (isItem(k) && takesRoom(k) ? n : 0), 0);
-export const capacityOf = (inv: Inventory) => BAG_SIZE + ((inv.tractor ?? 0) > 0 ? TRAILER_SIZE : 0) + ((inv.plane ?? 0) > 0 ? PLANE_CARGO : 0);
-/** Does `gives` still fit, after paying `cost`? */
-export function fits(inv: Inventory, gives: Inventory, cost: Inventory = {}) {
+/** What one can carry: the backpack, plus the trailer behind the tractor one drives, plus the plane one flies. */
+export const capacityOf = (ride: { trailer?: boolean; flying?: boolean }) =>
+  BAG_SIZE + (ride.trailer ? TRAILER_SIZE : 0) + (ride.flying ? PLANE_CARGO : 0);
+/** How much fits into a parked vehicle. */
+export const VEHICLE_ROOM: Record<VehicleKind, number> = { tractor: 0, trailer: TRAILER_SIZE, plane: PLANE_CARGO };
+/** Does `gives` still fit, after paying `cost`, into `cap`? */
+export function fits(inv: Inventory, gives: Inventory, cost: Inventory = {}, cap = BAG_SIZE) {
   const add = loadOf(gives) - loadOf(cost);
-  return add <= 0 || loadOf(inv) + add <= capacityOf(inv);
+  return add <= 0 || loadOf(inv) + add <= cap;
 }
 
 // ---- Ramming: a tractor pushing against someone else's wooden building damages it ----
@@ -309,12 +316,18 @@ export function planRoute(tiles: number[], start: Tile, tx: number, ty: number, 
 /** Progress counters per player, used for the goals (action ids like "chop", "sow:wheat", plus "sell", "buy:<item>"). */
 export type Stats = Record<string, number>;
 
+export type VehicleKind = "tractor" | "plane" | "trailer";
+export const VEHICLES: VehicleKind[] = ["tractor", "plane", "trailer"];
+/** A vehicle nobody sits in (a trailer not behind a driven tractor), with what is loaded in it. */
+export interface ParkedVehicle { owner: string; kind: VehicleKind; x: number; y: number; cargo?: Inventory }
+
 export interface PlayerState {
   id: string;
   name: string;
   x: number;
   y: number;
   tractor?: boolean; // drives a tractor
+  trailer?: boolean; // …with the trailer behind it
   flying?: boolean; // in a plane
 }
 
@@ -337,8 +350,15 @@ export type ClientMsg =
   // the chosen repeat-mode action: a tractor also does it on the tiles it drives over (null = none)
   | { t: "implement"; action: string | null }
   // storehouse at tile index i: n > 0 puts n of item in, n < 0 takes them out; n = 0 just asks what is inside
-  | { t: "store"; i: number; item?: ItemId; n?: number }
+  // (from: instead of the backpack, my vehicle standing next to the storehouse)
+  | { t: "store"; i: number; item?: ItemId; n?: number; from?: VehicleKind }
   | { t: "fly"; on: boolean }
+  /** get on (true) or off my tractor; if it stands elsewhere, the figure walks there first */
+  | { t: "drive"; on: boolean }
+  /** hitch (true) the trailer behind my tractor (driving there first), or leave it standing here */
+  | { t: "hitch"; on: boolean }
+  /** my parked vehicle: load (n > 0) from my backpack or unload (n < 0) into it */
+  | { t: "cargo"; kind: VehicleKind; item: ItemId; n: number }
   // throw away n of an item (a way out when the backpack is full)
   | { t: "drop"; item: ItemId; n: number }
   // fire a rocket at another player's plane
@@ -351,7 +371,7 @@ export interface CropState extends Crop {
 /** Why an action could not be done. */
 export type FailReason =
   | "inTheWay" | "cantAfford" | "notYours" | "full" | "storeFull" | "notEmpty" | "farFromMarket" | "cantLand" | "flying"
-  | "tooFar" | "noRocket";
+  | "tooFar" | "noRocket" | "vehicleFull";
 
 /** Something that happened to you (also while you were away). */
 export interface Notice { k: "rammed" | "broken" | "hit" | "shotDown"; who: string; tile: number; x: number; y: number; at: number }
@@ -379,6 +399,8 @@ export type ServerMsg =
   | { t: "damage"; i: number; hits: number } // 0 = repaired
   | { t: "notice"; notice: Notice }
   | { t: "storage"; i: number; items: Inventory }
+  /** where the vehicles stand that nobody sits in (all of them, sent whenever one moves) */
+  | { t: "vehicles"; list: ParkedVehicle[] }
   /** a rocket (from a player or an anti-aircraft gun at x, y) flies at a plane; hit or not; down: it crashed */
   | { t: "shot"; x: number; y: number; tx: number; ty: number; at: string; hit: boolean; down: boolean }
   | { t: "error"; message: string };

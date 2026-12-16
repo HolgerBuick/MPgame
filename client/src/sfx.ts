@@ -24,9 +24,10 @@ window.addEventListener("pointerdown", () => { if (!muted) audio(); }, { once: t
 export const isMuted = () => muted;
 export function setMuted(m: boolean) {
   muted = m;
-  if (m) engineOn(false);
+  const kind = engineKind;
+  if (m) { stopEngine(); } // (engineKind stays: switching sound on again starts it)
   localStorage.setItem("muted", m ? "1" : "0");
-  if (!m) play("pickup");
+  if (!m) { play("pickup"); engineKind = null; engineOn(kind); }
 }
 
 /** A short tone: frequency slides from f1 to f2. */
@@ -80,38 +81,57 @@ export function play(s: Sfx) {
     case "crash": noise(a, now, 0.5, 600, 3, 0.5); noise(a, now + 0.1, 0.4, 250, 2.5, 0.7); break;
     case "alert": tone(a, now, 880, 880, 0.12, "triangle", 0.2); tone(a, now + 0.15, 660, 660, 0.18, "triangle", 0.2); break;
     case "plane": tone(a, now, 180, 420, 0.9, "sawtooth", 0.06); noise(a, now, 0.9, 800, 0.4, 0.5); break;
-    case "takeoff": tone(a, now, 90, 260, 1.4, "sawtooth", 0.07); noise(a, now, 1.4, 600, 0.6, 0.6); break;
-    case "landing": tone(a, now, 240, 80, 1.2, "sawtooth", 0.06); noise(a, now + 0.9, 0.3, 300, 1.2, 1); break; // engine down, wheels touch
+    case "takeoff": tone(a, now, 200, 520, 1.4, "sawtooth", 0.09); noise(a, now, 1.4, 1500, 0.6, 0.6); break;
+    case "landing": tone(a, now, 480, 200, 1.2, "sawtooth", 0.08); noise(a, now + 0.9, 0.3, 900, 1.2, 1); break; // engine down, wheels touch
     case "launch": noise(a, now, 0.6, 1800, 1.2, 0.8); tone(a, now, 300, 1400, 0.5, "sawtooth", 0.05); break;
     case "boom": noise(a, now, 0.7, 180, 4, 0.6); tone(a, now, 90, 40, 0.6, "sine", 0.4); break;
   }
 }
 
-// ---- the engine of my plane: a low hum for as long as I fly ----
-let engine: { osc: OscillatorNode; lfo: OscillatorNode; gain: GainNode } | null = null;
-export function engineOn(on: boolean) {
+// ---- the engine of the vehicle I sit in: a hum for as long as I fly or drive ----
+// Phone speakers hardly play anything below ~200 Hz, so the engine is a buzzy mid tone (not a deep rumble),
+// with the propeller / pistons as a fast wobble in its loudness.
+type Engine = { oscs: OscillatorNode[]; gain: GainNode };
+let engine: Engine | null = null;
+let engineKind: "plane" | "tractor" | null = null;
+export function engineOn(kind: "plane" | "tractor" | null) {
+  if (kind === engineKind) return;
+  stopEngine();
+  engineKind = kind;
   const a = audio();
-  if (on && a && !engine) {
-    const osc = a.createOscillator(), lfo = a.createOscillator(), lfoGain = a.createGain(), filter = a.createBiquadFilter(), gain = a.createGain();
-    osc.type = "sawtooth";
-    osc.frequency.value = 95;
-    lfo.frequency.value = 7; // the propeller's wobble
-    lfoGain.gain.value = 6;
-    lfo.connect(lfoGain).connect(osc.frequency);
-    filter.type = "lowpass";
-    filter.frequency.value = 500;
-    gain.gain.setValueAtTime(0.0001, a.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.05, a.currentTime + 1.2);
-    osc.connect(filter).connect(gain).connect(a.destination);
-    osc.start();
-    lfo.start();
-    engine = { osc, lfo, gain };
-  } else if (!on && engine && ctx) {
-    const e = engine;
-    engine = null;
-    e.gain.gain.setValueAtTime(Math.max(0.0001, e.gain.gain.value), ctx.currentTime);
-    e.gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 1);
-    e.osc.stop(ctx.currentTime + 1.1);
-    e.lfo.stop(ctx.currentTime + 1.1);
+  if (!kind || !a) return;
+  const plane = kind === "plane";
+  const filter = a.createBiquadFilter(), gain = a.createGain(), wobble = a.createGain();
+  filter.type = "lowpass";
+  filter.frequency.value = plane ? 1800 : 1200;
+  const oscs: OscillatorNode[] = [];
+  for (const [f, type] of [[plane ? 220 : 150, "sawtooth"], [plane ? 331 : 226, "square"]] as [number, OscillatorType][]) {
+    const o = a.createOscillator();
+    o.type = type;
+    o.frequency.value = f;
+    o.connect(filter);
+    oscs.push(o);
   }
+  // loudness wobble: the propeller (fast) or the pistons (slower, chugging)
+  const lfo = a.createOscillator(), depth = a.createGain();
+  lfo.frequency.value = plane ? 28 : 9;
+  depth.gain.value = 0.5;
+  wobble.gain.value = 0.6;
+  lfo.connect(depth).connect(wobble.gain);
+  oscs.push(lfo);
+  const vol = plane ? 0.09 : 0.06;
+  gain.gain.setValueAtTime(0.0001, a.currentTime);
+  gain.gain.exponentialRampToValueAtTime(vol, a.currentTime + 0.8);
+  filter.connect(wobble).connect(gain).connect(a.destination);
+  for (const o of oscs) o.start();
+  engine = { oscs, gain };
+}
+function stopEngine() {
+  if (!engine || !ctx) { engine = null; return; }
+  const e = engine;
+  engine = null;
+  e.gain.gain.cancelScheduledValues(ctx.currentTime);
+  e.gain.gain.setValueAtTime(Math.max(0.0001, e.gain.gain.value), ctx.currentTime);
+  e.gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.8);
+  for (const o of e.oscs) o.stop(ctx.currentTime + 0.9);
 }

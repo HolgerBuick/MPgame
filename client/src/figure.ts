@@ -191,3 +191,24 @@ export function planeTexture(scene: Phaser.Scene, playerId: string): string {
   tex.refresh();
   return key;
 }
+
+/** A small wooden trailer seen from above, drawbar pointing right (rotate it to the heading). 64 × 48 px. */
+export function trailerTexture(scene: Phaser.Scene): string {
+  const key = "trailer";
+  if (scene.textures.exists(key)) return key;
+  const tex = scene.textures.createCanvas(key, 64, 48)!;
+  const c = tex.getContext();
+  c.fillStyle = "#2b2b2b";
+  for (const [x, y] of [[14, 4], [14, 38], [34, 4], [34, 38]]) c.fillRect(x, y, 12, 6); // wheels
+  c.fillStyle = "#555";
+  c.fillRect(48, 22, 14, 4); // drawbar
+  c.fillStyle = "#8a5a2b";
+  c.fillRect(6, 8, 44, 32);
+  c.fillStyle = "#b07a3f";
+  c.fillRect(9, 11, 38, 26);
+  c.strokeStyle = "#6b4420";
+  c.lineWidth = 1.5;
+  for (let x = 16; x < 46; x += 8) { c.beginPath(); c.moveTo(x, 11); c.lineTo(x, 37); c.stroke(); }
+  tex.refresh();
+  return key;
+}

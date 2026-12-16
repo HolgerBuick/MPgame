@@ -64,7 +64,8 @@
     #bottom > * { pointer-events: auto; width: 100%; max-width: 520px; }
     #toast { pointer-events: none !important; width: auto !important; background: #000d; color: #fff; padding: 8px 12px; border-radius: 8px; font-size: 14px; text-align: center; }
     #nav { display: flex; gap: 8px; }
-    #nav button { flex: 1; height: 48px; border: 0; border-radius: 12px; background: #1f2631f0; color: #fff; font-size: 16px; }
+    #nav button { flex: 1; min-width: 0; height: 52px; border: 0; border-radius: 12px; background: #1f2631f0; color: #fff; font-size: 20px; line-height: 1.1; padding: 2px 2px 0; white-space: nowrap; overflow: hidden; }
+    #nav button span { display: block; font-size: 12px; text-overflow: ellipsis; overflow: hidden; }
     #nav button.on { background: #3d7de0; }
     .box { background: #14181ff5; border: 1px solid #3a4352; border-radius: 14px; padding: 10px; color: #eee; font-size: 14px; }
     .boxHead { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-weight: 600; font-size: 15px; }
@@ -92,7 +93,8 @@
     .bigBtn { width: 100%; margin-top: 10px; padding: 11px; font-size: 15px; }
     .bigBtn.red { background: #8a3a3a; }
     @media (max-height: 520px) {
-      #nav button { height: 38px; font-size: 14px; }
+      #nav button { height: 38px; font-size: 15px; }
+      #nav button span { display: inline; font-size: 13px; }
       #bottom { gap: 6px; padding-top: 4px; }
       .box { padding: 7px 9px; }
       .boxHead { margin-bottom: 5px; }
@@ -207,6 +209,8 @@
     <nav id="nav">
       <button id="bagBtn">🎒 <span data-i18n="backpack"></span></button>
       <button id="marketBtn">🏪 <span data-i18n="market"></span></button>
+      <button id="storeBtn">🏚 <span data-i18n="storeNav"></span></button>
+      <button id="vehiclesBtn" class="hidden">🚜 <span data-i18n="vehicles"></span></button>
     </nav>
   </div>
   <script type="module" src="/src/main.ts"></script>

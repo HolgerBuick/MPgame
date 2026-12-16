@@ -1,10 +1,10 @@
 import Phaser from "phaser";
 import {
   CROPS, ITEMS, RAM_HP, REACH, TAP_ACTIONS, TILE, TILES, WORLD_H, WORLD_W, actionsAt, canAfford, isSolid,
-  type ActionOption, type Notice, type ClientMsg, type Crop, type Inventory, type ItemId, type PlayerState, type ServerMsg, type Stats,
+  type ActionOption, type Notice, type ParkedVehicle, type VehicleKind, type ClientMsg, type Crop, type Inventory, type ItemId, type PlayerState, type ServerMsg, type Stats,
 } from "@mpgame/shared";
 import { makeTileTexture } from "./tiles";
-import { FIGURE_SCALE, figureTexture, frameName, planeTexture, type Facing } from "./figure";
+import { FIGURE_SCALE, figureTexture, frameName, planeTexture, trailerTexture, type Facing } from "./figure";
 import { cropName, t } from "./i18n";
 import { engineOn, play, type Sfx } from "./sfx";
 
@@ -29,15 +29,33 @@ export interface GameHandle {
   setBottomInset(px: number): void;
   /** Make the camera follow the figure again. */
   recenter(): void;
-  /** Take off (true) or land. */
+  /** Take off (true; walks to the plane first) or land. */
   fly(on: boolean): void;
   flying(): boolean;
+  /** Get on my tractor (walks there first) or off it. */
+  drive(on: boolean): void;
+  /** Hitch my trailer (drives there first) or leave it standing. */
+  hitch(on: boolean): void;
+  /** What I sit in right now. */
+  ride(): { flying: boolean; tractor: boolean; trailer: boolean };
+  /** My vehicles standing somewhere (not the one I sit in). */
+  myVehicles(): ParkedVehicle[];
+  /** Load (n > 0) into / unload (n < 0) from my parked vehicle. */
+  cargo(kind: VehicleKind, item: ItemId, n: number): void;
+  /** My storehouses, nearest first. */
+  myStores(): number[];
+  /** Distance (tiles) from me to the middle of tile (x, y). */
+  dist(x: number, y: number): number;
+  /** Walk (or fly) to tile (x, y). */
+  walkTo(x: number, y: number): void;
   /** Standing next to a market (trading works only there). */
   nearMarket(): boolean;
   /** Walk to the nearest market. */
   gotoMarket(): void;
-  /** Storehouse at tile index i: put in (n > 0), take out (n < 0), or just look (0). */
-  store(i: number, item?: ItemId, n?: number): void;
+  /** Tile index of the market closest to me. */
+  nearestMarket(): number;
+  /** Storehouse at tile index i: put in (n > 0), take out (n < 0), or just look (0); from: my vehicle beside it. */
+  store(i: number, item?: ItemId, n?: number, from?: VehicleKind): void;
   /** Standing next to tile index i. */
   near(i: number): boolean;
 }
@@ -66,10 +84,12 @@ interface Callbacks {
   onNotice(n: Notice, old: boolean): void;
   /** Contents of one of my storehouses. */
   onStorage(i: number, items: Inventory): void;
-  /** Tapped the market or one of my storehouses: open its sheet. */
-  onOpen(kind: "market" | "store", i: number): void;
-  /** I started or stopped flying. */
-  onFlying(on: boolean): void;
+  /** Tapped the market, one of my storehouses (tile index i) or one of my vehicles (kind): open its sheet. */
+  onOpen(kind: "market" | "store" | "vehicle", i: number, vehicle?: VehicleKind): void;
+  /** I got into or out of a vehicle. */
+  onRide(): void;
+  /** Where my vehicles stand changed (or what is loaded in them). */
+  onVehicles(): void;
 }
 
 export function startGame(parent: HTMLElement, token: string, code: string, cb: Callbacks): GameHandle {
@@ -88,6 +108,10 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   /** wooden buildings hit by a tractor: tile index -> hits */
   const damage = new Map<number, number>();
   let wasFlying = false;
+  let rideKey = "";
+  /** vehicles nobody sits in, and what draws them */
+  let parked: ParkedVehicle[] = [];
+  let parkedObjs: Phaser.GameObjects.GameObject[] = [];
   let crashedAt = -1e9;
   let timeOffset = 0; // server time minus local time
   let flash: { x: number; y: number; until: number; ok: boolean } | null = null;
@@ -124,7 +148,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     target: PlayerState; sprite: Phaser.GameObjects.Sprite; label: Phaser.GameObjects.Text; ride: Phaser.GameObjects.Text;
     /** which way it looks, and how long it has been walking (for the walking frames) */
     facing: Facing; walkT: number;
-    plane: Phaser.GameObjects.Image; shadow: Phaser.GameObjects.Ellipse;
+    plane: Phaser.GameObjects.Image; shadow: Phaser.GameObjects.Ellipse; trail: Phaser.GameObjects.Image;
     /** height in the air, 0 (on the ground) … 1 (cruising): eased, so take-off and landing can be seen */
     alt: number; heading: number;
   }>();
@@ -276,6 +300,10 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       } else if (m.t === "damage") {
         if (m.hits) { damage.set(m.i, m.hits); if (this.nearMe(m.i)) play("ram"); } else damage.delete(m.i);
         nextCropDraw = 0;
+      } else if (m.t === "vehicles") {
+        parked = m.list;
+        this.drawParked();
+        cb.onVehicles();
       } else if (m.t === "shot") {
         this.rocket(m);
       } else if (m.t === "notice") {
@@ -314,25 +342,47 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
             const ride = this.add.text(p.x * T, p.y * T, "🚜", { fontSize: "34px" }).setOrigin(0.5, 0.55).setDepth(1.9).setVisible(false);
             const plane = this.add.image(p.x * T, p.y * T, planeTexture(this, p.id)).setScale(0.5).setDepth(7).setVisible(false);
             const shadow = this.add.ellipse(p.x * T, p.y * T, 30, 10, 0x000000, 0.3).setDepth(1.8).setVisible(false);
-            e = { target: p, sprite, label, ride, plane, shadow, facing: "down", walkT: 0, alt: p.flying ? 1 : 0, heading: 0 };
+            const trail = this.add.image(p.x * T, p.y * T, trailerTexture(this)).setScale(0.5).setDepth(1.85).setVisible(false);
+            e = { target: p, sprite, label, ride, plane, shadow, trail, facing: "down", walkT: 0, alt: p.flying ? 1 : 0, heading: 0 };
             players.set(p.id, e);
             if (mine) this.cameras.main.startFollow(sprite, true, 0.15, 0.15);
           }
           e.target = p;
         }
         for (const [id, e] of players) {
-          if (!seen.has(id)) { e.sprite.destroy(); e.label.destroy(); e.ride.destroy(); e.plane.destroy(); e.shadow.destroy(); players.delete(id); }
+          if (!seen.has(id)) { e.sprite.destroy(); e.label.destroy(); e.ride.destroy(); e.plane.destroy(); e.shadow.destroy(); e.trail.destroy(); players.delete(id); }
         }
         const meNow = players.get(you)?.target;
         if (meNow && !!meNow.flying !== wasFlying) {
           wasFlying = !!meNow.flying;
           if (wasFlying) { deselect(); play("takeoff"); } else if (performance.now() > crashedAt + 2000) play("landing");
-          engineOn(wasFlying);
-          cb.onFlying(wasFlying);
+        }
+        const key = meNow ? `${!!meNow.flying}${!!meNow.tractor}${!!meNow.trailer}` : "";
+        if (meNow && key !== rideKey) {
+          rideKey = key;
+          engineOn(meNow.flying ? "plane" : meNow.tractor ? "tractor" : null);
+          cb.onRide();
         }
       } else if (m.t === "error") {
         closed = true;
         cb.onClose(m.message);
+      }
+    }
+
+    /** Vehicles standing around: tractors, planes (on the ground, small), trailers; a crate on loaded ones. */
+    drawParked() {
+      for (const o of parkedObjs) o.destroy();
+      parkedObjs = [];
+      for (const v of parked) {
+        const x = v.x * T, y = v.y * T;
+        if (v.kind === "tractor") parkedObjs.push(this.add.text(x, y, "🚜", { fontSize: "34px" }).setOrigin(0.5, 0.55).setDepth(1.7));
+        else if (v.kind === "trailer") parkedObjs.push(this.add.image(x, y, trailerTexture(this)).setScale(0.5).setDepth(1.6));
+        else {
+          parkedObjs.push(this.add.ellipse(x, y + 4, 30, 10, 0x000000, 0.25).setDepth(1.6));
+          parkedObjs.push(this.add.image(x, y - T * 0.15, planeTexture(this, v.owner)).setScale(0.36).setDepth(1.7));
+        }
+        if (v.cargo) parkedObjs.push(this.add.text(x + T * 0.35, y - T * 0.35, "📦", { fontSize: "14px" }).setOrigin(0.5).setDepth(1.75));
+        if (v.owner === you) parkedObjs.push(this.add.circle(x, y + T * 0.45, 3, 0xffd34d).setDepth(1.75)); // mine: a little dot
       }
     }
 
@@ -525,6 +575,11 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         // on a tractor: the tractor below, the figure as a small driver on top
         const flying = !!e.target.flying, riding = !!e.target.tractor && !flying;
         e.ride.setVisible(riding).setPosition(e.sprite.x, e.sprite.y + 2);
+        const hitched = riding && !!e.target.trailer;
+        e.trail.setVisible(hitched);
+        if (hitched) { // behind the tractor, turned the way it drives
+          e.trail.setRotation(e.heading).setPosition(e.sprite.x - Math.cos(e.heading) * T * 0.8, e.sprite.y + 2 - Math.sin(e.heading) * T * 0.8);
+        }
         // on a tractor the farmer sits small on the seat and doesn't step; walking: 8 steps a second
         e.sprite.setFrame(frameName(e.facing, moving && !riding ? Math.floor(e.walkT * 8) % 4 : 0));
         e.sprite.setVisible(!flying).setScale(riding ? FIGURE_SCALE * 0.62 : FIGURE_SCALE).setOrigin(0.5, riding ? 1.02 : FEET);
@@ -665,6 +720,15 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       }
       return;
     }
+    // one of my vehicles: go there and open it (its load; get in)
+    const mine = !armed && parked.find((v) => v.owner === you && Math.floor(v.x) === x && Math.floor(v.y) === y);
+    if (mine) {
+      flash = { x, y, until: performance.now() + 300, ok: true };
+      deselect();
+      if (Math.hypot(mine.x - me.target.x, mine.y - me.target.y) > 1.5) walk(x, y, null);
+      cb.onOpen("vehicle", -1, mine.kind);
+      return;
+    }
     // the market, or one of my storehouses: walk there and open it
     if (!armed && (tiles[i] === TILE.MARKET || (tiles[i] === TILE.STORE && builtBy.get(i) === you))) {
       flash = { x, y, until: performance.now() + 300, ok: true };
@@ -785,6 +849,26 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     recenter() { lastTapAt = -1e9; setFollow(true); },
     fly(on) { send({ t: "fly", on }); },
     flying: () => !!players.get(you)?.target.flying,
+    drive(on) { send({ t: "drive", on }); },
+    hitch(on) { send({ t: "hitch", on }); },
+    ride() {
+      const p = players.get(you)?.target;
+      return { flying: !!p?.flying, tractor: !!p?.tractor, trailer: !!p?.trailer };
+    },
+    myVehicles: () => parked.filter((v) => v.owner === you),
+    cargo(kind, item, n) { send({ t: "cargo", kind, item, n }); },
+    myStores() {
+      const me = players.get(you)?.target;
+      const list: number[] = [];
+      tiles.forEach((tl, i) => { if (tl === TILE.STORE && builtBy.get(i) === you) list.push(i); });
+      const d = (i: number) => (me ? Math.hypot((i % WORLD_W) + 0.5 - me.x, Math.floor(i / WORLD_W) + 0.5 - me.y) : 0);
+      return list.sort((a, b) => d(a) - d(b));
+    },
+    dist(x, y) {
+      const me = players.get(you)?.target;
+      return me ? Math.hypot(x + 0.5 - me.x, y + 0.5 - me.y) : Infinity;
+    },
+    walkTo(x, y) { walk(x, y, null); },
     nearMarket() {
       const me = players.get(you)?.target;
       if (!me) return false;
@@ -798,7 +882,8 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       const i = nearestMarket();
       if (i >= 0) walk(i % WORLD_W, Math.floor(i / WORLD_W), null);
     },
-    store(i, item, n) { send({ t: "store", i, item, n }); },
+    nearestMarket: () => nearestMarket(),
+    store(i, item, n, from) { send({ t: "store", i, item, n, from }); },
     near,
     setBottomInset(px) { bottomInset = px; },
   };

@@ -31,9 +31,19 @@ Everything is done by tapping, there is no tool to pick:
   Saplings grow into trees in 5 min. For tests the server takes `GROW_SCALE` (e.g. 0.1 = ten times faster).
 - **Market 🏪:** a stall in the middle of the home island; selling, buying and the workshop only work standing next to
   it (tap it: the figure walks there and the market opens). Old saves get a stall near the start.
-- **Backpack 🎒 and storehouses 🏚:** the backpack holds 50 things (`BAG_SIZE`; coins and vehicles take no room; 🗑 throws things away), a
-  tractor's trailer 60 more, a plane 150 more. A storehouse (12 wood + 6 stone) keeps up to 500; only its builder can
-  open it, and only an empty one can be taken down. So goods have to be carried: walk, drive, or fly.
+- **Backpack 🎒 and storehouses 🏚:** the backpack holds 50 things (`BAG_SIZE`; coins and vehicles take no room; 🗑 throws things away);
+  sitting in a plane adds 150, driving a tractor with the trailer hitched 100. A storehouse (12 wood + 6 stone) keeps up to
+  500; only its builder can open it, and only an empty one can be taken down. So goods have to be carried: walk, drive, or fly.
+- **Vehicles 🚜🛞✈️:** tractor, trailer (120 coins or 8 wood + 4 iron) and plane stand somewhere in the world
+  (`parked` in the save: "userId/kind" → position and load). Get on / take off walks there first; getting off or
+  landing leaves the vehicle where it is, with whatever no longer fits in the backpack loaded in it (`park`), and the
+  figure steps beside it. Getting back in brings the load along. A parked vehicle can be loaded/unloaded by hand
+  (`cargo` message), and one standing within 3 tiles of a storehouse can be emptied straight into it (`store` with
+  `from`). Leaving the game gets you out (a plane lands on the nearest ground). Old saves: an owned tractor is driven,
+  an owned plane is placed next to the player.
+- **Menus:** bottom bar 🎒 Backpack · 🏪 Market · 🏚 Store · 🚜 Vehicles. Market, storehouse and vehicle sheets look the
+  same: distance + "go there", then "from your backpack" (sell / put in / load), then what the place holds (buy / take
+  out / unload). The top button is the vehicle action of the moment (get off / land / take off).
 - **Building:** fence, gate, stone path, wooden floor, scarecrow cost materials directly; tapping something built offers
   "take down" (materials back). Only the builder can change what they built (`builtBy` in the save).
 - **Gate:** tap a fence piece → "Gate". Only its builder can walk through it, so fence + gate make a private garden.
@@ -55,7 +65,8 @@ Everything is done by tapping, there is no tool to pick:
   `PLANE_SPEED` over water and everything, no work while flying. A tapped target is flown to and the plane lands by
   itself – on the spot, or on the nearest free tile within 6 (tap your storehouse or the market to land beside it and
   open it); over open water it stays up. Drawn from above (`planeTexture`), turned to its heading, climbing after
-  take-off and sinking before landing; engine hum, take-off and landing sounds.
+  take-off and sinking before landing; engine hum (also for the tractor, pitched high enough for phone speakers),
+  take-off and landing sounds.
 - **Rockets 🚀 / anti-aircraft:** rockets cost 20 coins; tapping another player's plane within `ROCKET_RANGE` (10)
   fires one (`ROCKET_HIT` 75 %). An anti-aircraft gun (10 stone + 5 iron) fires every 4 s at the nearest other
   player's plane within 6 tiles (50 %). After `PLANE_HP` (3) hits the plane is lost: the pilot lands on the nearest

@@ -1,6 +1,7 @@
 import {
-  CRAFTS, CROPS, ITEMS, ITEM_IDS, PLANE_CARGO, TRAILER_SIZE, TILE, canAfford, capacityOf, loadOf, takesRoom,
-  type ActionOption, type Inventory, type ItemId, type Notice, type Stats,
+  CRAFTS, CROPS, ITEMS, ITEM_IDS, PLANE_CARGO, TRAILER_SIZE, TILE, WORLD_W, canAfford, capacityOf, loadOf, takesRoom,
+  VEHICLES, VEHICLE_ROOM, STORE_SIZE,
+  type ActionOption, type Inventory, type ItemId, type Notice, type Stats, type VehicleKind,
 } from "@mpgame/shared";
 import { ApiError, api, type AdminUser, type AdminWorld, type Me } from "./api";
 import { startGame, type GameHandle, type Selection } from "./game";
@@ -31,9 +32,11 @@ let stats: Stats = {};
 let tileIcons: string[] = [];
 let selection: Selection | null = null;
 /** The open bottom sheet (only one at a time; the action bar is closed while one is open). */
-let sheet: "bag" | "market" | "menu" | "store" | null = null;
-/** The storehouse shown in the "store" sheet (tile index) and what is in it. */
+let sheet: Sheet | null = null;
+type Sheet = "bag" | "market" | "menu" | "store" | "vehicles" | "vehicle";
+/** The storehouse shown in the "store" sheet (tile index) and what is in it; the vehicle in the "vehicle" sheet. */
 let storeAt = -1;
+let vehicleKind: VehicleKind = "tractor";
 let storeItems: Inventory = {};
 
 type Screen = "login" | "lobby" | "game" | "password" | "admin";
@@ -101,12 +104,14 @@ function play(code: string) {
     onClose: (reason) => { leave(); void showLobby(reason); },
     onNotice: (n, old) => { notices.push({ n, old }); showNotices(); },
     onStorage: (i, items) => { if (i === storeAt) { storeItems = items; if (sheet === "store") renderSheet(); } },
-    onOpen: (kind, i) => {
+    onOpen: (kind, i, v) => {
       if (kind === "store") { storeAt = i; storeItems = {}; }
+      if (v) vehicleKind = v;
       sheet = null; // (re)open, also if it was open
       openSheet(kind);
     },
-    onFlying: () => renderFly(),
+    onRide: () => { renderChips(); renderSheet(); },
+    onVehicles: () => { renderNav(); if (sheet) renderSheet(); },
   });
   renderFly();
   if (!localStorage.getItem("helpSeen2")) { openSheet("menu"); localStorage.setItem("helpSeen2", "1"); }
@@ -134,12 +139,20 @@ function showNotices() {
   }, 300);
 }
 
-// ---- Plane: take off / land ----
+// ---- The vehicle button at the top: land / get off the tractor / take off ----
+function rideNow() { return game?.ride() ?? { flying: false, tractor: false, trailer: false }; }
 function renderFly() {
-  show("flyBtn", have("plane") > 0);
-  $("flyBtn").textContent = game?.flying() ? t("land") : t("takeOff");
+  const r = rideNow();
+  const label = r.flying ? t("land") : r.tractor ? t("getOff") : have("plane") > 0 ? t("takeOff") : "";
+  show("flyBtn", !!label);
+  $("flyBtn").textContent = label;
 }
-$("flyBtn").onclick = () => game?.fly(!game.flying());
+$("flyBtn").onclick = () => {
+  const r = rideNow();
+  if (r.flying) game?.fly(false);
+  else if (r.tractor) game?.drive(false);
+  else game?.fly(true); // walks to the plane first if it stands elsewhere
+};
 
 // ---- Toasts ----
 let toastTimer = 0;
@@ -167,7 +180,7 @@ function renderChips() {
   $("cCoins").textContent = `🪙 ${have("coins")}`;
   $("cWood").textContent = `🪵 ${have("wood")}`;
   $("cStone").textContent = `🪨 ${have("stone")}`;
-  const load = loadOf(inv), cap = capacityOf(inv);
+  const load = loadOf(inv), cap = capacityOf(rideNow());
   $("cLoad").textContent = `🎒 ${load}/${cap}`;
   $("cLoad").classList.toggle("full", load >= cap);
   renderFly();
@@ -269,11 +282,18 @@ function renderMode() {
 }
 $("modeDone").onclick = () => arm(null);
 
-// ---- Bottom sheets: backpack, market, menu ----
-function openSheet(kind: "bag" | "market" | "menu" | "store") {
+// ---- Bottom sheets. Places (market, storehouse, a vehicle) all work the same way: the sheet says how far away it is
+// (with a button to go there), then "from your backpack" (sell / put in / load), then what the place has
+// (buy / take out / unload). Its buttons work once you stand next to it. ----
+function openSheet(kind: Sheet) {
   if (sheet === kind) { closeSheet(); return; } // the same button again closes it
   game?.deselect();
   sheet = kind;
+  if (kind === "store") {
+    const mine = game?.myStores() ?? [];
+    if (!mine.includes(storeAt)) { storeAt = mine[0] ?? -1; storeItems = {}; }
+    if (storeAt >= 0) game?.store(storeAt); // ask what is inside
+  }
   renderSheet();
 }
 function closeSheet() {
@@ -293,22 +313,50 @@ function btn(label: string, onclick: () => void, disabled = false, cls = "") {
   b.onclick = onclick;
   return b;
 }
+const vehicleIcon = (k: VehicleKind) => ITEMS[k].icon;
+const myVehicle = (k: VehicleKind) => game?.myVehicles().find((v) => v.kind === k);
+const room = () => capacityOf(rideNow()) - loadOf(inv);
+const takesRoomHeld = () => ITEM_IDS.filter((k) => takesRoom(k) && have(k) > 0);
+
+/** "You are here" or "n tiles away" with a button to go there. */
+function placeHead(parts: HTMLElement[], here: boolean, x: number, y: number) {
+  if (here) { parts.push(el("p", "note", t("here"))); return; }
+  const d = Math.max(1, Math.round(game?.dist(x, y) ?? 0));
+  parts.push(el("p", "note warn", t("away", d)));
+  parts.push(btn(rideNow().flying ? t("flyThere") : t("goThere"), () => game?.walkTo(x, y), false, "bigBtn"));
+}
+/** Rows of things with "1" and "all" buttons. */
+function moveRows(parts: HTMLElement[], items: Inventory, allLabel: string, move: (k: ItemId, n: number) => void, can: boolean, max: (k: ItemId) => number = () => Infinity) {
+  const ids = (Object.keys(items) as ItemId[]).filter((k) => takesRoom(k) && (items[k] ?? 0) > 0);
+  if (!ids.length) { parts.push(el("p", "", t("empty"))); return; }
+  for (const k of ids) {
+    const n = items[k] ?? 0, m = Math.min(n, max(k));
+    parts.push(itemLine(k, "", [btn("1", () => move(k, 1), !can || m < 1), btn(`${allLabel} ${Math.max(0, m)}`, () => move(k, m), !can || m < 1)], n));
+  }
+}
+
+function renderNav() {
+  show("vehiclesBtn", (["tractor", "plane", "trailer"] as VehicleKind[]).some((k) => have(k) > 0));
+}
 
 function renderSheet() {
   show("sheet", !!sheet);
-  $("bagBtn").classList.toggle("on", sheet === "bag");
-  $("marketBtn").classList.toggle("on", sheet === "market");
+  for (const [id, k] of [["bagBtn", "bag"], ["marketBtn", "market"], ["storeBtn", "store"], ["vehiclesBtn", "vehicles"]] as const) {
+    $(id).classList.toggle("on", sheet === k || (k === "vehicles" && sheet === "vehicle"));
+  }
+  renderNav();
   if (!sheet) { updateInset(); return; }
   const parts: HTMLElement[] = [];
+  const r = rideNow();
 
   if (sheet === "bag") {
-    $("sheetTitle").textContent = `🎒 ${t("backpack")} · ${t("load", loadOf(inv), capacityOf(inv))}`;
+    $("sheetTitle").textContent = `🎒 ${t("backpack")} · ${t("load", loadOf(inv), capacityOf(r))}`;
     parts.push(el("p", "", t("bagInfo", TRAILER_SIZE, PLANE_CARGO)));
     const groups: [string, ItemId[]][] = [
       [t("materials"), ["coins", "wood", "stone", "iron", "gold"]],
       [t("seedsGroup"), ITEM_IDS.filter((k) => ITEMS[k].kind === "seed")],
       [t("produce"), ITEM_IDS.filter((k) => ITEMS[k].kind === "produce")],
-      [t("tools"), ITEM_IDS.filter((k) => ITEMS[k].kind === "tool" || ITEMS[k].kind === "weapon")],
+      [t("weapons"), ITEM_IDS.filter((k) => ITEMS[k].kind === "weapon")],
     ];
     for (const [title, ids] of groups) {
       parts.push(el("h4", "", title));
@@ -316,8 +364,6 @@ function renderSheet() {
         const crop = seedCrop(k);
         const extra = crop?.yields ? `${t("grows")} ${duration(crop.growMs)} → ${list(crop.yields)}`
           : crop ? `${t("grows")} ${duration(crop.growMs)}`
-          : k === "tractor" ? t("tractorInfo")
-          : k === "plane" ? t("planeInfo", PLANE_CARGO)
           : k === "rocket" ? t("rocketInfo")
           : k === "gold" ? `${t("goldInfo")} · ${t("sell")}: ${ITEMS[k].sell} 🪙`
           : k === "iron" ? `${t("ironInfo")} · ${t("sell")}: ${ITEMS[k].sell} 🪙`
@@ -332,31 +378,24 @@ function renderSheet() {
         parts.push(itemLine(k, extra, drop));
       }
     }
-    parts.push(btn(`🏪 ${t("market")}`, () => openSheet("market"), false, "bigBtn"));
   } else if (sheet === "market") {
     $("sheetTitle").textContent = `🏪 ${t("market")} · 🪙 ${have("coins")}`;
     const here = !!game?.nearMarket();
-    marketWasNear = here;
-    if (here) parts.push(el("p", "note", `✅ ${t("atMarket")}`));
-    else parts.push(el("p", "note warn", t("notAtMarket")), btn(t("goToMarket"), () => game?.gotoMarket(), false, "bigBtn"));
-    parts.push(el("h4", "", t("sell")), el("p", "", t("sellHint")));
-    const sellable = ITEM_IDS.filter((k) => ITEMS[k].sell && have(k) > 0);
+    const mi = game?.nearestMarket() ?? -1;
+    placeHead(parts, here, mi % WORLD_W, Math.floor(mi / WORLD_W));
+    parts.push(el("h4", "", t("sellFromBag")));
+    const sellable = ITEM_IDS.filter((k) => ITEMS[k].sell && takesRoom(k) && have(k) > 0);
     if (!sellable.length) parts.push(el("p", "", t("nothingToSell")));
     for (const k of sellable) {
       const price = ITEMS[k].sell!;
       parts.push(itemLine(k, `${price} 🪙 ${t("each")}`, [
-        btn(`1`, () => game?.sell(k, 1), !here),
+        btn("1", () => game?.sell(k, 1), !here),
         btn(`${t("all")} +${price * have(k)} 🪙`, () => game?.sell(k, have(k)), !here),
       ]));
     }
-    parts.push(el("h4", "", t("buy")), el("p", "", t("buyHint")));
-    for (const k of ITEM_IDS.filter((x) => ITEMS[x].buy)) {
+    parts.push(el("h4", "", t("buy")));
+    for (const k of ITEM_IDS.filter((x) => ITEMS[x].buy && ITEMS[x].kind !== "tool")) {
       const price = ITEMS[k].buy!;
-      if (ITEMS[k].kind === "tool") { // vehicles: one is enough
-        const info = k === "plane" ? t("planeInfo", PLANE_CARGO) : t("tractorInfo");
-        parts.push(itemLine(k, `${price} 🪙 · ${have(k) ? t("owned") : info}`, [btn("+1", () => game?.buy(k, 1), !here || have("coins") < price || have(k) > 0)]));
-        continue;
-      }
       const crop = seedCrop(k);
       const extra = `${price} 🪙${crop ? ` · ${duration(crop.growMs)} → ${list(crop.yields ?? {})}` : k === "rocket" ? ` · ${t("rocketInfo")}` : ""}`;
       parts.push(itemLine(k, extra, [
@@ -364,34 +403,76 @@ function renderSheet() {
         btn("+5", () => game?.buy(k, 5), !here || have("coins") < price * 5),
       ]));
     }
-    parts.push(el("h4", "", `🔧 ${t("workshop")}`), el("p", "", t("workshopHint")));
-    for (const [k, cost] of Object.entries(CRAFTS) as [ItemId, Inventory][]) {
-      const can = canAfford(inv, cost) && !have(k);
-      const missingText = have(k) ? t("owned") : canAfford(inv, cost) ? "" : ` · ${t("missing")}: ${list(missing(cost))}`;
-      parts.push(itemLine(k, `${list(cost)}${missingText}`, [btn(t("build"), () => game?.craft(k), !can || !here)]));
+    // vehicles: buy with coins, or build them in the workshop from materials; sell them back
+    parts.push(el("h4", "", `${t("vehicles")} · 🔧 ${t("workshop")}`), el("p", "", t("vehiclesHint")));
+    for (const k of VEHICLES) {
+      const price = ITEMS[k].buy!, cost = CRAFTS[k] ?? {};
+      if (have(k)) {
+        parts.push(itemLine(k, `${t("owned")} · ${vehicleInfo(k)}`, [btn(t("sellFor", ITEMS[k].sell!), () => game?.sell(k, 1), !here)]));
+        continue;
+      }
+      const can = canAfford(inv, cost);
+      parts.push(itemLine(k, `${vehicleInfo(k)}<br>🔧 ${list(cost)}${can ? "" : ` · ${t("missing")}: ${list(missing(cost))}`}`, [
+        btn(`${price} 🪙`, () => game?.buy(k, 1), !here || have("coins") < price),
+        btn(t("build"), () => game?.craft(k), !here || !can),
+      ]));
     }
   } else if (sheet === "store") {
-    $("sheetTitle").textContent = `🏚 ${t("storehouse")}`;
-    const here = !!game?.near(storeAt);
-    storeWasNear = here;
-    parts.push(el("p", here ? "" : "note warn", here ? t("storeHint") : t("goCloser")));
-    parts.push(el("h4", "", `${t("inStore")} · ${loadOf(storeItems)}/500`));
-    const stored = (Object.keys(storeItems) as ItemId[]).filter((k) => (storeItems[k] ?? 0) > 0);
-    if (!stored.length) parts.push(el("p", "", t("storeEmpty")));
-    const room = capacityOf(inv) - loadOf(inv);
-    for (const k of stored) {
-      const n = storeItems[k] ?? 0;
-      parts.push(itemLine(k, "", [
-        btn("1", () => game?.store(storeAt, k, -1), !here || room < 1),
-        btn(`${t("takeOut")} ${Math.min(n, room)}`, () => game?.store(storeAt, k, -Math.min(n, room)), !here || room < 1),
-      ], n));
+    const stores = game?.myStores() ?? [];
+    if (storeAt < 0 || !stores.includes(storeAt)) {
+      $("sheetTitle").textContent = `🏚 ${t("storehouse")}`;
+      parts.push(el("p", "", t("noStore")));
+    } else {
+      const sx = storeAt % WORLD_W, sy = Math.floor(storeAt / WORLD_W);
+      const here = !!game?.near(storeAt);
+      $("sheetTitle").textContent = `🏚 ${t("storehouse")} · ${loadOf(storeItems)}/${STORE_SIZE}`;
+      placeHead(parts, here, sx, sy);
+      if (stores.length > 1) parts.push(el("p", "", t("moreStores", stores.length)));
+      parts.push(el("h4", "", `${t("putInFromBag")} · ${t("load", loadOf(inv), capacityOf(r))}`));
+      moveRows(parts, inv, t("all"), (k, n) => game?.store(storeAt, k, n), here, () => STORE_SIZE - loadOf(storeItems));
+      parts.push(el("h4", "", t("inStore")));
+      moveRows(parts, storeItems, t("takeOut"), (k, n) => game?.store(storeAt, k, -n), here, () => room());
+      // a loaded vehicle of mine standing next to the storehouse: straight from it into the storehouse
+      for (const v of game?.myVehicles() ?? []) {
+        if (!v.cargo || Math.hypot(v.x - (sx + 0.5), v.y - (sy + 0.5)) > 3) continue;
+        parts.push(el("h4", "", t("fromVehicle", `${vehicleIcon(v.kind)} ${itemName(v.kind)}`)));
+        moveRows(parts, v.cargo, t("all"), (k, n) => game?.store(storeAt, k, n, v.kind), here, () => STORE_SIZE - loadOf(storeItems));
+      }
     }
-    parts.push(el("h4", "", `🎒 ${t("backpack")} · ${t("load", loadOf(inv), capacityOf(inv))}`));
-    for (const k of ITEM_IDS.filter((x) => takesRoom(x) && have(x) > 0)) {
-      parts.push(itemLine(k, "", [
-        btn("1", () => game?.store(storeAt, k, 1), !here),
-        btn(`${t("putIn")} ${have(k)}`, () => game?.store(storeAt, k, have(k)), !here),
-      ]));
+  } else if (sheet === "vehicles") {
+    $("sheetTitle").textContent = `🚜 ${t("vehicles")}`;
+    const owned = VEHICLES.filter((k) => have(k) > 0);
+    if (!owned.length) parts.push(el("p", "", t("noVehicles")));
+    for (const k of owned) {
+      const v = myVehicle(k);
+      const d = Math.round(game?.dist(Math.floor(v?.x ?? 0), Math.floor(v?.y ?? 0)) ?? 0);
+      const status = v ? `${d <= 1 ? t("standsHere") : t("standsAway", d)}${v.cargo ? ` · 📦 ${loadOf(v.cargo)}` : ""}`
+        : k === "plane" ? t("youFly") : k === "tractor" ? t("youDrive") : t("behindYou");
+      parts.push(itemLine(k, status, [btn(t("open"), () => { vehicleKind = k; sheet = null; openSheet("vehicle"); })], 1));
+    }
+  } else if (sheet === "vehicle") {
+    const k = vehicleKind, v = myVehicle(k), size = VEHICLE_ROOM[k];
+    $("sheetTitle").textContent = `${vehicleIcon(k)} ${itemName(k)}${size ? ` · ${loadOf(v?.cargo ?? {})}/${size}` : ""}`;
+    if (!have(k)) parts.push(el("p", "", t("noVehicles")));
+    else if (!v) { // I sit in it (or it is behind my tractor)
+      parts.push(el("p", "note", k === "plane" ? t("youFly") : k === "tractor" ? t("youDrive") : t("behindYou")));
+      if (k === "tractor") parts.push(btn(t("getOff"), () => game?.drive(false), false, "bigBtn"));
+      if (k === "plane") parts.push(btn(t("land"), () => game?.fly(false), false, "bigBtn"));
+      if (k === "trailer") parts.push(btn(t("hitchOff"), () => game?.hitch(false), false, "bigBtn"));
+      parts.push(el("p", "", t("cargoWhileIn", size)));
+    } else {
+      const here = (game?.dist(Math.floor(v.x), Math.floor(v.y)) ?? 9) <= 1.6;
+      placeHead(parts, here, Math.floor(v.x), Math.floor(v.y));
+      if (k === "tractor") parts.push(btn(t("getIn"), () => game?.drive(true), r.flying, "bigBtn"));
+      if (k === "plane") parts.push(btn(t("takeOff"), () => game?.fly(true), r.flying, "bigBtn"));
+      if (k === "trailer") parts.push(r.tractor ? btn(t("hitchOn"), () => game?.hitch(true), false, "bigBtn") : el("p", "", t("needTractor")));
+      if (!size) parts.push(el("p", "", t("noCargoRoom")));
+      else {
+        parts.push(el("h4", "", `${t("loadFromBag")} · ${t("load", loadOf(inv), capacityOf(r))}`));
+        moveRows(parts, inv, t("all"), (it, n) => game?.cargo(k, it, n), here, () => size - loadOf(v.cargo ?? {}));
+        parts.push(el("h4", "", t("inCargo")));
+        moveRows(parts, v.cargo ?? {}, t("takeOut"), (it, n) => game?.cargo(k, it, -n), here, () => room());
+      }
     }
   } else {
     $("sheetTitle").textContent = `☰ ${world.name || t("menu")}`;
@@ -404,18 +485,27 @@ function renderSheet() {
   $("sheetBody").replaceChildren(...parts);
   updateInset();
 }
+function vehicleInfo(k: VehicleKind) {
+  return k === "plane" ? t("planeInfo", PLANE_CARGO) : k === "trailer" ? t("trailerInfo", TRAILER_SIZE) : t("tractorInfo");
+}
 
-// While the market or a storehouse is open, its buttons turn on as soon as the figure gets there.
-let marketWasNear = false, storeWasNear = false;
+// While a place is open, its buttons turn on as soon as the figure gets there (and the distance stays current).
+let placeSig = "";
 setInterval(() => {
-  if (sheet === "market" && !!game?.nearMarket() !== marketWasNear) renderSheet();
-  if (sheet === "store" && !!game?.near(storeAt) !== storeWasNear) renderSheet();
+  if (!sheet || !game) return;
+  let sig = "";
+  if (sheet === "market") { const i = game.nearestMarket(); sig = `${game.nearMarket()}|${Math.round(game.dist(i % WORLD_W, Math.floor(i / WORLD_W)))}`; }
+  else if (sheet === "store" && storeAt >= 0) sig = `${game.near(storeAt)}|${Math.round(game.dist(storeAt % WORLD_W, Math.floor(storeAt / WORLD_W)))}`;
+  else if (sheet === "vehicle" || sheet === "vehicles") sig = game.myVehicles().map((v) => Math.round(game!.dist(Math.floor(v.x), Math.floor(v.y)) * 2)).join(",");
+  if (sig !== placeSig) { placeSig = sig; renderSheet(); }
 }, 400);
 
 $("menuBtn").onclick = () => openSheet("menu");
 $("chips").onclick = () => openSheet("bag");
 $("bagBtn").onclick = () => openSheet("bag");
 $("marketBtn").onclick = () => openSheet("market");
+$("storeBtn").onclick = () => openSheet("store");
+$("vehiclesBtn").onclick = () => openSheet("vehicles");
 $("sheetClose").onclick = closeSheet;
 $("centerBtn").onclick = () => game?.recenter();
 
