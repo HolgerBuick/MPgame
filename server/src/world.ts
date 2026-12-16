@@ -526,6 +526,13 @@ export class World {
         const by = this.blocked(c.user.id, c.x, ny, c.flying);
         if (!by) c.y = ny;
         if (bx || by) this.pushAgainst(c);
+        // Tractor driving straight along a row: keep it in the middle of the row (straight fields).
+        if (this.hasTractor(c) && !c.flying) {
+          const pull = 2.5 * dt;
+          const toward = (v: number) => { const m = Math.floor(v) + 0.5; return Math.abs(m - v) <= pull ? m : v + Math.sign(m - v) * pull; };
+          if (c.dx && !c.dy) { const ny2 = toward(c.y); if (!this.blocked(c.user.id, c.x, ny2)) c.y = ny2; }
+          if (c.dy && !c.dx) { const nx2 = toward(c.x); if (!this.blocked(c.user.id, nx2, c.y)) c.x = nx2; }
+        }
       }
       this.drive(c);
     }

@@ -454,8 +454,11 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         const dist = Math.hypot(dx, dy);
         if (dist > 0.2) {
           const speed = Math.min(1, dist / 1.2);
-          x = Math.round((dx / dist) * speed * 100) / 100;
-          y = Math.round((dy / dist) * speed * 100) / 100;
+          // on a tractor: only the 8 straight directions (straight rows for fields), not every wiggle of the finger
+          let a = Math.atan2(dy, dx);
+          if (me.target.tractor && !me.target.flying) a = Math.round(a / (Math.PI / 4)) * (Math.PI / 4);
+          x = Math.round(Math.cos(a) * speed * 100) / 100;
+          y = Math.round(Math.sin(a) * speed * 100) / 100;
         }
         o.lineStyle(2, 0xffffff, 0.6).strokeCircle(w.x, w.y, T * 0.45);
       }
