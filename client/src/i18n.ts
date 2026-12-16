@@ -18,6 +18,7 @@ const en = {
   saplingOnGrass: "Plant saplings on grass.",
   placeOnGrass: "Place this on grass or sand.",
   blocked: "Can't get there. Chop trees or mine rocks to open a path.",
+  inTheWay: "You're standing in the way – step aside first.",
   goal: "Goal {0}/{1}", goalDone: "✅ Goal done!", allDone: "🎉 All goals done! Keep building your island.",
 };
 type Dict = typeof en;
@@ -37,6 +38,7 @@ const de: Dict = {
   saplingOnGrass: "Setzlinge pflanzt man auf Gras.",
   placeOnGrass: "Das kannst du auf Gras oder Sand stellen.",
   blocked: "Da komme ich nicht hin. Bäume fällen oder Felsen abbauen öffnet Wege.",
+  inTheWay: "Du stehst im Weg – geh erst einen Schritt zur Seite.",
   goal: "Ziel {0}/{1}", goalDone: "✅ Ziel geschafft!", allDone: "🎉 Alle Ziele geschafft! Gestalte deine Insel weiter.",
 };
 

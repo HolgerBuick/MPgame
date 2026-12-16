@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import {
-  CROPS, REACH, WORLD_H, WORLD_W, actionFor,
+  CROPS, REACH, WORLD_H, WORLD_W, actionFor, isSolid,
   type ClientMsg, type Crop, type Inventory, type ItemId, type PlayerState, type ServerMsg, type Stats,
 } from "@mpgame/shared";
 import { makeTileTexture } from "./tiles";
@@ -52,11 +52,12 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   /** Tile the figure is walking to (the server does the walking); shown as a marker. */
   let routeTarget: { x: number; y: number } | null = null;
   let following = true;
-  // Pressing within GRAB tiles of the figure and dragging makes it walk toward the finger.
-  const GRAB = 1.4;
+  // Pressing on the figure (within GRAB tiles) and then moving the finger steers it toward the finger.
+  // A press there that does not move is an ordinary tap, so tiles right next to the figure can be used.
+  const GRAB = 0.9;
   let dragPtr: Phaser.Input.Pointer | null = null;
   // Any other press: a tap (act / walk there), or, once it moves, panning the landscape.
-  let press: { ptr: Phaser.Input.Pointer; x: number; y: number; lastX: number; lastY: number; t: number; panning: boolean } | null = null;
+  let press: { ptr: Phaser.Input.Pointer; x: number; y: number; lastX: number; lastY: number; t: number; panning: boolean; onFigure: boolean } | null = null;
   // Two fingers on the landscape: pinch to zoom.
   let pinch: { a: Phaser.Input.Pointer; b: Phaser.Input.Pointer; dist: number; zoom: number } | null = null;
   const MAX_ZOOM = 2.5;
@@ -89,15 +90,14 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       this.input.on("pointerdown", (p: Phaser.Input.Pointer) => {
         const me = players.get(you);
         const w = this.cameras.main.getWorldPoint(p.x, p.y);
-        const grab = Math.max(GRAB * T, 36 / this.cameras.main.zoom); // at least ~36 screen pixels
+        const grab = Math.max(GRAB * T, 28 / this.cameras.main.zoom); // at least ~28 screen pixels
         if (press && !pinch && press.ptr.id !== p.id) {
           // second finger: the first one is no longer a tap or a pan, both now pinch
           pinch = { a: press.ptr, b: p, dist: Math.max(1, Math.hypot(p.x - press.ptr.x, p.y - press.ptr.y)), zoom: this.cameras.main.zoom };
           press = null;
-        } else if (me && !dragPtr && !pinch && Math.hypot(w.x - me.sprite.x, w.y - me.sprite.y) <= grab) {
-          dragPtr = p;
-        } else if (!press && !pinch) {
-          press = { ptr: p, x: p.x, y: p.y, lastX: p.x, lastY: p.y, t: performance.now(), panning: false };
+        } else if (!press && !pinch && !dragPtr) {
+          const onFigure = !!me && Math.hypot(w.x - me.sprite.x, w.y - me.sprite.y) <= grab;
+          press = { ptr: p, x: p.x, y: p.y, lastX: p.x, lastY: p.y, t: performance.now(), panning: false, onFigure };
         }
       });
       this.input.on("pointermove", (p: Phaser.Input.Pointer) => {
@@ -109,6 +109,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         }
         if (!press || press.ptr.id !== p.id || !p.isDown) return;
         if (!press.panning && Math.hypot(p.x - press.x, p.y - press.y) > 10) {
+          if (press.onFigure) { dragPtr = press.ptr; press = null; return; } // started on the figure: steer it
           press.panning = true;
           setFollow(false);
         }
@@ -323,6 +324,10 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     const action = actionFor(selectedItem, tiles[i], crops.get(i), serverNow());
     flash = { x, y, until: performance.now() + 300, ok: !!action };
 
+    if (action?.kind === "place" && isSolid(action.tile) && Math.abs(pos.x - (x + 0.5)) < 0.8 && Math.abs(pos.y - (y + 0.5)) < 0.8) {
+      cb.onToast(t("inTheWay")); // the server refuses to wall a player in
+      return;
+    }
     if (action && inReach) { send({ t: "use", x, y, item: selectedItem }); return; }
     const why = action ? null : explain(selectedItem, tiles[i], crops.get(i), serverNow());
     if (why && inReach) { cb.onToast(why); return; }
