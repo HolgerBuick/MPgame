@@ -33,7 +33,8 @@ Everything is done by tapping, there is no tool to pick:
   "take down" (materials back). Only the builder can change what they built (`builtBy` in the save).
 - **Gate:** tap a fence piece → "Gate". Only its builder can walk through it, so fence + gate make a private garden.
 - **Repeat mode:** a chosen action stays active; every further tap does it on that tile. The server keeps a queue per
-  player and works through it (tap a waiting tile again to take it back; steering by hand clears the queue).
+  player and works through it (tap a waiting tile again to take it back; steering by hand clears the queue). In repeat mode a one-finger swipe marks
+  every tile it crosses (the camera holds still meanwhile); two fingers pan and zoom.
 - Step-by-step goals at the top lead new players through all of this. ☰ has the invite code, help and "leave".
 
 All content is data in `shared/src/index.ts` (`ITEMS` with prices, `CROPS`, `BUILDS`, and `actionsAt` = the rules,

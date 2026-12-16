@@ -73,9 +73,16 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   const GRAB = 0.9;
   let dragPtr: Phaser.Input.Pointer | null = null;
   // Any other press: a tap (act / walk there), or, once it moves, panning the landscape.
-  let press: { ptr: Phaser.Input.Pointer; x: number; y: number; lastX: number; lastY: number; t: number; panning: boolean; onFigure: boolean } | null = null;
-  // Two fingers on the landscape: pinch to zoom.
-  let pinch: { a: Phaser.Input.Pointer; b: Phaser.Input.Pointer; dist: number; zoom: number } | null = null;
+  // In repeat mode a moving finger "paints": every tile it crosses gets the chosen action.
+  let press: {
+    ptr: Phaser.Input.Pointer; x: number; y: number; lastX: number; lastY: number; t: number;
+    panning: boolean; onFigure: boolean; painting: boolean;
+  } | null = null;
+  /** tiles already handled during the current swipe, and how many more actions the backpack allows */
+  let painted = new Set<number>();
+  let paintBudget = 0;
+  // Two fingers on the landscape: pinch to zoom, move both to pan.
+  let pinch: { a: Phaser.Input.Pointer; b: Phaser.Input.Pointer; dist: number; zoom: number; mx: number; my: number; moved: number } | null = null;
   const MAX_ZOOM = 2.5;
   const MAP_PX = (WORLD_W + 4) * T; // the island plus the sea border the camera may show
   /** Zoomed out as far as the whole map fits on the screen. */
@@ -110,25 +117,49 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         const grab = Math.max(GRAB * T, 28 / this.cameras.main.zoom); // at least ~28 screen pixels
         if (press && !pinch && press.ptr.id !== p.id) {
           // second finger: the first one is no longer a tap or a pan, both now pinch
-          pinch = { a: press.ptr, b: p, dist: Math.max(1, Math.hypot(p.x - press.ptr.x, p.y - press.ptr.y)), zoom: this.cameras.main.zoom };
+          pinch = {
+            a: press.ptr, b: p, dist: Math.max(1, Math.hypot(p.x - press.ptr.x, p.y - press.ptr.y)), zoom: this.cameras.main.zoom,
+            mx: (p.x + press.ptr.x) / 2, my: (p.y + press.ptr.y) / 2, moved: 0,
+          };
           press = null;
         } else if (!press && !pinch && !dragPtr) {
           const onFigure = !!me && Math.hypot(w.x - me.sprite.x, w.y - me.sprite.y) <= grab;
-          press = { ptr: p, x: p.x, y: p.y, lastX: p.x, lastY: p.y, t: performance.now(), panning: false, onFigure };
+          press = { ptr: p, x: p.x, y: p.y, lastX: p.x, lastY: p.y, t: performance.now(), panning: false, onFigure, painting: false };
         }
       });
       this.input.on("pointermove", (p: Phaser.Input.Pointer) => {
         if (pinch && (p.id === pinch.a.id || p.id === pinch.b.id)) {
           const { a, b } = pinch;
           const d = Math.hypot(a.x - b.x, a.y - b.y);
-          zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, pinch.zoom * (d / pinch.dist));
+          const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+          zoomAt(mx, my, pinch.zoom * (d / pinch.dist));
+          pinch.moved += Math.hypot(mx - pinch.mx, my - pinch.my);
+          if (pinch.moved > 12) { // both fingers moved together: pan
+            if (following) setFollow(false);
+            const cam = this.cameras.main;
+            cam.scrollX -= (mx - pinch.mx) / cam.zoom;
+            cam.scrollY -= (my - pinch.my) / cam.zoom;
+          }
+          pinch.mx = mx;
+          pinch.my = my;
           return;
         }
         if (!press || press.ptr.id !== p.id || !p.isDown) return;
-        if (!press.panning && Math.hypot(p.x - press.x, p.y - press.y) > 10) {
-          if (press.onFigure) { dragPtr = press.ptr; press = null; return; } // started on the figure: steer it
-          press.panning = true;
-          setFollow(false);
+        if (!press.panning && !press.painting && Math.hypot(p.x - press.x, p.y - press.y) > 10) {
+          if (armed) { // repeat mode: swipe over tiles to mark them all (also when starting on the figure)
+            press.painting = true;
+            if (following) this.cameras.main.stopFollow(); // hold the map still under the finger while the figure works
+            startPainting();
+            paintAlong(this.cameras.main.getWorldPoint(press.x, press.y), this.cameras.main.getWorldPoint(press.x, press.y));
+          } else if (press.onFigure) { dragPtr = press.ptr; press = null; return; } // started on the figure: steer it
+          else { press.panning = true; setFollow(false); }
+        }
+        if (press.painting) {
+          const cam = this.cameras.main;
+          paintAlong(cam.getWorldPoint(press.lastX, press.lastY), cam.getWorldPoint(p.x, p.y));
+          press.lastX = p.x;
+          press.lastY = p.y;
+          return;
         }
         if (press.panning) {
           const cam = this.cameras.main;
@@ -145,7 +176,8 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
           localStorage.setItem("zoom", String(this.cameras.main.zoom));
         }
         if (press && press.ptr.id === p.id) {
-          const wasTap = !press.panning && performance.now() - press.t < 600;
+          if (press.painting && following) { const me = players.get(you); if (me) this.cameras.main.startFollow(me.sprite, true, 0.15, 0.15); }
+          const wasTap = !press.panning && !press.painting && performance.now() - press.t < 600;
           press = null;
           if (wasTap) {
             const w = this.cameras.main.getWorldPoint(p.x, p.y);
@@ -457,6 +489,46 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     select(x, y);
     if (!selected && othersBuilt(i) && !canWalk(i)) cb.onToast(t("notYours"));
     if (canWalk(i) || !selected) walk(x, y, null);
+  }
+
+  // ---- Swiping in repeat mode ----
+  function startPainting() {
+    painted = new Set();
+    const opt = armed ? optionsAtAny(armed) : null;
+    paintBudget = Infinity;
+    if (opt && lastInv) for (const [k, n] of Object.entries(opt.cost) as [ItemId, number][]) {
+      paintBudget = Math.min(paintBudget, Math.floor((lastInv[k] ?? 0) / n) - queued.size);
+    }
+  }
+  /** The armed action's cost, from any tile where it is possible (costs don't depend on the tile). */
+  function optionsAtAny(id: string): ActionOption | undefined {
+    for (const tile of [TILE.GRASS, TILE.SOIL, TILE.FENCE, TILE.TREE, TILE.STONE]) {
+      const o = actionsAt(tile, undefined, 0).find((x) => x.id === id);
+      if (o) return o;
+    }
+    return undefined;
+  }
+  /** Marks every tile on the line between two world points (small steps, so fast swipes skip nothing). */
+  function paintAlong(from: Phaser.Math.Vector2, to: Phaser.Math.Vector2) {
+    const steps = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / (T / 4)));
+    for (let k = 0; k <= steps; k++) {
+      const x = Math.floor((from.x + ((to.x - from.x) * k) / steps) / T), y = Math.floor((from.y + ((to.y - from.y) * k) / steps) / T);
+      if (x >= 0 && y >= 0 && x < WORLD_W && y < WORLD_H) paintTile(x, y);
+    }
+  }
+  function paintTile(x: number, y: number) {
+    const i = y * WORLD_W + x;
+    if (!armed || painted.has(i)) return;
+    painted.add(i);
+    if (queued.has(i) || !optionsAt(i, serverNow() - 500).some((o) => o.id === armed)) return; // swiping never takes tiles back
+    if (paintBudget <= 0) {
+      if (paintBudget === 0) cb.onToast(t("cantAfford"));
+      paintBudget = -1; // say it only once per swipe
+      return;
+    }
+    paintBudget--;
+    queued.add(i); // shown right away; the server confirms with its list
+    send({ t: "goto", x, y, action: armed });
   }
 
   /** Each tile drawn small, as a data URL, for the menus. */
