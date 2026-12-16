@@ -32,7 +32,7 @@ Everything is done by tapping, there is no tool to pick:
 - **Market 🏪:** a stall in the middle of the home island; selling, buying and the workshop only work standing next to
   it (tap it: the figure walks there and the market opens). Old saves get a stall near the start.
 - **Backpack 🎒 and storehouses 🏚:** the backpack holds 50 things (`BAG_SIZE`; coins and vehicles take no room; 🗑 throws things away), a
-  tractor's trailer 60 more, a plane 40 more. A storehouse (12 wood + 6 stone) keeps up to 500; only its builder can
+  tractor's trailer 60 more, a plane 150 more. A storehouse (12 wood + 6 stone) keeps up to 500; only its builder can
   open it, and only an empty one can be taken down. So goods have to be carried: walk, drive, or fly.
 - **Building:** fence, gate, stone path, wooden floor, scarecrow cost materials directly; tapping something built offers
   "take down" (materials back). Only the builder can change what they built (`builtBy` in the save).
@@ -52,7 +52,14 @@ Everything is done by tapping, there is no tool to pick:
   a rocky island in the north-east (lots of iron, the only gold ore) and a forest island in the south-east.
   Bridges (2 wood + 1 stone) are built on water next to land or another bridge; anybody may cross them.
 - **Plane ✈️:** workshop, 20 wood + 20 iron + 10 gold (or 1500 coins). "Take off" (top bar): fly anywhere at
-  `PLANE_SPEED` over water and everything, no work while flying, land only where you could stand.
+  `PLANE_SPEED` over water and everything, no work while flying. A tapped target is flown to and the plane lands by
+  itself – on the spot, or on the nearest free tile within 6 (tap your storehouse or the market to land beside it and
+  open it); over open water it stays up. Drawn from above (`planeTexture`), turned to its heading, climbing after
+  take-off and sinking before landing; engine hum, take-off and landing sounds.
+- **Rockets 🚀 / anti-aircraft:** rockets cost 20 coins; tapping another player's plane within `ROCKET_RANGE` (10)
+  fires one (`ROCKET_HIT` 75 %). An anti-aircraft gun (10 stone + 5 iron) fires every 4 s at the nearest other
+  player's plane within 6 tiles (50 %). After `PLANE_HP` (3) hits the plane is lost: the pilot lands on the nearest
+  free tile and the cargo that no longer fits falls out. Damage heals one hit a minute.
 - **Figure:** a farmer with a straw hat, drawn in code (`client/src/figure.ts`): front, back and both sides with
   4 walking frames each; shirt, trousers, skin and hair colours come from the player id, so everyone looks different.
 - **Sound 🔊:** made with the Web Audio API in `client/src/sfx.ts` (no files); can be switched off in ☰.

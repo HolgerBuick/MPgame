@@ -114,6 +114,14 @@ export function drawTileArt(g: Phaser.GameObjects.Graphics, id: number, x: numbe
       for (let ry = 0; ry < s; ry += 6) g.fillRect(x + 3, y + ry, s - 6, 1);
       g.fillStyle(0x5e3e1f).fillRect(x + 2, y, 2, s).fillRect(x + s - 4, y, 2, s);
       break;
+    case TILE.FLAK: // anti-aircraft gun: sandbags around a gun pointing up
+      grass(g, x, y, s);
+      g.fillStyle(0xc9b27a).fillCircle(x + s / 2, y + s / 2 + 3, 12);
+      g.fillStyle(0xa8915c);
+      for (let k = 0; k < 8; k++) g.fillCircle(x + s / 2 + Math.cos(k * Math.PI / 4) * 10, y + s / 2 + 3 + Math.sin(k * Math.PI / 4) * 10, 3);
+      g.fillStyle(0x4a5a3a).fillCircle(x + s / 2, y + s / 2 + 3, 6);
+      g.fillStyle(0x2e3a25).fillRect(x + s / 2 - 2, y + 3, 4, 16).fillRect(x + s / 2 + 3, y + 5, 3, 14);
+      break;
     default:
       grass(g, x, y, s);
   }

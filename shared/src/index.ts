@@ -35,11 +35,12 @@ export const TILES = [
   { id: 14, name: "Stone wall", solid: true }, // a tractor can't break it
   { id: 15, name: "Gold ore", solid: true },
   { id: 16, name: "Bridge", solid: false }, // built over water, everybody may cross
+  { id: 17, name: "Anti-aircraft", solid: true }, // shoots at other players' planes nearby
 ] as const;
 
 export const TILE = {
   GRASS: 0, WATER: 1, STONE: 2, SAND: 3, TREE: 4, SOIL: 5, FENCE: 6, FLOOR: 7, SCARECROW: 8, PATH: 9, GATE: 10, ORE: 11,
-  STORE: 12, MARKET: 13, WALL: 14, GOLD: 15, BRIDGE: 16,
+  STORE: 12, MARKET: 13, WALL: 14, GOLD: 15, BRIDGE: 16, FLAK: 17,
 } as const;
 
 export function isSolid(tile: number): boolean {
@@ -50,9 +51,9 @@ export function isSolid(tile: number): boolean {
 
 export type ItemId =
   | "coins" | "wood" | "stone" | "iron" | "seeds" | "carrotSeeds" | "pumpkinSeeds" | "sapling" | "wheat" | "carrot" | "pumpkin"
-  | "gold" | "tractor" | "plane";
-/** material: for building · seed: to sow/plant · produce: harvest, to sell */
-export type ItemKind = "money" | "material" | "seed" | "produce" | "tool";
+  | "gold" | "tractor" | "plane" | "rocket";
+/** material: for building · seed: to sow/plant · produce: harvest, to sell · weapon: to shoot at planes */
+export type ItemKind = "money" | "material" | "seed" | "produce" | "tool" | "weapon";
 export interface ItemDef { icon: string; kind: ItemKind; sell?: number; buy?: number }
 
 export const ITEMS: Record<ItemId, ItemDef> = {
@@ -67,6 +68,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   gold: { icon: "🥇", kind: "material", sell: 25 },
   tractor: { icon: "🚜", kind: "tool", buy: 150, sell: 75 },
   plane: { icon: "✈️", kind: "tool", buy: 1500, sell: 750 },
+  rocket: { icon: "🚀", kind: "weapon", buy: 20 },
   wheat: { icon: "🌾", kind: "produce", sell: 2 },
   carrot: { icon: "🥕", kind: "produce", sell: 6 },
   pumpkin: { icon: "🎃", kind: "produce", sell: 20 },
@@ -81,11 +83,18 @@ export const CRAFTS: Partial<Record<ItemId, Inventory>> = {
 };
 /** Flying: fast, over water, fences and everything; you can't work while flying and only land where you can stand. */
 export const PLANE_SPEED = 12;
+/** Hits a plane takes before it crashes (it heals one a minute); how far rockets reach; the anti-aircraft gun. */
+export const PLANE_HP = 3;
+export const ROCKET_RANGE = 10;
+export const ROCKET_HIT = 0.75;
+export const FLAK_RANGE = 6;
+export const FLAK_EVERY_MS = 4000;
+export const FLAK_HIT = 0.5;
 
 // ---- Carrying: the backpack is small, a tractor's trailer and a plane carry more; storehouses keep the rest ----
 export const BAG_SIZE = 50;
 export const TRAILER_SIZE = 60;
-export const PLANE_CARGO = 40;
+export const PLANE_CARGO = 150;
 export const STORE_SIZE = 500;
 /** Coins and tools don't take room. */
 export const takesRoom = (item: ItemId) => ITEMS[item].kind !== "money" && ITEMS[item].kind !== "tool";
@@ -139,7 +148,7 @@ export const CROPS: Record<CropId, CropDef> = {
 /** Crops sown on a field. */
 export const FIELD_CROPS: CropId[] = ["wheat", "carrot", "pumpkin"];
 
-export type BuildId = "fence" | "gate" | "floor" | "path" | "scarecrow" | "wall" | "store" | "bridge";
+export type BuildId = "fence" | "gate" | "floor" | "path" | "scarecrow" | "wall" | "store" | "bridge" | "flak";
 /**
  * Things built directly from materials, on grass or sand unless `on` says otherwise (the first `on` tile is what
  * is left after taking it down). Taking them down gives the materials back.
@@ -153,6 +162,7 @@ export const BUILDS: Record<BuildId, { tile: number; cost: Inventory; on?: numbe
   scarecrow: { tile: TILE.SCARECROW, cost: { wood: 2, wheat: 2 } },
   store: { tile: TILE.STORE, cost: { wood: 12, stone: 6 } },
   bridge: { tile: TILE.BRIDGE, cost: { wood: 2, stone: 1 }, on: [TILE.WATER] },
+  flak: { tile: TILE.FLAK, cost: { stone: 10, iron: 5 } },
 };
 const BUILD_BY_TILE = new Map(Object.values(BUILDS).map((b) => [b.tile, b]));
 /** Tiles players build (they remember who built them). */
@@ -330,17 +340,21 @@ export type ClientMsg =
   | { t: "store"; i: number; item?: ItemId; n?: number }
   | { t: "fly"; on: boolean }
   // throw away n of an item (a way out when the backpack is full)
-  | { t: "drop"; item: ItemId; n: number };
+  | { t: "drop"; item: ItemId; n: number }
+  // fire a rocket at another player's plane
+  | { t: "shoot"; at: string };
 
 export interface CropState extends Crop {
   i: number; // tile index (y * WORLD_W + x)
 }
 
 /** Why an action could not be done. */
-export type FailReason = "inTheWay" | "cantAfford" | "notYours" | "full" | "storeFull" | "notEmpty" | "farFromMarket" | "cantLand" | "flying";
+export type FailReason =
+  | "inTheWay" | "cantAfford" | "notYours" | "full" | "storeFull" | "notEmpty" | "farFromMarket" | "cantLand" | "flying"
+  | "tooFar" | "noRocket";
 
 /** Something that happened to you (also while you were away). */
-export interface Notice { k: "rammed" | "broken"; who: string; tile: number; x: number; y: number; at: number }
+export interface Notice { k: "rammed" | "broken" | "hit" | "shotDown"; who: string; tile: number; x: number; y: number; at: number }
 
 // ---- Server -> client (WebSocket) ----
 export type ServerMsg =
@@ -365,4 +379,6 @@ export type ServerMsg =
   | { t: "damage"; i: number; hits: number } // 0 = repaired
   | { t: "notice"; notice: Notice }
   | { t: "storage"; i: number; items: Inventory }
+  /** a rocket (from a player or an anti-aircraft gun at x, y) flies at a plane; hit or not; down: it crashed */
+  | { t: "shot"; x: number; y: number; tx: number; ty: number; at: string; hit: boolean; down: boolean }
   | { t: "error"; message: string };

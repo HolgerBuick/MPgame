@@ -308,7 +308,7 @@ function renderSheet() {
       [t("materials"), ["coins", "wood", "stone", "iron", "gold"]],
       [t("seedsGroup"), ITEM_IDS.filter((k) => ITEMS[k].kind === "seed")],
       [t("produce"), ITEM_IDS.filter((k) => ITEMS[k].kind === "produce")],
-      [t("tools"), ITEM_IDS.filter((k) => ITEMS[k].kind === "tool")],
+      [t("tools"), ITEM_IDS.filter((k) => ITEMS[k].kind === "tool" || ITEMS[k].kind === "weapon")],
     ];
     for (const [title, ids] of groups) {
       parts.push(el("h4", "", title));
@@ -318,6 +318,7 @@ function renderSheet() {
           : crop ? `${t("grows")} ${duration(crop.growMs)}`
           : k === "tractor" ? t("tractorInfo")
           : k === "plane" ? t("planeInfo", PLANE_CARGO)
+          : k === "rocket" ? t("rocketInfo")
           : k === "gold" ? `${t("goldInfo")} · ${t("sell")}: ${ITEMS[k].sell} 🪙`
           : k === "iron" ? `${t("ironInfo")} · ${t("sell")}: ${ITEMS[k].sell} 🪙`
           : ITEMS[k].sell ? `${t("sell")}: ${ITEMS[k].sell} 🪙 ${t("each")}` : "";
@@ -357,7 +358,7 @@ function renderSheet() {
         continue;
       }
       const crop = seedCrop(k);
-      const extra = `${price} 🪙${crop ? ` · ${duration(crop.growMs)} → ${list(crop.yields ?? {})}` : ""}`;
+      const extra = `${price} 🪙${crop ? ` · ${duration(crop.growMs)} → ${list(crop.yields ?? {})}` : k === "rocket" ? ` · ${t("rocketInfo")}` : ""}`;
       parts.push(itemLine(k, extra, [
         btn("+1", () => game?.buy(k, 1), !here || have("coins") < price),
         btn("+5", () => game?.buy(k, 5), !here || have("coins") < price * 5),

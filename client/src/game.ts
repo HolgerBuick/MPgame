@@ -4,9 +4,9 @@ import {
   type ActionOption, type Notice, type ClientMsg, type Crop, type Inventory, type ItemId, type PlayerState, type ServerMsg, type Stats,
 } from "@mpgame/shared";
 import { makeTileTexture } from "./tiles";
-import { FIGURE_SCALE, figureTexture, frameName, type Facing } from "./figure";
+import { FIGURE_SCALE, figureTexture, frameName, planeTexture, type Facing } from "./figure";
 import { cropName, t } from "./i18n";
-import { play, type Sfx } from "./sfx";
+import { engineOn, play, type Sfx } from "./sfx";
 
 const T = 32; // pixels per tile on screen
 /** The figure's feet are a little below the middle of its tile. */
@@ -88,6 +88,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   /** wooden buildings hit by a tractor: tile index -> hits */
   const damage = new Map<number, number>();
   let wasFlying = false;
+  let crashedAt = -1e9;
   let timeOffset = 0; // server time minus local time
   let flash: { x: number; y: number; until: number; ok: boolean } | null = null;
   let nextCropDraw = 0;
@@ -123,7 +124,9 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     target: PlayerState; sprite: Phaser.GameObjects.Sprite; label: Phaser.GameObjects.Text; ride: Phaser.GameObjects.Text;
     /** which way it looks, and how long it has been walking (for the walking frames) */
     facing: Facing; walkT: number;
-    plane: Phaser.GameObjects.Text; shadow: Phaser.GameObjects.Ellipse;
+    plane: Phaser.GameObjects.Image; shadow: Phaser.GameObjects.Ellipse;
+    /** height in the air, 0 (on the ground) … 1 (cruising): eased, so take-off and landing can be seen */
+    alt: number; heading: number;
   }>();
   let layer: Phaser.Tilemaps.TilemapLayer | null = null;
   let scene: MainScene | null = null;
@@ -139,7 +142,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
 
     create() {
       // for automated UI tests: where a world point is on screen
-      (window as unknown as { __me: unknown }).__me = () => { const e = players.get(you); return e && { x: e.target.x, y: e.target.y, facing: e.facing, frame: e.sprite.frame.name }; };
+      (window as unknown as { __me: unknown }).__me = () => { const e = players.get(you); return e && { x: e.target.x, y: e.target.y, facing: e.facing, frame: e.sprite.frame.name, heading: e.heading, alt: e.alt }; };
       (window as unknown as { __toScreen: unknown }).__toScreen = (wx: number, wy: number) => { const c = this.cameras.main; return { x: (wx - c.worldView.x) * c.zoom, y: (wy - c.worldView.y) * c.zoom }; };
       scene = this;
       makeTileTexture(this, T);
@@ -273,6 +276,8 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       } else if (m.t === "damage") {
         if (m.hits) { damage.set(m.i, m.hits); if (this.nearMe(m.i)) play("ram"); } else damage.delete(m.i);
         nextCropDraw = 0;
+      } else if (m.t === "shot") {
+        this.rocket(m);
       } else if (m.t === "notice") {
         cb.onNotice(m.notice, false);
         play("alert");
@@ -307,9 +312,9 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
               .setScale(FIGURE_SCALE).setOrigin(0.5, FEET).setDepth(2);
             const label = this.add.text(p.x * T, p.y * T - T * 0.7, p.name, { fontSize: "12px", color: "#fff", stroke: "#000", strokeThickness: 3 }).setOrigin(0.5).setDepth(3);
             const ride = this.add.text(p.x * T, p.y * T, "🚜", { fontSize: "34px" }).setOrigin(0.5, 0.55).setDepth(1.9).setVisible(false);
-            const plane = this.add.text(p.x * T, p.y * T, "✈️", { fontSize: "40px" }).setOrigin(0.5).setDepth(7).setVisible(false);
+            const plane = this.add.image(p.x * T, p.y * T, planeTexture(this, p.id)).setScale(0.5).setDepth(7).setVisible(false);
             const shadow = this.add.ellipse(p.x * T, p.y * T, 30, 10, 0x000000, 0.3).setDepth(1.8).setVisible(false);
-            e = { target: p, sprite, label, ride, plane, shadow, facing: "down", walkT: 0 };
+            e = { target: p, sprite, label, ride, plane, shadow, facing: "down", walkT: 0, alt: p.flying ? 1 : 0, heading: 0 };
             players.set(p.id, e);
             if (mine) this.cameras.main.startFollow(sprite, true, 0.15, 0.15);
           }
@@ -321,13 +326,45 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         const meNow = players.get(you)?.target;
         if (meNow && !!meNow.flying !== wasFlying) {
           wasFlying = !!meNow.flying;
-          if (wasFlying) { deselect(); play("plane"); }
+          if (wasFlying) { deselect(); play("takeoff"); } else if (performance.now() > crashedAt + 2000) play("landing");
+          engineOn(wasFlying);
           cb.onFlying(wasFlying);
         }
       } else if (m.t === "error") {
         closed = true;
         cb.onClose(m.message);
       }
+    }
+
+    /** A rocket flying from (x, y) to a plane: a trail, then a bang (hit) or a puff (miss). */
+    rocket(m: Extract<ServerMsg, { t: "shot" }>) {
+      const target = players.get(m.at);
+      const near = (px: number, py: number) => {
+        const me = players.get(you)?.target;
+        return !!me && Math.abs(px - me.x) < 14 && Math.abs(py - me.y) < 14;
+      };
+      const sx = m.x * T, sy = m.y * T - T * 0.3;
+      const ex = m.tx * T + (m.hit ? 0 : T * 0.8), ey = m.ty * T - T * 1.05 + (m.hit ? 0 : -T * 0.5);
+      const loud = near(m.x, m.y) || near(m.tx, m.ty) || m.at === you;
+      if (loud) play("launch");
+      const r = this.add.text(sx, sy, "🚀", { fontSize: "22px" }).setOrigin(0.5).setDepth(8).setRotation(Math.atan2(ey - sy, ex - sx) + Math.PI / 4);
+      const trail = this.add.graphics().setDepth(7.9);
+      this.tweens.add({
+        targets: r, x: ex, y: ey, duration: 450, ease: "Quad.easeIn",
+        onUpdate: () => { trail.fillStyle(0xdddddd, 0.5).fillCircle(r.x, r.y, 3); },
+        onComplete: () => {
+          r.destroy();
+          this.tweens.add({ targets: trail, alpha: 0, duration: 600, onComplete: () => trail.destroy() });
+          const bang = this.add.text(ex, ey, m.hit ? "💥" : "💨", { fontSize: m.down ? "56px" : "34px" }).setOrigin(0.5).setDepth(8);
+          this.tweens.add({ targets: bang, scale: 1.6, alpha: 0, duration: 800, onComplete: () => bang.destroy() });
+          if (loud && m.hit) play("boom");
+          if (m.down) {
+            if (target) target.alt = 0; // falls out of the sky (the pilot lands on the nearest ground)
+            if (m.at === you) crashedAt = performance.now();
+            if (loud) play("crash");
+          }
+        },
+      });
     }
 
     /** Tile index i is on screen near my figure (for sounds). */
@@ -491,10 +528,22 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         // on a tractor the farmer sits small on the seat and doesn't step; walking: 8 steps a second
         e.sprite.setFrame(frameName(e.facing, moving && !riding ? Math.floor(e.walkT * 8) % 4 : 0));
         e.sprite.setVisible(!flying).setScale(riding ? FIGURE_SCALE * 0.62 : FIGURE_SCALE).setOrigin(0.5, riding ? 1.02 : FEET);
-        // in the air: the plane high above its shadow, a little bobbing
-        e.plane.setVisible(flying).setPosition(e.sprite.x, e.sprite.y - T * 0.9 + Math.sin(now / 300) * 2);
-        e.shadow.setVisible(flying).setPosition(e.sprite.x, e.sprite.y + 6);
-        if (flying) e.label.setY(e.sprite.y - T * 1.8);
+        // the plane: climbs after take-off and sinks before landing (alt), nose toward where it flies
+        const dt = this.game.loop.delta / 1000;
+        e.alt = Math.max(0, Math.min(1, e.alt + (flying ? dt : -dt) / 1.2));
+        if (Math.hypot(vx, vy) > 0.4) {
+          const want = Math.atan2(vy, vx);
+          let d = want - e.heading;
+          d = Math.atan2(Math.sin(d), Math.cos(d));
+          e.heading += d * Math.min(1, dt * 8); // turn smoothly
+        }
+        const inAir = flying || e.alt > 0;
+        const h = e.alt * e.alt * (3 - 2 * e.alt); // smooth start and end
+        e.plane.setVisible(inAir).setRotation(e.heading).setScale(0.36 + 0.18 * h)
+          .setPosition(e.sprite.x, e.sprite.y - T * 0.15 - T * 0.9 * h + (flying ? Math.sin(now / 300) * 2 * h : 0));
+        e.shadow.setVisible(inAir).setPosition(e.sprite.x, e.sprite.y + 4).setScale(1 - 0.35 * h).setAlpha(0.6 + 0.4 * (1 - h));
+        e.sprite.setVisible(!inAir);
+        if (inAir) e.label.setY(e.sprite.y - T * (0.9 + 0.9 * h));
       }
 
       // Send direction changes, at most 20 per second (a stop is always sent at once).
@@ -601,7 +650,21 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     if (!me || x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H) return;
     const i = y * WORLD_W + x;
     const crop = crops.get(i);
-    if (me.target.flying) { flash = { x, y, until: performance.now() + 300, ok: true }; walk(x, y, null); return; } // in the air: fly there
+    // Somebody else's plane right there, and I have a rocket: shoot at it.
+    if (!me.target.flying && (lastInv?.rocket ?? 0) > 0) {
+      const plane = [...players.entries()].find(([id, e]) => id !== you && e.target.flying
+        && Math.hypot(e.target.x - (x + 0.5), e.target.y - 1 - (y + 0.5)) < 1.6); // the plane is drawn a tile above its position
+      if (plane) { flash = { x, y, until: performance.now() + 300, ok: true }; send({ t: "shoot", at: plane[0] }); return; }
+    }
+    if (me.target.flying) { // in the air: fly there and land (next to a market or my storehouse: open it)
+      flash = { x, y, until: performance.now() + 300, ok: true };
+      walk(x, y, null);
+      if (tiles[i] === TILE.MARKET || (tiles[i] === TILE.STORE && builtBy.get(i) === you)) {
+        cb.onOpen(tiles[i] === TILE.MARKET ? "market" : "store", i);
+        if (tiles[i] === TILE.STORE) send({ t: "store", i });
+      }
+      return;
+    }
     // the market, or one of my storehouses: walk there and open it
     if (!armed && (tiles[i] === TILE.MARKET || (tiles[i] === TILE.STORE && builtBy.get(i) === you))) {
       flash = { x, y, until: performance.now() + 300, ok: true };

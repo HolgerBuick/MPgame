@@ -1,7 +1,9 @@
 // Sound effects, made on the fly with the Web Audio API (no sound files to download).
 // Browsers only allow sound after the first touch/click, so the audio context starts on the first tap.
 
-export type Sfx = "chop" | "mine" | "harvest" | "coins" | "build" | "remove" | "fail" | "ram" | "crash" | "alert" | "plane" | "pickup";
+export type Sfx =
+  | "chop" | "mine" | "harvest" | "coins" | "build" | "remove" | "fail" | "ram" | "crash" | "alert" | "plane" | "pickup"
+  | "takeoff" | "landing" | "launch" | "boom";
 
 let ctx: AudioContext | null = null;
 let muted = localStorage.getItem("muted") === "1";
@@ -22,6 +24,7 @@ window.addEventListener("pointerdown", () => { if (!muted) audio(); }, { once: t
 export const isMuted = () => muted;
 export function setMuted(m: boolean) {
   muted = m;
+  if (m) engineOn(false);
   localStorage.setItem("muted", m ? "1" : "0");
   if (!m) play("pickup");
 }
@@ -77,5 +80,38 @@ export function play(s: Sfx) {
     case "crash": noise(a, now, 0.5, 600, 3, 0.5); noise(a, now + 0.1, 0.4, 250, 2.5, 0.7); break;
     case "alert": tone(a, now, 880, 880, 0.12, "triangle", 0.2); tone(a, now + 0.15, 660, 660, 0.18, "triangle", 0.2); break;
     case "plane": tone(a, now, 180, 420, 0.9, "sawtooth", 0.06); noise(a, now, 0.9, 800, 0.4, 0.5); break;
+    case "takeoff": tone(a, now, 90, 260, 1.4, "sawtooth", 0.07); noise(a, now, 1.4, 600, 0.6, 0.6); break;
+    case "landing": tone(a, now, 240, 80, 1.2, "sawtooth", 0.06); noise(a, now + 0.9, 0.3, 300, 1.2, 1); break; // engine down, wheels touch
+    case "launch": noise(a, now, 0.6, 1800, 1.2, 0.8); tone(a, now, 300, 1400, 0.5, "sawtooth", 0.05); break;
+    case "boom": noise(a, now, 0.7, 180, 4, 0.6); tone(a, now, 90, 40, 0.6, "sine", 0.4); break;
+  }
+}
+
+// ---- the engine of my plane: a low hum for as long as I fly ----
+let engine: { osc: OscillatorNode; lfo: OscillatorNode; gain: GainNode } | null = null;
+export function engineOn(on: boolean) {
+  const a = audio();
+  if (on && a && !engine) {
+    const osc = a.createOscillator(), lfo = a.createOscillator(), lfoGain = a.createGain(), filter = a.createBiquadFilter(), gain = a.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.value = 95;
+    lfo.frequency.value = 7; // the propeller's wobble
+    lfoGain.gain.value = 6;
+    lfo.connect(lfoGain).connect(osc.frequency);
+    filter.type = "lowpass";
+    filter.frequency.value = 500;
+    gain.gain.setValueAtTime(0.0001, a.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.05, a.currentTime + 1.2);
+    osc.connect(filter).connect(gain).connect(a.destination);
+    osc.start();
+    lfo.start();
+    engine = { osc, lfo, gain };
+  } else if (!on && engine && ctx) {
+    const e = engine;
+    engine = null;
+    e.gain.gain.setValueAtTime(Math.max(0.0001, e.gain.gain.value), ctx.currentTime);
+    e.gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 1);
+    e.osc.stop(ctx.currentTime + 1.1);
+    e.lfo.stop(ctx.currentTime + 1.1);
   }
 }

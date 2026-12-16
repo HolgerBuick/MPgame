@@ -27,7 +27,9 @@ export interface SavedWorld {
   /** wooden buildings hit by a tractor: tile index -> hits */
   damage: Record<string, number>;
   /** what happened to a player's things while they were away */
-  notices: Record<string, { k: "rammed" | "broken"; who: string; tile: number; x: number; y: number; at: number }[]>;
+  notices: Record<string, { k: "rammed" | "broken" | "hit" | "shotDown"; who: string; tile: number; x: number; y: number; at: number }[]>;
+  /** hits on each player's plane */
+  planeDamage?: Record<string, number>;
   created: number;
 }
 

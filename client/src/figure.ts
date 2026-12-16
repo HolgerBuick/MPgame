@@ -149,3 +149,45 @@ function darker(c: number) {
   const r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
   return (Math.round(r * 0.72) << 16) | (Math.round(g * 0.72) << 8) | Math.round(b * 0.72);
 }
+
+/**
+ * A small plane seen from above, nose pointing right (rotate it to the heading). The body has the player's shirt
+ * colour. Drawn at 2× like the figure: 96 × 96 texture pixels.
+ */
+export function planeTexture(scene: Phaser.Scene, playerId: string): string {
+  const h = hash(playerId);
+  const body = SHIRTS[h % SHIRTS.length];
+  const key = `plane-${body}`;
+  if (scene.textures.exists(key)) return key;
+  const tex = scene.textures.createCanvas(key, 96, 96)!;
+  const c = tex.getContext();
+  c.scale(2, 2); // 48 × 48 units, centre (24, 24)
+  const outline = "rgba(0,0,0,0.6)";
+  const shape = (pts: [number, number][], color: string) => {
+    c.fillStyle = color;
+    c.beginPath();
+    pts.forEach(([x, y], k) => (k ? c.lineTo(x, y) : c.moveTo(x, y)));
+    c.closePath();
+    c.fill();
+    c.strokeStyle = outline;
+    c.lineWidth = 1;
+    c.stroke();
+  };
+  const light = "#f4f1ea", main = hex(body), dark = hex(darker(body));
+  shape([[22, 4], [28, 4], [30, 22], [30, 26], [28, 44], [22, 44], [20, 26], [20, 22]], light); // wings
+  c.fillStyle = main;
+  c.fillRect(22.5, 5, 5, 3);
+  c.fillRect(22.5, 40, 5, 3); // coloured wing tips
+  shape([[5, 18], [9, 18], [10, 22], [10, 26], [9, 30], [5, 30], [6, 26], [6, 22]], light); // tail plane
+  shape([[4, 22], [36, 20], [42, 22], [44, 24], [42, 26], [36, 28], [4, 26]], main); // body
+  c.fillStyle = dark;
+  c.fillRect(10, 23.2, 24, 1.6); // a stripe
+  c.fillStyle = "#9fd3ff";
+  c.beginPath();
+  c.ellipse(33, 24, 3.5, 2.6, 0, 0, Math.PI * 2); // cockpit
+  c.fill();
+  c.fillStyle = "#555";
+  c.fillRect(44, 17, 1.6, 14); // propeller
+  tex.refresh();
+  return key;
+}

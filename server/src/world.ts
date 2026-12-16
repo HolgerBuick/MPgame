@@ -1,8 +1,8 @@
 import type { WebSocket } from "ws";
 import {
   AREA_ACTIONS, CRAFTS, DRIVE_UNDER, CROPS, INTEREST_RADIUS, ITEMS, TRACTOR_SPEED, MAX_PLAYERS_PER_WORLD, MAX_STACK, PLAYER_SPEED, START_ITEMS,
-  TICK_RATE, TILE, WORLD_H, WORLD_W, actionsAt, canAfford, inReach, isBuilt, isItem, isSolid, planRoute,
-  HEAL_EVERY_MS, HOME, PLANE_SPEED, RAM_EVERY_MS, RAM_HP, STORE_SIZE, fits, loadOf, takesRoom,
+  TICK_RATE, TILE, WORLD_H, WORLD_W, actionsAt, canAfford, inReach, isBuilt, isItem, isSolid, planRoute, findPath,
+  HEAL_EVERY_MS, HOME, PLANE_SPEED, PLANE_HP, ROCKET_RANGE, ROCKET_HIT, FLAK_RANGE, FLAK_EVERY_MS, FLAK_HIT, capacityOf, RAM_EVERY_MS, RAM_HP, STORE_SIZE, fits, loadOf, takesRoom,
   type FailReason, type Notice, type ActionOption,
   type ClientMsg, type Crop, type CropState, type Inventory, type ItemId, type PlayerState, type ServerMsg, type Stats, type Tile,
 } from "@mpgame/shared";
@@ -17,7 +17,7 @@ interface Conn {
   dx: number;
   dy: number;
   /** walking to a tapped spot: tile centres to pass; `act`: do queue[0] on arrival */
-  route: { path: Tile[]; idx: number; act: boolean } | null;
+  route: { path: Tile[]; idx: number; act: boolean; land?: boolean } | null;
   /** waiting actions, done one after another (the first one is being walked to) */
   queue: { x: number; y: number; action: string }[];
   /** chosen repeat-mode action (a tractor does it while driving), the last tile worked from, "out of x" told */
@@ -123,6 +123,8 @@ export class World {
       this.fly(c, !!msg.on);
     } else if (msg.t === "drop") {
       this.drop(c, msg.item, msg.n);
+    } else if (msg.t === "shoot") {
+      this.shoot(c, msg.at);
     } else if (msg.t === "craft") {
       this.craft(c, msg.item);
     } else if (msg.t === "sell" || msg.t === "buy") {
@@ -163,8 +165,8 @@ export class World {
     const price = kind === "sell" ? ITEMS[item].sell : ITEMS[item].buy;
     if (!price) return;
     if (kind === "buy" && ITEMS[item].kind === "tool" && (count > 1 || this.count(c, item) > 0)) return; // one is enough
+    if (c.flying) return this.fail(c, "flying");
     if (!this.nearMarket(c)) return this.fail(c, "farFromMarket");
-    if (kind === "sell" && item === "plane" && c.flying) return this.fail(c, "flying");
     if (kind === "sell" && ITEMS[item].kind === "tool" && !fits(this.withoutTool(c, item), {})) return this.fail(c, "full"); // the trailer is full
     if (kind === "buy" && !fits(this.inventory(c.user.id), { [item]: count })) return this.fail(c, "full");
     if (kind === "sell") {
@@ -205,6 +207,7 @@ export class World {
     const count = Math.trunc(Number(n) || 0);
     if (count && isItem(item) && takesRoom(item) && Math.abs(count) <= MAX_STACK) {
       if (!inReach(c.x, c.y, idx % WORLD_W, Math.floor(idx / WORLD_W))) return this.send(c.ws, { t: "storage", i: idx, items: { ...box } });
+      if (c.flying) return this.fail(c, "flying");
       if (count > 0) {
         if (this.count(c, item) < count) return this.fail(c, "cantAfford");
         if (loadOf(box) + count > STORE_SIZE) return this.fail(c, "storeFull");
@@ -243,8 +246,85 @@ export class World {
     c.flying = on;
     c.queue = [];
     this.sendQueue(c);
-    if (c.route) this.endRoute(c, "cancelled");
+    if (c.route && !c.route.land) this.endRoute(c, "cancelled");
     if (on) this.add(c, "fly");
+  }
+
+  // ---- rockets and anti-aircraft guns against planes ----
+  private shoot(c: Conn, at: unknown) {
+    const target = typeof at === "string" ? this.conns.get(at) : undefined;
+    if (!target || target === c || !target.flying || c.flying) return;
+    if (this.count(c, "rocket") < 1) return this.fail(c, "noRocket");
+    if (Math.hypot(target.x - c.x, target.y - c.y) > ROCKET_RANGE) return this.fail(c, "tooFar");
+    this.take(c, { rocket: 1 });
+    this.add(c, "shoot");
+    this.sendInv(c);
+    this.fire(c.x, c.y, target, ROCKET_HIT, c.user.name, c);
+  }
+
+  /** A rocket from (x, y) at a flying plane: hit or miss, and after PLANE_HP hits the plane crashes. */
+  private fire(x: number, y: number, target: Conn, chance: number, who: string, shooter?: Conn) {
+    const hit = Math.random() < chance;
+    const tx = round(target.x), ty = round(target.y); // where the rocket meets the plane (before a crash moves the pilot)
+    const dmg = (this.data.planeDamage ??= {});
+    let down = false;
+    if (hit) {
+      dmg[target.user.id] = (dmg[target.user.id] ?? 0) + 1;
+      down = dmg[target.user.id] >= PLANE_HP;
+      if (down) this.crash(target);
+      this.tell(target.user.id, { k: down ? "shotDown" : "hit", who, tile: TILE.FLAK, x: Math.floor(target.x), y: Math.floor(target.y), at: Date.now() });
+      if (down && shooter) this.add(shooter, "shotDown");
+      this.dirty = true;
+    }
+    this.broadcast({ t: "shot", x: round(x), y: round(y), tx, ty, at: target.user.id, hit, down });
+  }
+
+  /** A shot-down plane: it is gone, the pilot ends up on the nearest land, what doesn't fit any more is lost. */
+  private crash(c: Conn) {
+    delete this.data.planeDamage![c.user.id];
+    c.flying = false;
+    c.route = null;
+    c.queue = [];
+    this.take(c, { plane: 1 });
+    const px = Math.floor(c.x), py = Math.floor(c.y);
+    outer: for (let r = 0; r < 40; r++) {
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        if (!this.blocked(c.user.id, px + dx + 0.5, py + dy + 0.5)) { c.x = px + dx + 0.5; c.y = py + dy + 0.5; break outer; }
+      }
+    }
+    const inv = this.inventory(c.user.id);
+    // the cargo that only fitted in the plane falls out, the biggest piles first
+    let over = loadOf(inv) - capacityOf(inv);
+    for (const k of (Object.keys(inv) as ItemId[]).filter(takesRoom).sort((a, b) => (inv[b] ?? 0) - (inv[a] ?? 0))) {
+      if (over <= 0) break;
+      const m = Math.min(over, inv[k] ?? 0);
+      inv[k] = (inv[k] ?? 0) - m;
+      over -= m;
+    }
+    this.sendQueue(c);
+    this.send(c.ws, { t: "routeEnd", reason: "cancelled" });
+    this.sendInv(c);
+  }
+
+  /** Anti-aircraft guns shoot now and then at the nearest plane of somebody else. */
+  private lastFlak = Date.now();
+  private flak() {
+    if (Date.now() - this.lastFlak < FLAK_EVERY_MS) return;
+    this.lastFlak = Date.now();
+    const planes = [...this.conns.values()].filter((o) => o.flying);
+    if (!planes.length) return;
+    this.data.tiles.forEach((t, i) => {
+      if (t !== TILE.FLAK) return;
+      const gx = (i % WORLD_W) + 0.5, gy = Math.floor(i / WORLD_W) + 0.5, owner = this.data.builtBy[i];
+      const target = planes
+        .filter((o) => o.flying && o.user.id !== owner && Math.hypot(o.x - gx, o.y - gy) <= FLAK_RANGE)
+        .sort((a, b) => Math.hypot(a.x - gx, a.y - gy) - Math.hypot(b.x - gx, b.y - gy))[0];
+      if (target) this.fire(gx, gy, target, FLAK_HIT, this.nameOf(owner));
+    });
+  }
+  private nameOf(userId: string | undefined) {
+    return (userId && this.conns.get(userId)?.user.name) || "🎯";
   }
 
   // ---- ramming: a tractor breaking someone else's wooden building ----
@@ -285,6 +365,9 @@ export class World {
   private heal() {
     if (Date.now() - this.lastHeal < HEAL_EVERY_MS) return;
     this.lastHeal = Date.now();
+    for (const [k, hits] of Object.entries(this.data.planeDamage ?? {})) { // planes get repaired too
+      if (hits <= 1) delete this.data.planeDamage![k]; else this.data.planeDamage![k] = hits - 1;
+    }
     for (const [k, hits] of Object.entries(this.data.damage)) {
       const i = Number(k);
       if (hits <= 1) delete this.data.damage[k]; else this.data.damage[k] = hits - 1;
@@ -409,6 +492,31 @@ export class World {
     let action = typeof msg.action === "string" && msg.action.length < 40 ? msg.action : null;
     if (c.flying && action) { this.fail(c, "flying"); action = null; } // in the air: just fly there
 
+    if (!action && c.flying) { // flying there: land by itself where one can stand (next to a building, e.g. to unload)
+      c.queue = [];
+      this.sendQueue(c);
+      const canStand = (i: number) => this.passable(c.user.id, i);
+      // where to land: right there, or else the nearest free spot around it (next to a storehouse, beside rocks);
+      // over open water it just flies there and stays up
+      let spot: { x: number; y: number } | null = null;
+      const ti = y * WORLD_W + x;
+      if (canStand(ti) || this.data.tiles[ti] === TILE.WATER) spot = { x, y };
+      for (let r = 1; !spot && r <= 6; r++) {
+        let best = Infinity;
+        for (let gy = y - r; gy <= y + r; gy++) for (let gx = x - r; gx <= x + r; gx++) {
+          if (Math.max(Math.abs(gx - x), Math.abs(gy - y)) !== r || gx < 0 || gy < 0 || gx >= WORLD_W || gy >= WORLD_H) continue;
+          const d = Math.hypot(gx - x, gy - y) + Math.hypot(gx - c.x, gy - c.y) * 0.01; // the nearest, on my side
+          if (canStand(gy * WORLD_W + gx) && d < best) { best = d; spot = { x: gx, y: gy }; }
+        }
+      }
+      const to = spot ?? { x, y };
+      const path = findPath(this.data.tiles, { x: Math.floor(c.x), y: Math.floor(c.y) }, (gx, gy) => gx === to.x && gy === to.y, () => true);
+      if (!path) return this.endRoute(c, "noPath");
+      const land = !!spot && this.data.tiles[to.y * WORLD_W + to.x] !== TILE.WATER;
+      c.route = { path: [{ x: Math.floor(c.x), y: Math.floor(c.y) }, ...path], idx: 0, act: false, land };
+      c.dx = c.dy = 0;
+      return;
+    }
     if (!action) { // plain walking: forget waiting actions
       c.queue = [];
       this.sendQueue(c);
@@ -459,6 +567,7 @@ export class World {
 
   private endRoute(c: Conn, reason: "arrived" | "blocked" | "noPath" | "cancelled") {
     const acting = c.route?.act;
+    if (reason === "arrived" && c.route?.land && c.flying) this.fly(c, false); // flew to the spot: land
     c.route = null;
     if (acting && reason !== "cancelled") {
       const q = c.queue.shift(); // done, or not reachable: either way off the list
@@ -528,6 +637,7 @@ export class World {
   private step(dt: number) {
     this.tick++;
     if (this.tick % TICK_RATE === 0) { this.growTrees(); this.heal(); }
+    if (this.tick % 5 === 0) this.flak();
     for (const c of this.conns.values()) {
       if (c.route) this.walkRoute(c, dt);
       else {
