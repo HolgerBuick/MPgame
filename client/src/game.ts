@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import {
-  CROPS, ITEMS, REACH, TAP_ACTIONS, TILES, WORLD_H, WORLD_W, actionsAt, isSolid,
+  CROPS, ITEMS, REACH, TAP_ACTIONS, TILE, TILES, WORLD_H, WORLD_W, actionsAt, canAfford, isSolid,
   type ActionOption, type ClientMsg, type Crop, type Inventory, type ItemId, type PlayerState, type ServerMsg, type Stats,
 } from "@mpgame/shared";
 import { makeTileTexture } from "./tiles";
@@ -14,6 +14,8 @@ export interface GameHandle {
   act(x: number, y: number, action: string): void;
   /** Close the action bar (unselect the tile). */
   deselect(): void;
+  /** Repeat mode: every tap on a tile does this action there (null = off). */
+  setArmed(action: string | null): void;
   sell(item: ItemId, n: number): void;
   buy(item: ItemId, n: number): void;
   /** Height (screen px) covered by menus at the bottom: the figure is kept in view above them. */
@@ -38,6 +40,8 @@ interface Callbacks {
   onSelect(sel: Selection | null): void;
   onInv(items: Inventory, stats: Stats): void;
   onToast(text: string): void;
+  /** In repeat mode: how many actions are still waiting. */
+  onQueue(count: number): void;
   onFollow(following: boolean): void;
   onClose(reason: string): void;
 }
@@ -47,6 +51,12 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   let you = "";
   let tiles: number[] = [];
   let selected: Selection | null = null;
+  /** who built what (tile index -> player id) */
+  const builtBy = new Map<number, string>();
+  /** tiles with a waiting action of mine */
+  let queued = new Set<number>();
+  let armed: string | null = null;
+  let lastNotHere = 0;
   let lastInv: Inventory | null = null;
   const crops = new Map<number, Crop>();
   let timeOffset = 0; // server time minus local time
@@ -167,6 +177,8 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         timeOffset = m.now - Date.now();
         crops.clear();
         for (const c of m.crops) crops.set(c.i, { type: c.type, at: c.at });
+        builtBy.clear();
+        for (const [i, by] of Object.entries(m.builtBy ?? {})) builtBy.set(Number(i), by);
         const rows: number[][] = [];
         for (let y = 0; y < WORLD_H; y++) rows.push(tiles.slice(y * WORLD_W, (y + 1) * WORLD_W));
         const map = this.make.tilemap({ data: rows, tileWidth: T, tileHeight: T });
@@ -183,12 +195,16 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         nextCropDraw = 0;
         if (selected && selected.y * WORLD_W + selected.x === m.i) select(selected.x, selected.y);
       } else if (m.t === "fail") {
-        cb.onToast(t(m.reason === "inTheWay" ? "inTheWay" : m.reason === "cantAfford" ? "cantAfford" : "gone"));
+        cb.onToast(t(m.reason));
+      } else if (m.t === "queue") {
+        queued = new Set(m.tiles);
+        cb.onQueue(queued.size);
       } else if (m.t === "routeEnd") {
         routeTarget = null;
         if (m.reason === "blocked" || m.reason === "noPath") cb.onToast(t("blocked"));
       } else if (m.t === "tile") {
         tiles[m.y * WORLD_W + m.x] = m.tile;
+        if (m.by) builtBy.set(m.y * WORLD_W + m.x, m.by); else builtBy.delete(m.y * WORLD_W + m.x);
         layer?.putTileAt(m.tile, m.x, m.y);
         if (selected && selected.x === m.x && selected.y === m.y) select(m.x, m.y); // keep the action bar up to date
       } else if (m.t === "state") {
@@ -235,6 +251,11 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     drawCrops() {
       const g = this.cropsG;
       g.clear();
+      // gates: a green knob on mine (I can go through), a red one on other players' gates
+      for (const [i, by] of builtBy) {
+        if (tiles[i] !== TILE.GATE) continue;
+        g.fillStyle(by === you ? 0x3fd65a : 0xe04848).fillCircle((i % WORLD_W) * T + 20, Math.floor(i / WORLD_W) * T + 17, 2.5);
+      }
       const now = serverNow();
       for (const [i, c] of crops) {
         const def = CROPS[c.type];
@@ -299,6 +320,11 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       if (selected) o.lineStyle(3, 0xffe066, 1).strokeRect(selected.x * T + 1, selected.y * T + 1, T - 2, T - 2);
       if (flash && now < flash.until) {
         o.lineStyle(3, flash.ok ? 0xffffff : 0xff5555, 0.9).strokeRect(flash.x * T + 1, flash.y * T + 1, T - 2, T - 2);
+      }
+      for (const i of queued) { // waiting actions: dashed-looking orange frame
+        const qx = (i % WORLD_W) * T, qy = Math.floor(i / WORLD_W) * T;
+        o.lineStyle(2, 0xffa64d, 0.95).strokeRect(qx + 3, qy + 3, T - 6, T - 6);
+        o.fillStyle(0xffa64d, 0.25).fillRect(qx + 3, qy + 3, T - 6, T - 6);
       }
       if (routeTarget) o.lineStyle(2, 0xffffff, 0.7).strokeCircle(routeTarget.x * T + T / 2, routeTarget.y * T + T / 2, T * 0.3);
 
@@ -367,10 +393,19 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     cb.onFollow(following);
   }
 
+  /** What I can do on tile i (built things of other players can't be changed). */
+  const optionsAt = (i: number, now = serverNow()) => {
+    const owner = builtBy.get(i);
+    return owner && owner !== you ? [] : actionsAt(tiles[i], crops.get(i), now);
+  };
+  const othersBuilt = (i: number) => { const o = builtBy.get(i); return !!o && o !== you; };
+  /** Walkable for me: not solid, or my own gate. */
+  const canWalk = (i: number) => !isSolid(tiles[i]) || (tiles[i] === TILE.GATE && builtBy.get(i) === you);
+
   /** Show the action bar for tile (x, y). */
   function select(x: number, y: number) {
     const i = y * WORLD_W + x;
-    const options = actionsAt(tiles[i], crops.get(i), serverNow()).filter((o) => !TAP_ACTIONS.has(o.id));
+    const options = optionsAt(i).filter((o) => !TAP_ACTIONS.has(o.id));
     selected = options.length ? { x, y, tile: tiles[i], crop: crops.get(i), options } : null;
     cb.onSelect(selected);
   }
@@ -382,8 +417,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   function walk(x: number, y: number, action: string | null) {
     send({ t: "goto", x, y, action });
     const me = players.get(you)?.target;
-    const near = me && Math.hypot(x + 0.5 - me.x, y + 0.5 - me.y) <= REACH && (Math.floor(me.x) !== x || Math.floor(me.y) !== y);
-    routeTarget = action && near ? null : { x, y };
+    routeTarget = action ? null : { x, y }; // waiting actions have their own markers
     if (!following) setFollow(true);
   }
 
@@ -396,9 +430,19 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     if (!me || x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H) return;
     const i = y * WORLD_W + x;
     const crop = crops.get(i);
-    const all = actionsAt(tiles[i], crop, serverNow() - 500); // a little margin: ripe on the server too
+    const all = optionsAt(i, serverNow() - 500); // a little margin: ripe on the server too
+    if (armed) { // repeat mode: do the chosen action here too (tap a waiting tile again to take it back)
+      const opt = all.find((o) => o.id === armed);
+      const ok = queued.has(i) || !!opt;
+      flash = { x, y, until: performance.now() + 300, ok };
+      if (opt && !queued.has(i) && lastInv && !canAfford(lastInv, opt.cost)) { cb.onToast(t("cantAfford")); return; }
+      if (ok) send({ t: "goto", x, y, action: armed });
+      else if (performance.now() - lastNotHere > 1500) { lastNotHere = performance.now(); cb.onToast(t(othersBuilt(i) ? "notYours" : "notHere")); }
+      return;
+    }
     const direct = all.find((o) => TAP_ACTIONS.has(o.id));
     flash = { x, y, until: performance.now() + 300, ok: true };
+    if (queued.has(i)) { send({ t: "goto", x, y, action: direct?.id ?? "-" }); return; } // take it back
     if (direct) { deselect(); walk(x, y, direct.id); return; }
     if (crop) {
       const left = Math.max(1, Math.ceil((CROPS[crop.type].growMs - (serverNow() - crop.at)) / 1000));
@@ -408,7 +452,8 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     }
     if (selected && selected.x === x && selected.y === y) { deselect(); return; } // tap again: close
     select(x, y);
-    if (!isSolid(tiles[i]) || !selected) walk(x, y, null);
+    if (!selected && othersBuilt(i) && !canWalk(i)) cb.onToast(t("notYours"));
+    if (canWalk(i) || !selected) walk(x, y, null);
   }
 
   /** Each tile drawn small, as a data URL, for the menus. */
@@ -445,6 +490,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     },
     act(x, y, action) { walk(x, y, action); },
     deselect,
+    setArmed(action) { armed = action; if (action) deselect(); },
     sell(item, n) { send({ t: "sell", item, n }); },
     buy(item, n) { send({ t: "buy", item, n }); },
     recenter() { setFollow(true); },

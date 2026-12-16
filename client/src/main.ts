@@ -75,6 +75,9 @@ function play(code: string) {
   code = code.trim().toUpperCase();
   if (!code) return;
   setScreen("game");
+  armed = null;
+  waiting = 0;
+  show("mode", false);
   inv = {};
   stats = {};
   world = { name: "", code };
@@ -84,8 +87,9 @@ function play(code: string) {
     onWorld: (name, c) => { world = { name, code: c }; if (sheet === "menu") renderSheet(); },
     onTileIcons: (icons) => (tileIcons = icons),
     onSelect: showActions,
-    onInv: (items, st) => { inv = items; stats = st; renderChips(); renderGoal(); renderSheet(); renderActions(); },
+    onInv: (items, st) => { inv = items; stats = st; renderChips(); renderGoal(); renderSheet(); renderActions(); renderMode(); },
     onToast: toast,
+    onQueue: (n) => { waiting = n; renderMode(); },
     onFollow: (following) => show("centerBtn", !following),
     onClose: (reason) => { leave(); void showLobby(reason); },
   });
@@ -161,7 +165,7 @@ function actionLines(o: ActionOption): string[] {
 /** Tell the game how much of the screen the bottom menus cover (beyond the always-visible buttons). */
 function updateInset() {
   const covered = (id: string) => ($(id).classList.contains("hidden") ? 0 : $(id).offsetHeight + 8);
-  game?.setBottomInset(covered("actions") + covered("sheet"));
+  game?.setBottomInset(covered("actions") + covered("sheet") + covered("mode"));
 }
 
 function showActions(sel: Selection | null) {
@@ -191,12 +195,34 @@ function renderActions() {
         return;
       }
       game?.act(sel.x, sel.y, o.id);
+      arm(o); // keep it chosen: further taps do the same
     };
     return b;
   }));
   updateInset();
 }
 $("actionsClose").onclick = () => game?.deselect();
+
+// ---- Repeat mode: the chosen action stays active, every tap on a tile does it there ----
+let armed: ActionOption | null = null;
+let waiting = 0;
+function arm(o: ActionOption | null) {
+  armed = o;
+  game?.setArmed(o?.id ?? null);
+  renderMode();
+}
+function renderMode() {
+  show("mode", !!armed);
+  updateInset();
+  if (!armed) return;
+  $("modeIcon").innerHTML = actionIcon(armed);
+  $("modeTitle").textContent = actionName(armed.id);
+  const cost = Object.keys(armed.cost).length
+    ? `${list(armed.cost)} · ${t("youHave", (Object.keys(armed.cost) as ItemId[]).map((k) => `${have(k)} ${ITEMS[k].icon}`).join(" "))}`
+    : t("free");
+  $("modeSub").textContent = `${t("repeatHint")} · ${cost}${waiting ? ` · ${t("waiting", waiting)}` : ""}`;
+}
+$("modeDone").onclick = () => arm(null);
 
 // ---- Bottom sheets: backpack, market, menu ----
 function openSheet(kind: "bag" | "market" | "menu") {

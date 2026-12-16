@@ -55,6 +55,13 @@ export function drawTileArt(g: Phaser.GameObjects.Graphics, id: number, x: numbe
       g.fillStyle(0xe8c07a).fillCircle(x + 16, y + 9, 5);
       g.fillStyle(0x5d4037).fillTriangle(x + 9, y + 6, x + 23, y + 6, x + 16, y);
       break;
+    case TILE.GATE: // a wooden door between two fence posts
+      grass(g, x, y, s);
+      g.fillStyle(0x8a5a2b).fillRect(x, y + 10, 4, 4).fillRect(x + s - 4, y + 10, 4, 4).fillRect(x, y + 20, 4, 4).fillRect(x + s - 4, y + 20, 4, 4);
+      g.fillStyle(0x6d4320).fillRect(x + 2, y + 3, 5, 27).fillRect(x + s - 7, y + 3, 5, 27);
+      g.fillStyle(0xc4894a).fillRect(x + 8, y + 7, 16, 21);
+      g.fillStyle(0x9c6a35).fillRect(x + 8, y + 12, 16, 2).fillRect(x + 8, y + 20, 16, 2).fillRect(x + 15, y + 7, 2, 21);
+      break;
     case TILE.PATH: // flat stones on grass
       grass(g, x, y, s);
       g.fillStyle(0x8f8a80);

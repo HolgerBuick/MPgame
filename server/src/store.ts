@@ -20,6 +20,8 @@ export interface SavedWorld {
   stats: Record<string, Record<string, number>>;
   /** last known position per user id */
   positions: Record<string, { x: number; y: number }>;
+  /** who built what: tile index -> player id */
+  builtBy: Record<string, string>;
   created: number;
 }
 

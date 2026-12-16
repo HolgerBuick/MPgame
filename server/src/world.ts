@@ -1,7 +1,8 @@
 import type { WebSocket } from "ws";
 import {
   CROPS, INTEREST_RADIUS, ITEMS, MAX_PLAYERS_PER_WORLD, MAX_STACK, PLAYER_SPEED, REACH, START_ITEMS,
-  TICK_RATE, WORLD_H, WORLD_W, actionsAt, canAfford, isItem, isSolid, planRoute,
+  TICK_RATE, TILE, WORLD_H, WORLD_W, actionsAt, canAfford, isBuilt, isItem, isSolid, planRoute,
+  type FailReason,
   type ClientMsg, type Crop, type CropState, type Inventory, type ItemId, type PlayerState, type ServerMsg, type Stats, type Tile,
 } from "@mpgame/shared";
 import type { SavedWorld } from "./store.js";
@@ -14,8 +15,10 @@ interface Conn {
   y: number;
   dx: number;
   dy: number;
-  /** walking to a tapped spot: tile centres to pass, and what to do on arrival */
-  route: { path: Tile[]; idx: number; then: { x: number; y: number; action: string } | null } | null;
+  /** walking to a tapped spot: tile centres to pass; `act`: do queue[0] on arrival */
+  route: { path: Tile[]; idx: number; act: boolean } | null;
+  /** waiting actions, done one after another (the first one is being walked to) */
+  queue: { x: number; y: number; action: string }[];
 }
 
 const HALF = 0.3; // player collision half-size in tiles
@@ -33,11 +36,17 @@ export class World {
   get online() { return this.conns.size; }
   get isFull() { return this.conns.size >= MAX_PLAYERS_PER_WORLD; }
 
-  private blocked(x: number, y: number): boolean {
+  /** Can this player walk on tile i? Their own gates let them through. */
+  private passable(userId: string, i: number) {
+    const tile = this.data.tiles[i];
+    return !isSolid(tile) || (tile === TILE.GATE && this.data.builtBy[i] === userId);
+  }
+
+  private blocked(userId: string, x: number, y: number): boolean {
     for (const [cx, cy] of [[x - HALF, y - HALF], [x + HALF, y - HALF], [x - HALF, y + HALF], [x + HALF, y + HALF]]) {
       const tx = Math.floor(cx), ty = Math.floor(cy);
       if (tx < 0 || ty < 0 || tx >= WORLD_W || ty >= WORLD_H) return true;
-      if (isSolid(this.data.tiles[ty * WORLD_W + tx])) return true;
+      if (!this.passable(userId, ty * WORLD_W + tx)) return true;
     }
     return false;
   }
@@ -49,20 +58,20 @@ export class World {
     this.growTrees(); // before adding the newcomer, so they get the result in the welcome message
 
     const saved = this.data.positions[user.id];
-    const p = saved && !this.blockedAt(saved) ? saved : SPAWN;
-    this.conns.set(user.id, { user, ws, x: p.x, y: p.y, dx: 0, dy: 0, route: null });
+    const p = saved && !this.blocked(user.id, saved.x, saved.y) ? saved : SPAWN;
+    this.conns.set(user.id, { user, ws, x: p.x, y: p.y, dx: 0, dy: 0, route: null, queue: [] });
     if (!this.data.members.includes(user.id)) { this.data.members.push(user.id); this.dirty = true; }
 
     const crops: CropState[] = Object.entries(this.data.crops).map(([i, c]) => ({ i: Number(i), ...(c as Crop) }));
     this.send(ws, {
       t: "welcome", you: user.id, now: Date.now(), inv: this.inventory(user.id), stats: this.stats(user.id), crops,
+      builtBy: this.data.builtBy,
       world: { name: this.data.name, code: this.data.code, w: WORLD_W, h: WORLD_H, tiles: this.data.tiles },
     });
     if (!this.timer) this.timer = setInterval(() => this.step(1 / TICK_RATE), 1000 / TICK_RATE);
     return true;
   }
 
-  private blockedAt(p: { x: number; y: number }) { return this.blocked(p.x, p.y); }
 
   leave(user: User, ws: WebSocket) {
     const c = this.conns.get(user.id);
@@ -85,7 +94,11 @@ export class World {
       const dy = Math.max(-1, Math.min(1, Number(msg.dy) || 0));
       const len = Math.hypot(dx, dy) || 1;
       c.dx = dx / Math.max(1, len); c.dy = dy / Math.max(1, len);
-      if ((c.dx || c.dy) && c.route) this.endRoute(c, "cancelled"); // steering by hand wins
+      if ((c.dx || c.dy) && (c.route || c.queue.length)) { // steering by hand wins
+        c.queue = [];
+        this.sendQueue(c);
+        if (c.route) this.endRoute(c, "cancelled");
+      }
     } else if (msg.t === "goto") {
       this.goto(c, msg);
     } else if (msg.t === "sell" || msg.t === "buy") {
@@ -139,15 +152,16 @@ export class World {
     this.sendInv(c);
   }
 
-  private fail(c: Conn, reason: "inTheWay" | "cantAfford" | "gone") {
+  private fail(c: Conn, reason: FailReason) {
     this.send(c.ws, { t: "fail", reason });
   }
 
   // ---- using an item (or bare hands) on a tile ----
-  private setTile(i: number, tile: number) {
+  private setTile(i: number, tile: number, by: string | null = null) {
     this.data.tiles[i] = tile;
+    if (by) this.data.builtBy[i] = by; else delete this.data.builtBy[i];
     this.dirty = true;
-    this.broadcast({ t: "tile", x: i % WORLD_W, y: Math.floor(i / WORLD_W), tile });
+    this.broadcast({ t: "tile", x: i % WORLD_W, y: Math.floor(i / WORLD_W), tile, by });
   }
   private setCrop(i: number, crop: Crop | null) {
     if (crop) this.data.crops[i] = crop; else delete this.data.crops[i];
@@ -165,22 +179,31 @@ export class World {
     return opt?.tile !== undefined && isSolid(opt.tile) && Math.abs(c.x - (x + 0.5)) < 0.5 + HALF && Math.abs(c.y - (y + 0.5)) < 0.5 + HALF;
   }
 
-  /** Does one action (from actionsAt) on a tile in reach: pays the cost, gives the yield, changes the tile/crop. */
-  private act(c: Conn, x: number, y: number, actionId: string) {
-    if (Math.hypot(x + 0.5 - c.x, y + 0.5 - c.y) > REACH) return; // server enforces reach
+  /**
+   * Does one action (from actionsAt) on a tile in reach: pays the cost, gives the yield, changes the tile/crop.
+   * Returns why it could not be done (null = done, "gone" = no longer possible there).
+   */
+  private act(c: Conn, x: number, y: number, actionId: string): FailReason | "gone" | null {
+    if (Math.hypot(x + 0.5 - c.x, y + 0.5 - c.y) > REACH) return "gone"; // server enforces reach
     const i = y * WORLD_W + x;
     const opt = actionsAt(this.data.tiles[i], this.data.crops[i] as Crop | undefined, Date.now()).find((o) => o.id === actionId);
-    if (!opt) return this.fail(c, "gone"); // someone else was quicker, or it changed meanwhile
-    const inv = this.inventory(c.user.id);
-    if (!canAfford(inv, opt.cost)) return this.fail(c, "cantAfford");
-    if (opt.tile !== undefined && isSolid(opt.tile) && this.someoneOn(x, y)) return this.fail(c, "inTheWay");
+    if (!opt) return "gone"; // someone else was quicker, or it changed meanwhile
+    const owner = this.data.builtBy[i];
+    if (owner && owner !== c.user.id) return "notYours"; // only the builder may change what they built
+    if (!canAfford(this.inventory(c.user.id), opt.cost)) return "cantAfford";
+    if (opt.tile !== undefined && isSolid(opt.tile) && this.someoneOn(x, y)) return "inTheWay";
 
     this.take(c, opt.cost);
     this.give(c, opt.gives);
     this.add(c, opt.id);
-    if (opt.tile !== undefined) this.setTile(i, opt.tile);
+    if (opt.tile !== undefined) this.setTile(i, opt.tile, isBuilt(opt.tile) ? c.user.id : null);
     if (opt.crop !== undefined) this.setCrop(i, opt.crop ? { type: opt.crop, at: Date.now() } : null);
     this.sendInv(c);
+    return null;
+  }
+
+  private sendQueue(c: Conn) {
+    this.send(c.ws, { t: "queue", tiles: c.queue.map((q) => q.y * WORLD_W + q.x) });
   }
 
   // ---- walking to a tapped spot (done here, so network delay can't make the figure overshoot) ----
@@ -188,24 +211,64 @@ export class World {
     const x = Math.floor(msg.x), y = Math.floor(msg.y);
     if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H) return;
     const action = typeof msg.action === "string" && msg.action.length < 40 ? msg.action : null;
-    const start = { x: Math.floor(c.x), y: Math.floor(c.y) };
-    // already close enough: do it right away (unless it would wall in the figure standing on that tile)
-    if (action && Math.hypot(x + 0.5 - c.x, y + 0.5 - c.y) <= REACH && !this.wouldWallIn(c, x, y, action)) {
-      if (c.route) this.endRoute(c, "cancelled");
-      return this.act(c, x, y, action);
+
+    if (!action) { // plain walking: forget waiting actions
+      c.queue = [];
+      this.sendQueue(c);
+      const path = planRoute(this.data.tiles, { x: Math.floor(c.x), y: Math.floor(c.y) }, x, y, false, (i) => this.passable(c.user.id, i));
+      if (!path) return this.endRoute(c, "noPath");
+      c.route = { path: [{ x: Math.floor(c.x), y: Math.floor(c.y) }, ...path], idx: 0, act: false };
+      c.dx = c.dy = 0;
+      return;
     }
-    const path = planRoute(this.data.tiles, start, x, y, !!action);
-    if (!path) return this.endRoute(c, "noPath");
-    // first go to the centre of the current tile, then from centre to centre
-    c.route = { path: [start, ...path], idx: 0, then: action ? { x, y, action } : null };
-    c.dx = c.dy = 0;
+    // An action joins the waiting list; the same tile again takes it off.
+    const k = c.queue.findIndex((q) => q.x === x && q.y === y);
+    if (k >= 0) {
+      c.queue.splice(k, 1);
+      if (k === 0 && c.route?.act) { c.route = null; this.send(c.ws, { t: "routeEnd", reason: "cancelled" }); this.next(c); }
+      return this.sendQueue(c);
+    }
+    if (c.queue.length >= 64) return;
+    c.queue.push({ x, y, action });
+    if (c.route && !c.route.act) c.route = null; // was just walking somewhere: do this instead
+    if (!c.route) this.next(c);
+    this.sendQueue(c);
+  }
+
+  /** Works through the waiting actions: does those in reach at once, walks to the next one otherwise. */
+  private next(c: Conn) {
+    while (c.queue.length && !c.route) {
+      const q = c.queue[0];
+      if (Math.hypot(q.x + 0.5 - c.x, q.y + 0.5 - c.y) <= REACH && !this.wouldWallIn(c, q.x, q.y, q.action)) {
+        c.queue.shift();
+        this.reportAct(c, this.act(c, q.x, q.y, q.action));
+        continue;
+      }
+      const start = { x: Math.floor(c.x), y: Math.floor(c.y) };
+      const path = planRoute(this.data.tiles, start, q.x, q.y, true, (i) => this.passable(c.user.id, i));
+      if (!path) { c.queue.shift(); this.send(c.ws, { t: "routeEnd", reason: "noPath" }); continue; }
+      // first go to the centre of the current tile, then from centre to centre
+      c.route = { path: [start, ...path], idx: 0, act: true };
+      c.dx = c.dy = 0;
+    }
+    this.sendQueue(c);
+  }
+
+  private reportAct(c: Conn, r: FailReason | "gone" | null) {
+    if (!r || r === "gone") return; // "gone": the tile changed meanwhile, nothing to tell
+    this.fail(c, r);
+    if (r === "cantAfford") c.queue = []; // the rest would fail the same way
   }
 
   private endRoute(c: Conn, reason: "arrived" | "blocked" | "noPath" | "cancelled") {
-    const then = reason === "arrived" ? c.route?.then : null;
+    const acting = c.route?.act;
     c.route = null;
-    if (then) this.act(c, then.x, then.y, then.action);
+    if (acting && reason !== "cancelled") {
+      const q = c.queue.shift(); // done, or not reachable: either way off the list
+      if (q && reason === "arrived") this.reportAct(c, this.act(c, q.x, q.y, q.action));
+    }
     this.send(c.ws, { t: "routeEnd", reason });
+    if (reason !== "cancelled") this.next(c);
   }
 
   /** Moves along the route at walking speed; exact, so it never overshoots a corner. */
@@ -219,7 +282,7 @@ export class World {
       const d = Math.hypot(tx - c.x, ty - c.y);
       const step = Math.min(d, budget);
       const nx = d > 0 ? c.x + ((tx - c.x) / d) * step : tx, ny = d > 0 ? c.y + ((ty - c.y) / d) * step : ty;
-      if (this.blocked(nx, ny)) return this.endRoute(c, "blocked"); // e.g. a fence was put up on the way
+      if (this.blocked(c.user.id, nx, ny)) return this.endRoute(c, "blocked"); // e.g. a fence was put up on the way
       c.x = nx;
       c.y = ny;
       budget -= step;
@@ -247,8 +310,8 @@ export class World {
     for (const c of this.conns.values()) {
       if (c.route) { this.walkRoute(c, dt); continue; }
       const nx = c.x + c.dx * PLAYER_SPEED * dt, ny = c.y + c.dy * PLAYER_SPEED * dt;
-      if (!this.blocked(nx, c.y)) c.x = nx; // axis-separated so players slide along walls
-      if (!this.blocked(c.x, ny)) c.y = ny;
+      if (!this.blocked(c.user.id, nx, c.y)) c.x = nx; // axis-separated so players slide along walls
+      if (!this.blocked(c.user.id, c.x, ny)) c.y = ny;
     }
     // Area of interest: each client only gets players near them.
     const all: PlayerState[] = [...this.conns.values()].map((c) => ({

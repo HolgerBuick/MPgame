@@ -29,7 +29,11 @@ Everything is done by tapping, there is no tool to pick:
 - **Farming:** wheat 45 s → 3 wheat, carrots 2 min → 2 carrots, pumpkin 5 min → 1 pumpkin; harvesting always gives a seed back.
   Saplings grow into trees in 2 min.
 - **Market 🏪:** sell wood, stone and harvest for coins, buy seeds. **Backpack 🎒** lists everything with what it is for.
-- **Building:** fence, stone path, wooden floor, scarecrow cost materials directly; tapping something built offers "take down" (materials back).
+- **Building:** fence, gate, stone path, wooden floor, scarecrow cost materials directly; tapping something built offers
+  "take down" (materials back). Only the builder can change what they built (`builtBy` in the save).
+- **Gate:** tap a fence piece → "Gate". Only its builder can walk through it, so fence + gate make a private garden.
+- **Repeat mode:** a chosen action stays active; every further tap does it on that tile. The server keeps a queue per
+  player and works through it (tap a waiting tile again to take it back; steering by hand clears the queue).
 - Step-by-step goals at the top lead new players through all of this. ☰ has the invite code, help and "leave".
 
 All content is data in `shared/src/index.ts` (`ITEMS` with prices, `CROPS`, `BUILDS`, and `actionsAt` = the rules,

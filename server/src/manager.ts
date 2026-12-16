@@ -23,6 +23,7 @@ export class WorldManager {
       w.crops ??= {}; // worlds saved by older versions lack these fields
       w.inventories ??= {};
       w.stats ??= {};
+      w.builtBy ??= {};
       migrate(w);
       this.worlds.set(w.id, w);
     }
@@ -43,7 +44,7 @@ export class WorldManager {
       id, code, owner: owner.id, members: [owner.id],
       name: name.trim().slice(0, 32) || `${owner.name}'s world`,
       w: WORLD_W, h: WORLD_H, tiles: generateWorld(randomBytes(4).readUInt32LE()),
-      crops: {}, inventories: {}, stats: {}, positions: {}, created: Date.now(),
+      crops: {}, inventories: {}, stats: {}, positions: {}, builtBy: {}, created: Date.now(),
     };
     this.worlds.set(id, w);
     await this.store.save(w);

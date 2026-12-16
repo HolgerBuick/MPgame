@@ -21,9 +21,10 @@ export const TILES = [
   { id: 7, name: "Wooden floor", solid: false },
   { id: 8, name: "Scarecrow", solid: true },
   { id: 9, name: "Stone path", solid: false },
+  { id: 10, name: "Gate", solid: true }, // only the player who built it can walk through
 ] as const;
 
-export const TILE = { GRASS: 0, WATER: 1, STONE: 2, SAND: 3, TREE: 4, SOIL: 5, FENCE: 6, FLOOR: 7, SCARECROW: 8, PATH: 9 } as const;
+export const TILE = { GRASS: 0, WATER: 1, STONE: 2, SAND: 3, TREE: 4, SOIL: 5, FENCE: 6, FLOOR: 7, SCARECROW: 8, PATH: 9, GATE: 10 } as const;
 
 export function isSolid(tile: number): boolean {
   return TILES[tile]?.solid ?? true;
@@ -78,15 +79,18 @@ export const CROPS: Record<CropId, CropDef> = {
 /** Crops sown on a field. */
 export const FIELD_CROPS: CropId[] = ["wheat", "carrot", "pumpkin"];
 
-export type BuildId = "fence" | "floor" | "path" | "scarecrow";
+export type BuildId = "fence" | "gate" | "floor" | "path" | "scarecrow";
 /** Things built directly from materials on grass or sand. Taking them down gives the materials back. */
 export const BUILDS: Record<BuildId, { tile: number; cost: Inventory }> = {
   fence: { tile: TILE.FENCE, cost: { wood: 1 } },
+  gate: { tile: TILE.GATE, cost: { wood: 2 } },
   path: { tile: TILE.PATH, cost: { stone: 1 } },
   floor: { tile: TILE.FLOOR, cost: { wood: 1 } },
   scarecrow: { tile: TILE.SCARECROW, cost: { wood: 2, wheat: 2 } },
 };
 const BUILD_BY_TILE = new Map(Object.values(BUILDS).map((b) => [b.tile, b]));
+/** Tiles players build (they remember who built them). */
+export const isBuilt = (tile: number) => BUILD_BY_TILE.has(tile);
 
 export interface Crop {
   type: CropId;
@@ -124,6 +128,7 @@ export function actionsAt(tile: number, crop: Crop | undefined, now: number): Ac
     for (const c of FIELD_CROPS) out.push({ id: `sow:${c}`, cost: { [CROPS[c].seed]: 1 }, gives: {}, crop: c });
     out.push({ id: "untill", cost: {}, gives: {}, tile: TILE.GRASS });
   }
+  if (tile === TILE.FENCE) out.push({ id: "build:gate", cost: { wood: 1 }, gives: {}, tile: TILE.GATE }); // fence wood is reused
   const built = BUILD_BY_TILE.get(tile);
   if (built) out.push({ id: "remove", cost: {}, gives: built.cost, tile: TILE.GRASS });
   return out;
@@ -134,13 +139,16 @@ export function actionsAt(tile: number, crop: Crop | undefined, now: number): Ac
 export interface Tile { x: number; y: number }
 
 /** Shortest walkable path (8 directions, no corner cutting) from `start` to the first tile where `goal` is true. */
-export function findPath(tiles: number[], start: Tile, goal: (x: number, y: number) => boolean): Tile[] | null {
+/** Whether tile index i can be walked on; by default everything that is not solid (a player's own gates are passable for them). */
+export type Passable = (i: number) => boolean;
+
+export function findPath(tiles: number[], start: Tile, goal: (x: number, y: number) => boolean, passable?: Passable): Tile[] | null {
   const prev = new Int32Array(WORLD_W * WORLD_H).fill(-2);
   const si = start.y * WORLD_W + start.x;
   if (si < 0 || si >= prev.length) return null;
   prev[si] = -1;
   const queue = [si];
-  const free = (x: number, y: number) => x >= 0 && y >= 0 && x < WORLD_W && y < WORLD_H && !isSolid(tiles[y * WORLD_W + x]);
+  const free = (x: number, y: number) => x >= 0 && y >= 0 && x < WORLD_W && y < WORLD_H && (passable ? passable(y * WORLD_W + x) : !isSolid(tiles[y * WORLD_W + x]));
   for (let qi = 0; qi < queue.length; qi++) {
     const i = queue[qi], x = i % WORLD_W, y = (i / WORLD_W) | 0;
     if (goal(x, y)) {
@@ -166,13 +174,14 @@ export function findPath(tiles: number[], start: Tile, goal: (x: number, y: numb
  * Path for "walk to tile (tx, ty)". With `act`, it ends close enough to use an item on that tile;
  * for water/rock etc. it ends next to it; otherwise on the tile itself.
  */
-export function planRoute(tiles: number[], start: Tile, tx: number, ty: number, act: boolean): Tile[] | null {
+export function planRoute(tiles: number[], start: Tile, tx: number, ty: number, act: boolean, passable?: Passable): Tile[] | null {
+  const canWalk = passable ?? ((i: number) => !isSolid(tiles[i]));
   const goal = act
     ? (x: number, y: number) => (x !== tx || y !== ty) && Math.hypot(tx - x, ty - y) <= REACH - 0.8
-    : isSolid(tiles[ty * WORLD_W + tx])
+    : !canWalk(ty * WORLD_W + tx)
       ? (x: number, y: number) => Math.max(Math.abs(tx - x), Math.abs(ty - y)) <= 1
       : (x: number, y: number) => x === tx && y === ty;
-  return findPath(tiles, start, goal);
+  return findPath(tiles, start, goal, canWalk);
 }
 
 /** Progress counters per player, used for the goals (action ids like "chop", "sow:wheat", plus "sell", "buy:<item>"). */
@@ -196,7 +205,8 @@ export interface WorldInfo {
 // ---- Client -> server (WebSocket) ----
 export type ClientMsg =
   | { t: "input"; dx: number; dy: number } // direction, each -1..1
-  | { t: "goto"; x: number; y: number; action: string | null } // walk there; with an action, walk close and do it
+  // walk there (clears waiting actions); with an action: add it to the waiting actions (same tile again: remove it)
+  | { t: "goto"; x: number; y: number; action: string | null }
   | { t: "sell"; item: ItemId; n: number }
   | { t: "buy"; item: ItemId; n: number };
 
@@ -204,16 +214,23 @@ export interface CropState extends Crop {
   i: number; // tile index (y * WORLD_W + x)
 }
 
+/** Why an action could not be done. */
+export type FailReason = "inTheWay" | "cantAfford" | "notYours";
+
 // ---- Server -> client (WebSocket) ----
 export type ServerMsg =
   | {
       t: "welcome"; you: string; now: number; inv: Inventory; stats: Stats; crops: CropState[];
+      /** who built what (tile index -> player id); only they can walk through their gates or take it down */
+      builtBy: Record<string, string>;
       world: { name: string; code: string; w: number; h: number; tiles: number[] };
     }
   | { t: "inv"; items: Inventory; stats: Stats }
   | { t: "crop"; i: number; crop: Crop | null }
   | { t: "state"; tick: number; players: PlayerState[] }
-  | { t: "tile"; x: number; y: number; tile: number }
+  | { t: "tile"; x: number; y: number; tile: number; by: string | null }
+  /** the player's waiting actions (tile indices), done one after another */
+  | { t: "queue"; tiles: number[] }
   | { t: "routeEnd"; reason: "arrived" | "blocked" | "noPath" | "cancelled" }
-  | { t: "fail"; reason: "inTheWay" | "cantAfford" | "gone" } // an action could not be done
+  | { t: "fail"; reason: FailReason } // an action could not be done
   | { t: "error"; message: string };
