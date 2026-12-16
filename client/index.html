@@ -3,7 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-  <title>MPgame</title>
+  <title>Die Insel</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="theme-color" content="#14181f" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="icon" type="image/png" href="/icon-192.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <style>
     * { box-sizing: border-box; }
     html, body { margin: 0; height: 100%; background: #14181f; color: #eee; font-family: system-ui, sans-serif; overflow: hidden; touch-action: none; }
@@ -101,9 +108,10 @@
   </script>
 
   <div id="login" class="panel">
-    <h1>MPgame</h1>
+    <h1>🏝️ Die Insel</h1>
     <input id="name" placeholder="Name" data-i18n-ph="namePh" maxlength="16" />
     <button id="loginBtn" data-i18n="play">▶</button>
+    <button class="installBtn secondary hidden" data-i18n="install"></button>
     <div class="version"></div>
   </div>
 
@@ -113,6 +121,7 @@
     <div class="row"><input id="newName" data-i18n-ph="newWorldPh" maxlength="32" /><button id="createBtn" data-i18n="create"></button></div>
     <div class="row"><input id="joinCode" data-i18n-ph="joinPh" maxlength="8" /><button id="joinBtn" class="secondary" data-i18n="join"></button></div>
     <div id="msg"></div>
+    <button class="installBtn secondary hidden" data-i18n="install"></button>
     <div class="version"></div>
   </div>
 

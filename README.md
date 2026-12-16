@@ -36,6 +36,13 @@ All content is data in `shared/src/index.ts` (`ITEMS` with prices, `CROPS`, `BUI
 used by both server and client). Tile graphics: `client/src/tiles.ts`. Texts and goals: `client/src/i18n.ts`.
 Old saves are converted on load (`server/src/manager.ts`, `migrate`).
 
+## Install as an app
+
+The game is a Progressive Web App (`client/public/manifest.webmanifest`, `sw.js`, icons). Over HTTPS, Android/Chrome
+shows an "Install as app" button on the login and lobby screens (or use the browser menu → "Install app" /
+"Add to Home screen"). It then starts full screen from its own icon, without the browser bar. The service worker
+caches nothing, so updates appear at once; it only shows a "no connection" page when offline.
+
 ## Layout
 
 | Folder | What it is |

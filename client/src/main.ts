@@ -283,6 +283,25 @@ $("createBtn").onclick = async () => {
 };
 $("joinBtn").onclick = () => play($<HTMLInputElement>("joinCode").value);
 
+// ---- Installing as an app (PWA): Android/Chrome offer it through "beforeinstallprompt" ----
+interface InstallPrompt extends Event { prompt(): Promise<void>; userChoice: Promise<{ outcome: string }> }
+let installPrompt: InstallPrompt | null = null;
+const showInstall = (on: boolean) => document.querySelectorAll(".installBtn").forEach((b) => b.classList.toggle("hidden", !on));
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault(); // show our own button instead of the browser's banner
+  installPrompt = e as InstallPrompt;
+  showInstall(true);
+});
+window.addEventListener("appinstalled", () => { installPrompt = null; showInstall(false); });
+document.querySelectorAll<HTMLButtonElement>(".installBtn").forEach((b) => (b.onclick = async () => {
+  if (!installPrompt) return;
+  await installPrompt.prompt();
+  await installPrompt.userChoice;
+  installPrompt = null;
+  showInstall(false);
+}));
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+
 (window as unknown as { __started: boolean }).__started = true;
 if (!$("boot").classList.contains("err")) show("boot", false);
 if (api.hasToken()) void showLobby(); else setScreen("login");

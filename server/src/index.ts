@@ -40,9 +40,10 @@ function authed(req: IncomingMessage): User | null {
 const MIME: Record<string, string> = {
   ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json",
   ".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".map": "application/json",
+  ".webmanifest": "application/manifest+json",
 };
 
-const COMPRESSIBLE = new Set([".html", ".js", ".css", ".json", ".svg", ".map"]);
+const COMPRESSIBLE = new Set([".html", ".js", ".css", ".json", ".svg", ".map", ".webmanifest"]);
 const gzipCache = new Map<string, Buffer>(); // key: path + modification time, so a rebuild is picked up
 
 async function serveStatic(req: IncomingMessage, res: ServerResponse) {
