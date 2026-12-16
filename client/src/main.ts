@@ -1,4 +1,4 @@
-import { CROPS, ITEMS, ITEM_IDS, canAfford, type ActionOption, type Inventory, type ItemId, type Stats } from "@mpgame/shared";
+import { CRAFTS, CROPS, ITEMS, ITEM_IDS, canAfford, type ActionOption, type Inventory, type ItemId, type Stats } from "@mpgame/shared";
 import { ApiError, api, type AdminUser, type AdminWorld, type Me } from "./api";
 import { startGame, type GameHandle, type Selection } from "./game";
 import { GOALS, actionName, itemName, lang, t, tileName, tr } from "./i18n";
@@ -259,9 +259,10 @@ function renderSheet() {
   if (sheet === "bag") {
     $("sheetTitle").textContent = `🎒 ${t("backpack")}`;
     const groups: [string, ItemId[]][] = [
-      [t("materials"), ["coins", "wood", "stone"]],
+      [t("materials"), ["coins", "wood", "stone", "iron"]],
       [t("seedsGroup"), ITEM_IDS.filter((k) => ITEMS[k].kind === "seed")],
       [t("produce"), ITEM_IDS.filter((k) => ITEMS[k].kind === "produce")],
+      [t("tools"), ITEM_IDS.filter((k) => ITEMS[k].kind === "tool")],
     ];
     for (const [title, ids] of groups) {
       parts.push(el("h4", "", title));
@@ -269,6 +270,8 @@ function renderSheet() {
         const crop = seedCrop(k);
         const extra = crop?.yields ? `${t("grows")} ${duration(crop.growMs)} → ${list(crop.yields)}`
           : crop ? `${t("grows")} ${duration(crop.growMs)}`
+          : k === "tractor" ? t("tractorInfo")
+          : k === "iron" ? `${t("ironInfo")} · ${t("sell")}: ${ITEMS[k].sell} 🪙`
           : ITEMS[k].sell ? `${t("sell")}: ${ITEMS[k].sell} 🪙 ${t("each")}` : "";
         parts.push(itemLine(k, extra));
       }
@@ -289,12 +292,22 @@ function renderSheet() {
     parts.push(el("h4", "", t("buy")), el("p", "", t("buyHint")));
     for (const k of ITEM_IDS.filter((x) => ITEMS[x].buy)) {
       const price = ITEMS[k].buy!;
+      if (ITEMS[k].kind === "tool") { // vehicles: one is enough
+        parts.push(itemLine(k, `${price} 🪙 · ${have(k) ? t("owned") : t("tractorInfo")}`, [btn("+1", () => game?.buy(k, 1), have("coins") < price || have(k) > 0)]));
+        continue;
+      }
       const crop = seedCrop(k);
       const extra = `${price} 🪙${crop ? ` · ${duration(crop.growMs)} → ${list(crop.yields ?? {})}` : ""}`;
       parts.push(itemLine(k, extra, [
         btn("+1", () => game?.buy(k, 1), have("coins") < price),
         btn("+5", () => game?.buy(k, 5), have("coins") < price * 5),
       ]));
+    }
+    parts.push(el("h4", "", `🔧 ${t("workshop")}`), el("p", "", t("workshopHint")));
+    for (const [k, cost] of Object.entries(CRAFTS) as [ItemId, Inventory][]) {
+      const can = canAfford(inv, cost) && !have(k);
+      const missingText = have(k) ? t("owned") : canAfford(inv, cost) ? "" : ` · ${t("missing")}: ${list(missing(cost))}`;
+      parts.push(itemLine(k, `${list(cost)}${missingText}`, [btn(t("build"), () => game?.craft(k), !can)]));
     }
   } else {
     $("sheetTitle").textContent = `☰ ${world.name || t("menu")}`;

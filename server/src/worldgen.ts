@@ -44,10 +44,15 @@ export function generateWorld(seed: number): number[] {
       let t = 0; // grass
       if (h < 0.44) t = 1; // water
       else if (h < 0.49) t = 3; // sand (beach)
-      else if (rocks(x, y) > 0.66 && h > 0.6) t = 2; // rock outcrops
+      else if (rocks(x, y) > 0.66 && h > 0.6) t = rocks(x, y) > 0.74 && rand() < 0.35 ? 11 : 2; // rock outcrops, iron ore inside them
       else if (forest(x, y) > 0.55 ? rand() < 0.45 : rand() < 0.03) t = 4; // forests + a few lone trees
       tiles.push(t);
     }
+  }
+  // At least a few iron ore deposits (enough for a tractor), taken from the rocks.
+  const stones = tiles.flatMap((t, i) => (t === 2 ? [i] : []));
+  for (let ore = tiles.filter((t) => t === 11).length; ore < 8 && stones.length; ore++) {
+    tiles[stones.splice(Math.floor(rand() * stones.length), 1)[0]] = 11;
   }
   // Guarantee a walkable spawn area in the middle.
   const cx = WORLD_W >> 1, cy = WORLD_H >> 1;

@@ -1,6 +1,6 @@
 import type { WebSocket } from "ws";
 import {
-  CROPS, INTEREST_RADIUS, ITEMS, MAX_PLAYERS_PER_WORLD, MAX_STACK, PLAYER_SPEED, START_ITEMS,
+  AREA_ACTIONS, CRAFTS, CROPS, INTEREST_RADIUS, ITEMS, TRACTOR_SPEED, MAX_PLAYERS_PER_WORLD, MAX_STACK, PLAYER_SPEED, START_ITEMS,
   TICK_RATE, TILE, WORLD_H, WORLD_W, actionsAt, canAfford, inReach, isBuilt, isItem, isSolid, planRoute,
   type FailReason,
   type ClientMsg, type Crop, type CropState, type Inventory, type ItemId, type PlayerState, type ServerMsg, type Stats, type Tile,
@@ -101,6 +101,8 @@ export class World {
       }
     } else if (msg.t === "goto") {
       this.goto(c, msg);
+    } else if (msg.t === "craft") {
+      this.craft(c, msg.item);
     } else if (msg.t === "sell" || msg.t === "buy") {
       this.trade(c, msg.t, msg.item, msg.n);
     }
@@ -138,6 +140,7 @@ export class World {
     if (!(count >= 1 && count <= MAX_STACK)) return;
     const price = kind === "sell" ? ITEMS[item].sell : ITEMS[item].buy;
     if (!price) return;
+    if (kind === "buy" && ITEMS[item].kind === "tool" && (count > 1 || this.count(c, item) > 0)) return; // one is enough
     if (kind === "sell") {
       if (this.count(c, item) < count) return this.fail(c, "cantAfford");
       this.take(c, { [item]: count });
@@ -148,9 +151,25 @@ export class World {
       this.take(c, { coins: price * count });
       this.give(c, { [item]: count });
       this.add(c, `buy:${item}`, count);
+      if (item === "tractor") this.add(c, "tractor");
     }
     this.sendInv(c);
   }
+
+  /** Workshop: makes a tool from materials. */
+  private craft(c: Conn, item: unknown) {
+    if (!isItem(item)) return;
+    const cost = CRAFTS[item];
+    if (!cost || this.count(c, item) > 0) return;
+    if (!canAfford(this.inventory(c.user.id), cost)) return this.fail(c, "cantAfford");
+    this.take(c, cost);
+    this.give(c, { [item]: 1 });
+    this.add(c, `craft:${item}`);
+    if (item === "tractor") this.add(c, "tractor");
+    this.sendInv(c);
+  }
+
+  private hasTractor(c: Conn) { return this.count(c, "tractor") > 0; }
 
   private fail(c: Conn, reason: FailReason) {
     this.send(c.ws, { t: "fail", reason });
@@ -183,7 +202,7 @@ export class World {
    * Does one action (from actionsAt) on a tile in reach: pays the cost, gives the yield, changes the tile/crop.
    * Returns why it could not be done (null = done, "gone" = no longer possible there).
    */
-  private act(c: Conn, x: number, y: number, actionId: string): FailReason | "gone" | null {
+  private act(c: Conn, x: number, y: number, actionId: string, area = true): FailReason | "gone" | null {
     if (!inReach(c.x, c.y, x, y)) return "gone"; // server enforces reach
     const i = y * WORLD_W + x;
     const opt = actionsAt(this.data.tiles[i], this.data.crops[i] as Crop | undefined, Date.now()).find((o) => o.id === actionId);
@@ -198,7 +217,14 @@ export class World {
     this.add(c, opt.id);
     if (opt.tile !== undefined) this.setTile(i, opt.tile, isBuilt(opt.tile) ? c.user.id : null);
     if (opt.crop !== undefined) this.setCrop(i, opt.crop ? { type: opt.crop, at: Date.now() } : null);
-    this.sendInv(c);
+    // Tractor: sowing and harvesting is done on every matching tile around the figure at once.
+    if (area && AREA_ACTIONS.has(actionId) && this.hasTractor(c)) {
+      const px = Math.floor(c.x), py = Math.floor(c.y);
+      for (let ny = py - 1; ny <= py + 1; ny++) for (let nx = px - 1; nx <= px + 1; nx++) {
+        if ((nx !== x || ny !== y) && nx >= 0 && ny >= 0 && nx < WORLD_W && ny < WORLD_H) this.act(c, nx, ny, actionId, false);
+      }
+    }
+    if (area) this.sendInv(c); // one update for the whole area
     return null;
   }
 
@@ -274,7 +300,7 @@ export class World {
   /** Moves along the route at walking speed; exact, so it never overshoots a corner. */
   private walkRoute(c: Conn, dt: number) {
     const r = c.route!;
-    let budget = PLAYER_SPEED * dt;
+    let budget = this.speed(c) * dt;
     while (budget > 0) {
       const wp = r.path[r.idx];
       if (!wp) return this.endRoute(c, "arrived");
@@ -304,18 +330,20 @@ export class World {
     }
   }
 
+  private speed(c: Conn) { return this.hasTractor(c) ? TRACTOR_SPEED : PLAYER_SPEED; }
+
   private step(dt: number) {
     this.tick++;
     if (this.tick % TICK_RATE === 0) this.growTrees();
     for (const c of this.conns.values()) {
       if (c.route) { this.walkRoute(c, dt); continue; }
-      const nx = c.x + c.dx * PLAYER_SPEED * dt, ny = c.y + c.dy * PLAYER_SPEED * dt;
+      const nx = c.x + c.dx * this.speed(c) * dt, ny = c.y + c.dy * this.speed(c) * dt;
       if (!this.blocked(c.user.id, nx, c.y)) c.x = nx; // axis-separated so players slide along walls
       if (!this.blocked(c.user.id, c.x, ny)) c.y = ny;
     }
     // Area of interest: each client only gets players near them.
     const all: PlayerState[] = [...this.conns.values()].map((c) => ({
-      id: c.user.id, name: c.user.name, x: round(c.x), y: round(c.y),
+      id: c.user.id, name: c.user.name, x: round(c.x), y: round(c.y), ...(this.hasTractor(c) ? { tractor: true } : {}),
     }));
     for (const c of this.conns.values()) {
       const near = all.filter((p) => Math.hypot(p.x - c.x, p.y - c.y) <= INTEREST_RADIUS);

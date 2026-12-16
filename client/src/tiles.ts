@@ -26,6 +26,13 @@ export function drawTileArt(g: Phaser.GameObjects.Graphics, id: number, x: numbe
       g.fillStyle(0x9a9a9a).fillEllipse(x + 15, y + 16, 22, 16);
       g.fillStyle(0xbdbdbd).fillEllipse(x + 11, y + 12, 8, 5);
       break;
+    case TILE.ORE: // a rust-brown rock with dark ore lumps
+      grass(g, x, y, s);
+      g.fillStyle(0x6a4a3a).fillEllipse(x + 16, y + 19, 26, 20);
+      g.fillStyle(0x9a6b4f).fillEllipse(x + 15, y + 16, 22, 16);
+      g.fillStyle(0x3b3f46).fillCircle(x + 10, y + 16, 3).fillCircle(x + 19, y + 12, 2.5).fillCircle(x + 20, y + 20, 3);
+      g.fillStyle(0xc0c6cf).fillCircle(x + 9, y + 15, 1).fillCircle(x + 19, y + 19, 1);
+      break;
     case TILE.TREE: // trunk + crown on grass
       grass(g, x, y, s);
       g.fillStyle(0x6d4c2f).fillRect(x + 13, y + 18, 6, 12);

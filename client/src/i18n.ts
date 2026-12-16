@@ -26,7 +26,10 @@ const en = {
   free: "free", costs: "costs", missing: "missing", grows: "grows", gives: "gives", back: "back",
   needMore: "You're missing {0}. You can buy seeds at the market 🏪.",
   needMaterial: "You're missing {0}. Chop trees 🪵 or mine rocks 🪨.",
-  materials: "Materials", seedsGroup: "Seeds", produce: "Harvest", empty: "empty",
+  materials: "Materials", seedsGroup: "Seeds", produce: "Harvest", tools: "Vehicles", empty: "empty",
+  workshop: "Workshop", workshopHint: "Build it yourself from materials:", build: "Build", owned: "you have one",
+  tractorInfo: "drives twice as fast · sows and harvests all fields around you at once",
+  ironInfo: "from iron ore (rust-brown rocks)",
   sell: "Sell", buy: "Buy", all: "all", each: "each", sellHint: "Sell what you gathered or harvested for coins:",
   buyHint: "Buy seeds. Better seeds take longer to grow, but earn more:", nothingToSell: "Nothing to sell yet.",
   growing: "{0} is growing – ready in {1}",
@@ -36,7 +39,7 @@ const en = {
   gone: "That's no longer possible here.", notYours: "Somebody else built that – only they can change it.",
   notHere: "Not possible here.", done: "✓ Done", repeatHint: "tap or swipe over tiles", waiting: "{0} waiting", youHave: "you have {0}",
   goal: "Goal {0}/{1}", goalDone: "✅ Goal done!", allDone: "🎉 All goals done! Keep building your island.",
-  helpText: `<b>Moving</b><br>• Tap a spot: your figure walks there.<br>• Press on your figure and drag: it follows your finger.<br>• Drag the landscape to look around, pinch to zoom. 📍 brings you back.<br><br><b>Gathering</b> – just tap it:<br>• Tree 🌳 → 2 🪵 wood + 1 sapling<br>• Rock → 2 🪨 stone<br>• Ripe crop (sparkles) → harvest<br><br><b>Farming</b><br>1. Tap grass → „Make a field“<br>2. Tap the field → sow wheat, carrots or pumpkins<br>3. Wait (a bar shows the progress), then tap to harvest. You always get a seed back.<br><br><b>Market 🏪</b><br>Sell wood, stone and your harvest for 🪙 coins, buy better seeds.<br><br><b>Building</b><br>Tap grass or sand: fences, gates, floors, paths and scarecrows cost wood/stone. Tap something you built to take it down – you get the materials back. Only you can change what you built.<br><br><b>Garden with a gate</b><br>Fences keep other players out. Tap a piece of fence → „Gate“: only you can walk through your gate (green knob); for others it is closed (red knob).<br><br><b>Many tiles at once</b><br>A chosen action stays active (orange bar at the bottom): just tap more tiles, or swipe over many at once – your figure does them one after another. Tap one again to take it back. While it is active, move the map with two fingers. „✓ Done“ ends it.`,
+  helpText: `<b>Moving</b><br>• Tap a spot: your figure walks there.<br>• Press on your figure and drag: it follows your finger.<br>• Drag the landscape to look around, pinch to zoom. 📍 brings you back.<br><br><b>Gathering</b> – just tap it:<br>• Tree 🌳 → 2 🪵 wood + 1 sapling<br>• Rock → 2 🪨 stone<br>• Iron ore (rust-brown rock) → 1 🔩 iron + 1 🪨<br>• Ripe crop (sparkles) → harvest<br><br><b>Farming</b><br>1. Tap grass → „Make a field“<br>2. Tap the field → sow wheat, carrots or pumpkins<br>3. Wait (a bar shows the progress), then tap to harvest. You always get a seed back.<br><br><b>Market 🏪</b><br>Sell wood, stone and your harvest for 🪙 coins, buy better seeds. In the <b>workshop</b> (also in the market) you build a 🚜 tractor from 10 🪵 + 5 🔩 – or buy one. With it you drive twice as fast, and sowing or harvesting does every field around you at once.<br><br><b>Building</b><br>Tap grass or sand: fences, gates, floors, paths and scarecrows cost wood/stone. Tap something you built to take it down – you get the materials back. Only you can change what you built.<br><br><b>Garden with a gate</b><br>Fences keep other players out. Tap a piece of fence → „Gate“: only you can walk through your gate (green knob); for others it is closed (red knob).<br><br><b>Many tiles at once</b><br>A chosen action stays active (orange bar at the bottom): just tap more tiles, or swipe over many at once – your figure does them one after another. Tap one again to take it back. While it is active, move the map with two fingers. „✓ Done“ ends it.`,
 };
 type Dict = typeof en;
 
@@ -63,7 +66,10 @@ const de: Dict = {
   free: "kostenlos", costs: "kostet", missing: "fehlt", grows: "wächst", gives: "bringt", back: "zurück",
   needMore: "Dir fehlt {0}. Samen kannst du im Markt 🏪 kaufen.",
   needMaterial: "Dir fehlt {0}. Fälle Bäume 🪵 oder baue Felsen ab 🪨.",
-  materials: "Material", seedsGroup: "Saatgut", produce: "Ernte", empty: "leer",
+  materials: "Material", seedsGroup: "Saatgut", produce: "Ernte", tools: "Fahrzeuge", empty: "leer",
+  workshop: "Werkstatt", workshopHint: "Selbst bauen aus Material:", build: "Bauen", owned: "hast du schon",
+  tractorInfo: "fährt doppelt so schnell · sät und erntet alle Felder um dich herum auf einmal",
+  ironInfo: "aus Eisenerz (rostbraune Felsen)",
   sell: "Verkaufen", buy: "Kaufen", all: "alle", each: "je", sellHint: "Verkaufe Gesammeltes und Geerntetes für Münzen:",
   buyHint: "Kaufe Samen. Bessere Samen wachsen länger, bringen aber mehr:", nothingToSell: "Noch nichts zu verkaufen.",
   growing: "{0} wächst – fertig in {1}",
@@ -73,7 +79,7 @@ const de: Dict = {
   gone: "Das geht hier nicht mehr.", notYours: "Das hat jemand anderes gebaut – nur er kann es ändern.",
   notHere: "Hier nicht möglich.", done: "✓ Fertig", repeatHint: "Felder antippen oder drüberwischen", waiting: "{0} in Arbeit", youHave: "du hast {0}",
   goal: "Ziel {0}/{1}", goalDone: "✅ Ziel geschafft!", allDone: "🎉 Alle Ziele geschafft! Gestalte deine Insel weiter.",
-  helpText: `<b>Bewegen</b><br>• Auf eine Stelle tippen: die Figur läuft hin.<br>• Auf die Figur drücken und ziehen: sie folgt dem Finger.<br>• Landschaft ziehen = umschauen, zwei Finger = zoomen. 📍 bringt dich zurück.<br><br><b>Sammeln</b> – einfach antippen:<br>• Baum 🌳 → 2 🪵 Holz + 1 Setzling<br>• Felsen → 2 🪨 Stein<br>• Reife Pflanze (funkelt) → ernten<br><br><b>Anbauen</b><br>1. Gras antippen → „Beet anlegen“<br>2. Beet antippen → Weizen, Karotten oder Kürbis säen<br>3. Warten (ein Balken zeigt den Fortschritt), dann antippen und ernten. Einen Samen bekommst du immer zurück.<br><br><b>Markt 🏪</b><br>Holz, Stein und Ernte gegen 🪙 Münzen verkaufen, bessere Samen kaufen.<br><br><b>Bauen</b><br>Gras oder Sand antippen: Zaun, Tor, Holzboden, Steinweg und Vogelscheuche kosten Holz/Stein. Gebautes antippen → „Abbauen“, das Material bekommst du zurück. Was du gebaut hast, kann nur du ändern.<br><br><b>Garten mit Tor</b><br>Zäune halten andere Spieler fern. Tippe auf ein Zaunstück → „Tor“: durch dein Tor (grüner Knauf) kannst nur du gehen, für andere ist es zu (roter Knauf).<br><br><b>Viele Felder auf einmal</b><br>Eine gewählte Aktion bleibt aktiv (oranger Rahmen unten): tippe weitere Felder an oder wische mit dem Finger über viele auf einmal – die Figur arbeitet sie der Reihe nach ab. Nochmal antippen nimmt ein Feld zurück. Solange das aktiv ist, verschiebst du die Karte mit zwei Fingern. „✓ Fertig“ beendet das.`,
+  helpText: `<b>Bewegen</b><br>• Auf eine Stelle tippen: die Figur läuft hin.<br>• Auf die Figur drücken und ziehen: sie folgt dem Finger.<br>• Landschaft ziehen = umschauen, zwei Finger = zoomen. 📍 bringt dich zurück.<br><br><b>Sammeln</b> – einfach antippen:<br>• Baum 🌳 → 2 🪵 Holz + 1 Setzling<br>• Felsen → 2 🪨 Stein<br>• Eisenerz (rostbrauner Felsen) → 1 🔩 Eisen + 1 🪨<br>• Reife Pflanze (funkelt) → ernten<br><br><b>Anbauen</b><br>1. Gras antippen → „Beet anlegen“<br>2. Beet antippen → Weizen, Karotten oder Kürbis säen<br>3. Warten (ein Balken zeigt den Fortschritt), dann antippen und ernten. Einen Samen bekommst du immer zurück.<br><br><b>Markt 🏪</b><br>Holz, Stein und Ernte gegen 🪙 Münzen verkaufen, bessere Samen kaufen. In der <b>Werkstatt</b> (auch im Markt) baust du aus 10 🪵 + 5 🔩 einen 🚜 Traktor – oder kaufst ihn. Damit fährst du doppelt so schnell, und Säen oder Ernten erledigt alle Felder um dich herum auf einmal.<br><br><b>Bauen</b><br>Gras oder Sand antippen: Zaun, Tor, Holzboden, Steinweg und Vogelscheuche kosten Holz/Stein. Gebautes antippen → „Abbauen“, das Material bekommst du zurück. Was du gebaut hast, kann nur du ändern.<br><br><b>Garten mit Tor</b><br>Zäune halten andere Spieler fern. Tippe auf ein Zaunstück → „Tor“: durch dein Tor (grüner Knauf) kannst nur du gehen, für andere ist es zu (roter Knauf).<br><br><b>Viele Felder auf einmal</b><br>Eine gewählte Aktion bleibt aktiv (oranger Rahmen unten): tippe weitere Felder an oder wische mit dem Finger über viele auf einmal – die Figur arbeitet sie der Reihe nach ab. Nochmal antippen nimmt ein Feld zurück. Solange das aktiv ist, verschiebst du die Karte mit zwei Fingern. „✓ Fertig“ beendet das.`,
 };
 
 const dict = lang === "de" ? de : en;
@@ -83,11 +89,11 @@ export function t(key: keyof Dict, ...args: (string | number)[]): string {
 
 const ITEM_NAMES: Record<"de" | "en", Record<ItemId, string>> = {
   en: {
-    coins: "Coins", wood: "Wood", stone: "Stone", seeds: "Wheat seeds", carrotSeeds: "Carrot seeds", pumpkinSeeds: "Pumpkin seeds",
+    coins: "Coins", wood: "Wood", stone: "Stone", iron: "Iron", tractor: "Tractor", seeds: "Wheat seeds", carrotSeeds: "Carrot seeds", pumpkinSeeds: "Pumpkin seeds",
     sapling: "Sapling", wheat: "Wheat", carrot: "Carrot", pumpkin: "Pumpkin",
   },
   de: {
-    coins: "Münzen", wood: "Holz", stone: "Stein", seeds: "Weizensamen", carrotSeeds: "Karottensamen", pumpkinSeeds: "Kürbissamen",
+    coins: "Münzen", wood: "Holz", stone: "Stein", iron: "Eisen", tractor: "Traktor", seeds: "Weizensamen", carrotSeeds: "Karottensamen", pumpkinSeeds: "Kürbissamen",
     sapling: "Setzling", wheat: "Weizen", carrot: "Karotte", pumpkin: "Kürbis",
   },
 };
@@ -100,8 +106,8 @@ const CROP_NAMES: Record<"de" | "en", Record<CropId, string>> = {
 export const cropName = (id: CropId) => CROP_NAMES[lang][id];
 
 const TILE_NAMES = {
-  en: ["Grass", "Water", "Rock", "Sand", "Tree", "Field", "Fence", "Wooden floor", "Scarecrow", "Stone path", "Gate"],
-  de: ["Gras", "Wasser", "Felsen", "Sand", "Baum", "Beet", "Zaun", "Holzboden", "Vogelscheuche", "Steinweg", "Tor"],
+  en: ["Grass", "Water", "Rock", "Sand", "Tree", "Field", "Fence", "Wooden floor", "Scarecrow", "Stone path", "Gate", "Iron ore"],
+  de: ["Gras", "Wasser", "Felsen", "Sand", "Baum", "Beet", "Zaun", "Holzboden", "Vogelscheuche", "Steinweg", "Tor", "Eisenerz"],
 };
 export const tileName = (id: number) => TILE_NAMES[lang][id] ?? "?";
 
@@ -109,12 +115,12 @@ const ACTION_NAMES: Record<"de" | "en", Record<string, string>> = {
   en: {
     till: "Make a field", untill: "Remove field", plantTree: "Plant a tree", "sow:wheat": "Sow wheat", "sow:carrot": "Sow carrots",
     "sow:pumpkin": "Sow pumpkin", "build:fence": "Fence", "build:gate": "Gate", "build:floor": "Wooden floor", "build:path": "Stone path",
-    "build:scarecrow": "Scarecrow", remove: "Take down", chop: "Chop", mine: "Mine", harvest: "Harvest",
+    "build:scarecrow": "Scarecrow", remove: "Take down", chop: "Chop", mine: "Mine", mineOre: "Mine ore", harvest: "Harvest",
   },
   de: {
     till: "Beet anlegen", untill: "Beet entfernen", plantTree: "Baum pflanzen", "sow:wheat": "Weizen säen", "sow:carrot": "Karotten säen",
     "sow:pumpkin": "Kürbis säen", "build:fence": "Zaun", "build:gate": "Tor", "build:floor": "Holzboden", "build:path": "Steinweg",
-    "build:scarecrow": "Vogelscheuche", remove: "Abbauen", chop: "Fällen", mine: "Abbauen", harvest: "Ernten",
+    "build:scarecrow": "Vogelscheuche", remove: "Abbauen", chop: "Fällen", mine: "Abbauen", mineOre: "Erz abbauen", harvest: "Ernten",
   },
 };
 export const actionName = (id: string) => ACTION_NAMES[lang][id] ?? id;
@@ -131,6 +137,8 @@ export const GOALS: { stat: string; title: string; how: string }[] = lang === "d
   { stat: "build:fence", title: "Baue einen Zaun", how: "Tippe auf Gras und wähle „Zaun“ (1 🪵). Die Auswahl bleibt aktiv: wische gleich über weitere Felder, dann „✓ Fertig“." },
   { stat: "build:gate", title: "Baue ein Tor in deinen Zaun 🚪", how: "Tippe auf ein Zaunstück und wähle „Tor“ (1 🪵). Nur du kannst hindurchgehen – so wird dein Garten privat." },
   { stat: "plantTree", title: "Pflanze einen Baum 🌳", how: "Tippe auf Gras und wähle „Baum pflanzen“. Aus dem Setzling wächst in 2 Minuten ein neuer Baum." },
+  { stat: "mineOre", title: "Baue Eisenerz ab 🔩", how: "Suche zwischen den Felsen die rostbraunen mit Erzbrocken und tippe sie an: 1 🔩 Eisen + 1 🪨 Stein." },
+  { stat: "tractor", title: "Hol dir einen Traktor 🚜", how: "Im 🏪 Markt unter „Werkstatt“: bauen aus 10 🪵 + 5 🔩 oder kaufen für 150 🪙. Damit fährst du schneller und säst/erntest 9 Felder auf einmal." },
 ] : [
   { stat: "chop", title: "Chop a tree 🌳", how: "Tap a tree. Your figure walks there and chops it: 2 🪵 wood + 1 sapling." },
   { stat: "mine", title: "Mine a rock 🪨", how: "Tap a grey rock: 2 🪨 stone." },
@@ -142,6 +150,8 @@ export const GOALS: { stat: string; title: string; how: string }[] = lang === "d
   { stat: "build:fence", title: "Build a fence", how: "Tap grass and choose „Fence“ (1 🪵). It stays selected: swipe over more tiles right away, then „✓ Done“." },
   { stat: "build:gate", title: "Put a gate in your fence 🚪", how: "Tap a piece of fence and choose „Gate“ (1 🪵). Only you can walk through – your garden becomes private." },
   { stat: "plantTree", title: "Plant a tree 🌳", how: "Tap grass and choose „Plant a tree“. The sapling grows into a new tree in 2 minutes." },
+  { stat: "mineOre", title: "Mine iron ore 🔩", how: "Among the rocks, look for the rust-brown ones with ore lumps and tap them: 1 🔩 iron + 1 🪨 stone." },
+  { stat: "tractor", title: "Get a tractor 🚜", how: "In the 🏪 market under „Workshop“: build it from 10 🪵 + 5 🔩 or buy it for 150 🪙. You drive faster and sow/harvest 9 fields at once." },
 ];
 
 /** Translates a server error code (e.g. "nameTaken"); other messages are shown as they are. */

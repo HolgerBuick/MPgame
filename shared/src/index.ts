@@ -26,9 +26,10 @@ export const TILES = [
   { id: 8, name: "Scarecrow", solid: true },
   { id: 9, name: "Stone path", solid: false },
   { id: 10, name: "Gate", solid: true }, // only the player who built it can walk through
+  { id: 11, name: "Iron ore", solid: true },
 ] as const;
 
-export const TILE = { GRASS: 0, WATER: 1, STONE: 2, SAND: 3, TREE: 4, SOIL: 5, FENCE: 6, FLOOR: 7, SCARECROW: 8, PATH: 9, GATE: 10 } as const;
+export const TILE = { GRASS: 0, WATER: 1, STONE: 2, SAND: 3, TREE: 4, SOIL: 5, FENCE: 6, FLOOR: 7, SCARECROW: 8, PATH: 9, GATE: 10, ORE: 11 } as const;
 
 export function isSolid(tile: number): boolean {
   return TILES[tile]?.solid ?? true;
@@ -36,9 +37,11 @@ export function isSolid(tile: number): boolean {
 
 // ---- Content tables: items, crops, buildings, market prices ----
 
-export type ItemId = "coins" | "wood" | "stone" | "seeds" | "carrotSeeds" | "pumpkinSeeds" | "sapling" | "wheat" | "carrot" | "pumpkin";
+export type ItemId =
+  | "coins" | "wood" | "stone" | "iron" | "seeds" | "carrotSeeds" | "pumpkinSeeds" | "sapling" | "wheat" | "carrot" | "pumpkin"
+  | "tractor";
 /** material: for building · seed: to sow/plant · produce: harvest, to sell */
-export type ItemKind = "money" | "material" | "seed" | "produce";
+export type ItemKind = "money" | "material" | "seed" | "produce" | "tool";
 export interface ItemDef { icon: string; kind: ItemKind; sell?: number; buy?: number }
 
 export const ITEMS: Record<ItemId, ItemDef> = {
@@ -49,12 +52,22 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   carrotSeeds: { icon: "🌱", kind: "seed", buy: 6 },
   pumpkinSeeds: { icon: "🌱", kind: "seed", buy: 15 },
   sapling: { icon: "🌳", kind: "seed" },
+  iron: { icon: "🔩", kind: "material", sell: 5 },
+  tractor: { icon: "🚜", kind: "tool", buy: 150, sell: 75 },
   wheat: { icon: "🌾", kind: "produce", sell: 2 },
   carrot: { icon: "🥕", kind: "produce", sell: 6 },
   pumpkin: { icon: "🎃", kind: "produce", sell: 20 },
 };
 export const ITEM_IDS = Object.keys(ITEMS) as ItemId[];
 export const isItem = (v: unknown): v is ItemId => typeof v === "string" && Object.hasOwn(ITEMS, v);
+
+/** Things made in the workshop (market sheet) from materials. Tools: you can own one. */
+export const CRAFTS: Partial<Record<ItemId, Inventory>> = {
+  tractor: { wood: 10, iron: 5 },
+};
+/** With a tractor the figure drives faster, and these actions are done on every matching tile around it at once. */
+export const TRACTOR_SPEED = 7;
+export const AREA_ACTIONS = new Set(["harvest", "sow:wheat", "sow:carrot", "sow:pumpkin"]);
 
 export type Inventory = Partial<Record<ItemId, number>>;
 export const MAX_STACK = 9999;
@@ -110,7 +123,7 @@ export interface ActionOption {
   crop?: CropId | null; // crop afterwards (null = removed)
 }
 /** Actions a plain tap does straight away (no menu). */
-export const TAP_ACTIONS = new Set(["chop", "mine", "harvest"]);
+export const TAP_ACTIONS = new Set(["chop", "mine", "mineOre", "harvest"]);
 
 /** The game rules in one place: everything possible on a tile. Used by the server (to check) and the client (menus). */
 export function actionsAt(tile: number, crop: Crop | undefined, now: number): ActionOption[] {
@@ -121,6 +134,7 @@ export function actionsAt(tile: number, crop: Crop | undefined, now: number): Ac
   const out: ActionOption[] = [];
   if (tile === TILE.TREE) out.push({ id: "chop", cost: {}, gives: { wood: 2, sapling: 1 }, tile: TILE.GRASS });
   if (tile === TILE.STONE) out.push({ id: "mine", cost: {}, gives: { stone: 2 }, tile: TILE.GRASS });
+  if (tile === TILE.ORE) out.push({ id: "mineOre", cost: {}, gives: { iron: 1, stone: 1 }, tile: TILE.GRASS });
   if (tile === TILE.GRASS) {
     out.push({ id: "till", cost: {}, gives: {}, tile: TILE.SOIL });
     out.push({ id: "plantTree", cost: { sapling: 1 }, gives: {}, crop: "tree" });
@@ -196,6 +210,7 @@ export interface PlayerState {
   name: string;
   x: number;
   y: number;
+  tractor?: boolean; // drives a tractor
 }
 
 export interface WorldInfo {
@@ -212,7 +227,8 @@ export type ClientMsg =
   // walk there (clears waiting actions); with an action: add it to the waiting actions (same tile again: remove it)
   | { t: "goto"; x: number; y: number; action: string | null }
   | { t: "sell"; item: ItemId; n: number }
-  | { t: "buy"; item: ItemId; n: number };
+  | { t: "buy"; item: ItemId; n: number }
+  | { t: "craft"; item: ItemId };
 
 export interface CropState extends Crop {
   i: number; // tile index (y * WORLD_W + x)

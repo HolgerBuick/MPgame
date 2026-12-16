@@ -1,6 +1,6 @@
 // World manager: knows every world, starts one when somebody joins, saves and unloads it when empty.
 import { randomBytes } from "node:crypto";
-import { CROPS, WORLD_H, WORLD_W, isItem, type WorldInfo } from "@mpgame/shared";
+import { CROPS, TILE, WORLD_H, WORLD_W, isItem, type WorldInfo } from "@mpgame/shared";
 import type { SavedWorld, WorldStore } from "./store.js";
 import { generateWorld } from "./worldgen.js";
 import { World } from "./world.js";
@@ -142,4 +142,6 @@ function migrate(w: SavedWorld) {
     for (const [o, n] of Object.entries(renamed)) if (st[o]) { st[n] = (st[n] ?? 0) + st[o]; delete st[o]; }
   }
   for (const [i, c] of Object.entries(w.crops)) if (!(c.type in CROPS)) delete w.crops[i];
+  // Worlds from before iron existed: turn about every 7th rock into iron ore.
+  if (!w.tiles.includes(TILE.ORE)) w.tiles.forEach((t, i) => { if (t === TILE.STONE && (i * 2654435761) % 7 === 0) w.tiles[i] = TILE.ORE; });
 }

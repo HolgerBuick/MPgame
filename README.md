@@ -35,6 +35,10 @@ Everything is done by tapping, there is no tool to pick:
 - **Repeat mode:** a chosen action stays active; every further tap does it on that tile. The server keeps a queue per
   player and works through it (tap a waiting tile again to take it back; steering by hand clears the queue). In repeat mode a one-finger swipe marks
   every tile it crosses (the camera holds still meanwhile); two fingers pan and zoom.
+- **Iron:** rust-brown rocks are iron ore (1 iron + 1 stone each); worlds have at least 8, old saves get some added.
+- **Tractor 🚜:** built in the market's workshop from 10 wood + 5 iron (`CRAFTS`), or bought for 150 coins (sells for 75).
+  One per player. It drives faster (`TRACTOR_SPEED`) and sows/harvests every matching field in the 3×3 around the
+  figure with one tap (`AREA_ACTIONS`); tilling stays one field at a time.
 - Step-by-step goals at the top lead new players through all of this. ☰ has the invite code, help and "leave".
 
 All content is data in `shared/src/index.ts` (`ITEMS` with prices, `CROPS`, `BUILDS`, and `actionsAt` = the rules,

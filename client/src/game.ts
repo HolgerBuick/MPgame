@@ -18,6 +18,7 @@ export interface GameHandle {
   setArmed(action: string | null): void;
   sell(item: ItemId, n: number): void;
   buy(item: ItemId, n: number): void;
+  craft(item: ItemId): void;
   /** Height (screen px) covered by menus at the bottom: the figure is kept in view above them. */
   setBottomInset(px: number): void;
   /** Make the camera follow the figure again. */
@@ -88,7 +89,9 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   /** Zoomed out as far as the whole map fits on the screen. */
   const minZoom = () => Math.min(0.5, Math.min(window.innerWidth, window.innerHeight) / MAP_PX);
   let zoom = Math.min(MAX_ZOOM, Math.max(minZoom(), Number(localStorage.getItem("zoom")) || 1));
-  const players = new Map<string, { target: PlayerState; sprite: Phaser.GameObjects.Arc; label: Phaser.GameObjects.Text }>();
+  const players = new Map<string, {
+    target: PlayerState; sprite: Phaser.GameObjects.Arc; label: Phaser.GameObjects.Text; ride: Phaser.GameObjects.Text;
+  }>();
   let layer: Phaser.Tilemaps.TilemapLayer | null = null;
   let scene: MainScene | null = null;
   let closed = false;
@@ -248,14 +251,15 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
             const mine = p.id === you;
             const sprite = this.add.circle(p.x * T, p.y * T, T * 0.35, mine ? 0xffd34d : 0xff6f6f).setStrokeStyle(2, 0x000000).setDepth(2);
             const label = this.add.text(p.x * T, p.y * T - T * 0.7, p.name, { fontSize: "12px", color: "#fff", stroke: "#000", strokeThickness: 3 }).setOrigin(0.5).setDepth(3);
-            e = { target: p, sprite, label };
+            const ride = this.add.text(p.x * T, p.y * T, "🚜", { fontSize: "34px" }).setOrigin(0.5, 0.55).setDepth(1.9).setVisible(false);
+            e = { target: p, sprite, label, ride };
             players.set(p.id, e);
             if (mine) this.cameras.main.startFollow(sprite, true, 0.15, 0.15);
           }
           e.target = p;
         }
         for (const [id, e] of players) {
-          if (!seen.has(id)) { e.sprite.destroy(); e.label.destroy(); players.delete(id); }
+          if (!seen.has(id)) { e.sprite.destroy(); e.label.destroy(); e.ride.destroy(); players.delete(id); }
         }
       } else if (m.t === "error") {
         closed = true;
@@ -381,6 +385,10 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         e.sprite.x += (e.target.x * T - e.sprite.x) * 0.35;
         e.sprite.y += (e.target.y * T - e.sprite.y) * 0.35;
         e.label.setPosition(e.sprite.x, e.sprite.y - T * 0.7);
+        // on a tractor: the tractor below, the figure as a small driver on top
+        const riding = !!e.target.tractor;
+        e.ride.setVisible(riding).setPosition(e.sprite.x, e.sprite.y + 2);
+        e.sprite.setScale(riding ? 0.55 : 1).setDisplayOrigin(e.sprite.width / 2, e.sprite.height / 2 + (riding ? 10 : 0));
       }
 
       // Send direction changes, at most 20 per second (a stop is always sent at once).
@@ -568,6 +576,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     setArmed(action) { armed = action; if (action) deselect(); },
     sell(item, n) { send({ t: "sell", item, n }); },
     buy(item, n) { send({ t: "buy", item, n }); },
+    craft(item) { send({ t: "craft", item }); },
     recenter() { setFollow(true); },
     setBottomInset(px) { bottomInset = px; },
   };
