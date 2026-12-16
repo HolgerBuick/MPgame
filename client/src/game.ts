@@ -42,6 +42,10 @@ export interface GameHandle {
   myVehicles(): ParkedVehicle[];
   /** Load (n > 0) into / unload (n < 0) from my parked vehicle. */
   cargo(kind: VehicleKind, item: ItemId, n: number): void;
+  /** Everything from the backpack into my vehicle ("in") or as much as fits out of it ("out"); walks there. */
+  cargoAll(kind: VehicleKind, dir: "in" | "out"): void;
+  /** Everything from the backpack and the vehicles beside it into my storehouse; walks there. */
+  storeAll(i: number): void;
   /** My storehouses, nearest first. */
   myStores(): number[];
   /** Distance (tiles) from me to the middle of tile (x, y). */
@@ -67,6 +71,10 @@ export interface Selection {
   tile: number;
   crop?: Crop;
   options: ActionOption[];
+  /** one of my vehicles was tapped (it stands there): get in, load, unload */
+  vehicle?: ParkedVehicle;
+  /** one of my storehouses was tapped (tile index): store everything, or open it */
+  store?: number;
 }
 
 interface Callbacks {
@@ -84,12 +92,14 @@ interface Callbacks {
   onNotice(n: Notice, old: boolean): void;
   /** Contents of one of my storehouses. */
   onStorage(i: number, items: Inventory): void;
-  /** Tapped the market, one of my storehouses (tile index i) or one of my vehicles (kind): open its sheet. */
-  onOpen(kind: "market" | "store" | "vehicle", i: number, vehicle?: VehicleKind): void;
+  /** Tapped the market (tile index i): open its sheet. */
+  onOpen(kind: "market", i: number): void;
   /** I got into or out of a vehicle. */
   onRide(): void;
   /** Where my vehicles stand changed (or what is loaded in them). */
   onVehicles(): void;
+  /** Things were moved for me (into a vehicle, the storehouse or the backpack). */
+  onMoved(items: Inventory, into: VehicleKind | "store" | "bag"): void;
 }
 
 export function startGame(parent: HTMLElement, token: string, code: string, cb: Callbacks): GameHandle {
@@ -304,7 +314,13 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       } else if (m.t === "vehicles") {
         parked = m.list;
         this.drawParked();
+        if (selected?.vehicle) { // keep the vehicle's buttons up to date (or close them: I got in)
+          const k = selected.vehicle.kind, v = parked.find((p) => p.owner === you && p.kind === k);
+          if (v) { selected = { ...selected, vehicle: v }; cb.onSelect(selected); } else deselect();
+        }
         cb.onVehicles();
+      } else if (m.t === "moved") {
+        cb.onMoved(m.items, m.into);
       } else if (m.t === "shot") {
         this.rocket(m);
       } else if (m.t === "notice") {
@@ -691,6 +707,12 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     selected = options.length ? { x, y, tile: tiles[i], crop: crops.get(i), options } : null;
     cb.onSelect(selected);
   }
+  function selectStore(x: number, y: number) {
+    const i = y * WORLD_W + x;
+    selected = { x, y, tile: tiles[i], options: [], store: i };
+    send({ t: "store", i }); // what is inside
+    cb.onSelect(selected);
+  }
   function deselect() {
     if (selected) { selected = null; cb.onSelect(null); }
   }
@@ -721,28 +743,31 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     if (me.target.flying) { // in the air: fly there and land (next to a market or my storehouse: open it)
       flash = { x, y, until: performance.now() + 300, ok: true };
       walk(x, y, null);
-      if (tiles[i] === TILE.MARKET || (tiles[i] === TILE.STORE && builtBy.get(i) === you)) {
-        cb.onOpen(tiles[i] === TILE.MARKET ? "market" : "store", i);
-        if (tiles[i] === TILE.STORE) send({ t: "store", i });
-      }
+      if (tiles[i] === TILE.MARKET) cb.onOpen("market", i);
+      else if (tiles[i] === TILE.STORE && builtBy.get(i) === you) selectStore(x, y); // lands beside it: then "store everything"
+      else deselect();
       return;
     }
     // one of my vehicles: go there and open it (its load; get in)
     const mine = !armed && parked.find((v) => v.owner === you && Math.floor(v.x) === x && Math.floor(v.y) === y);
-    if (mine) {
+    if (mine) { // the buttons (get in, load, unload) walk there by themselves
       flash = { x, y, until: performance.now() + 300, ok: true };
-      deselect();
-      if (Math.hypot(mine.x - me.target.x, mine.y - me.target.y) > 1.5) walk(x, y, null);
-      cb.onOpen("vehicle", -1, mine.kind);
+      selected = { x, y, tile: tiles[i], options: [], vehicle: mine };
+      cb.onSelect(selected);
       return;
     }
-    // the market, or one of my storehouses: walk there and open it
-    if (!armed && (tiles[i] === TILE.MARKET || (tiles[i] === TILE.STORE && builtBy.get(i) === you))) {
+    // one of my storehouses: "store everything" (walks there by itself) or open it
+    if (!armed && tiles[i] === TILE.STORE && builtBy.get(i) === you) {
+      flash = { x, y, until: performance.now() + 300, ok: true };
+      selectStore(x, y);
+      return;
+    }
+    // the market: walk there and open it
+    if (!armed && tiles[i] === TILE.MARKET) {
       flash = { x, y, until: performance.now() + 300, ok: true };
       deselect();
       if (!near(i)) walk(x, y, null);
-      cb.onOpen(tiles[i] === TILE.MARKET ? "market" : "store", i);
-      if (tiles[i] === TILE.STORE) send({ t: "store", i });
+      cb.onOpen("market", i);
       return;
     }
     const all = optionsAt(i, serverNow() - 500); // a little margin: ripe on the server too
@@ -865,6 +890,8 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     },
     myVehicles: () => parked.filter((v) => v.owner === you),
     cargo(kind, item, n) { send({ t: "cargo", kind, item, n }); },
+    cargoAll(kind, dir) { send({ t: "cargoAll", kind, dir }); },
+    storeAll(i) { send({ t: "storeAll", i }); },
     myStores() {
       const me = players.get(you)?.target;
       const list: number[] = [];

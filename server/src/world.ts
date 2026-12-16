@@ -17,8 +17,8 @@ interface Conn {
   dx: number;
   dy: number;
   /** walking to a tapped spot: tile centres to pass; `act`: do queue[0] on arrival */
-  /** land: land on arrival (flying); board: get into / hitch that vehicle of mine on arrival */
-  route: { path: Tile[]; idx: number; act: boolean; land?: boolean; board?: VehicleKind } | null;
+  /** land: land on arrival (flying); then: what to do on arrival (get in, load, store…) */
+  route: { path: Tile[]; idx: number; act: boolean; land?: boolean; then?: () => void } | null;
   /** waiting actions, done one after another (the first one is being walked to) */
   queue: { x: number; y: number; action: string }[];
   /** chosen repeat-mode action (a tractor does it while driving), the last tile worked from, "out of x" told */
@@ -132,6 +132,10 @@ export class World {
       if (msg.on) this.board(c, "tractor"); else this.leaveTractor(c);
     } else if (msg.t === "hitch") {
       if (msg.on) this.board(c, "trailer"); else this.unhitch(c);
+    } else if (msg.t === "cargoAll") {
+      this.cargoAll(c, msg.kind, msg.dir);
+    } else if (msg.t === "storeAll") {
+      this.storeAll(c, msg.i);
     } else if (msg.t === "cargo") {
       this.cargo(c, msg.kind, msg.item, msg.n);
     } else if (msg.t === "drop") {
@@ -325,15 +329,7 @@ export class World {
     if (kind === "trailer" && (c.hitched || !c.driving)) return;
     const v = this.parkedOf(c, kind);
     if (!v) return;
-    if (Math.hypot(v.x - c.x, v.y - c.y) > 1.6) { // go (or drive) there first
-      c.queue = [];
-      this.sendQueue(c);
-      const path = planRoute(this.data.tiles, { x: Math.floor(c.x), y: Math.floor(c.y) }, Math.floor(v.x), Math.floor(v.y), kind === "trailer", (i) => this.passable(c.user.id, i));
-      if (!path) return this.endRoute(c, "noPath");
-      c.route = { path: [{ x: Math.floor(c.x), y: Math.floor(c.y) }, ...path], idx: 0, act: false, board: kind };
-      c.dx = c.dy = 0;
-      return;
-    }
+    if (Math.hypot(v.x - c.x, v.y - c.y) > 1.6) return this.goNear(c, Math.floor(v.x), Math.floor(v.y), () => this.board(c, kind), kind !== "trailer");
     if (kind === "trailer") { c.hitched = true; this.unpark(c, "trailer"); return; }
     if (kind === "plane") {
       this.leaveTractor(c); // the tractor (and trailer) stay here
@@ -429,6 +425,112 @@ export class World {
     this.sendVehicles();
     return true;
   }
+  /** Go next to tile (x, y) (onto it: `onto`), then do `then`; right away if already there. */
+  private goNear(c: Conn, x: number, y: number, then: () => void, onto = false) {
+    if (c.flying) return this.fail(c, "flying");
+    c.queue = [];
+    this.sendQueue(c);
+    const path = planRoute(this.data.tiles, { x: Math.floor(c.x), y: Math.floor(c.y) }, x, y, !onto, (i) => this.passable(c.user.id, i));
+    if (!path) return this.endRoute(c, "noPath");
+    c.route = { path: [{ x: Math.floor(c.x), y: Math.floor(c.y) }, ...path], idx: 0, act: false, then };
+    c.dx = c.dy = 0;
+  }
+
+  // ---- a full backpack spills into my vehicle standing nearby ----
+  private static SPILL_RANGE = 8;
+  private spillTargets(c: Conn) {
+    return (["plane", "trailer"] as VehicleKind[]).map((k) => ({ k, v: this.parkedOf(c, k) }))
+      .filter((x): x is { k: VehicleKind; v: NonNullable<typeof x.v> } => !!x.v && Math.hypot(x.v.x - c.x, x.v.y - c.y) <= World.SPILL_RANGE);
+  }
+  /** Room for `n` more things in my vehicles nearby? */
+  private spillRoom(c: Conn, n: number) {
+    const inv = this.inventory(c.user.id);
+    const free = this.spillTargets(c).reduce((s, { k, v }) => s + VEHICLE_ROOM[k] - loadOf(v.cargo ?? {}), 0);
+    return loadOf(inv) + n - this.cap(c) <= free;
+  }
+  /** Moves what no longer fits in what I carry into my vehicles nearby (what I just got first). */
+  private spill(c: Conn, prefer: Inventory = {}) {
+    const inv = this.inventory(c.user.id);
+    let over = loadOf(inv) - this.cap(c);
+    if (over <= 0) return;
+    const order = (Object.keys(inv) as ItemId[]).filter(takesRoom).sort((a, b) => (prefer[b] ? 1 : 0) - (prefer[a] ? 1 : 0));
+    for (const { k, v } of this.spillTargets(c)) {
+      const cargo = (v.cargo ??= {}), moved: Inventory = {};
+      for (const it of order) {
+        const m = Math.min(over, inv[it] ?? 0, VEHICLE_ROOM[k] - loadOf(cargo));
+        if (m <= 0) continue;
+        inv[it] = (inv[it] ?? 0) - m;
+        cargo[it] = (cargo[it] ?? 0) + m;
+        moved[it] = m;
+        over -= m;
+      }
+      if (Object.keys(moved).length) this.send(c.ws, { t: "moved", items: moved, into: k });
+      if (!Object.keys(cargo).length) delete v.cargo;
+      if (over <= 0) break;
+    }
+    this.sendVehicles();
+  }
+
+  /** Everything from my backpack into my parked vehicle ("in"), or as much as fits out of it ("out"). */
+  private cargoAll(c: Conn, kind: unknown, dir: unknown) {
+    if (!isVehicleKind(kind) || !VEHICLE_ROOM[kind]) return;
+    const v = this.parkedOf(c, kind);
+    if (!v) return;
+    if (Math.hypot(v.x - c.x, v.y - c.y) > 1.6) return this.goNear(c, Math.floor(v.x), Math.floor(v.y), () => this.cargoAll(c, kind, dir));
+    const inv = this.inventory(c.user.id), cargo = (v.cargo ??= {}), moved: Inventory = {};
+    const [from, to, room] = dir === "in"
+      ? [inv, cargo, VEHICLE_ROOM[kind] - loadOf(cargo)]
+      : [cargo, inv, this.cap(c) - loadOf(inv)];
+    let left = room;
+    for (const it of (Object.keys(from) as ItemId[]).filter(takesRoom).sort((a, b) => (from[b] ?? 0) - (from[a] ?? 0))) {
+      const m = Math.min(left, from[it] ?? 0);
+      if (m <= 0) continue;
+      from[it] = (from[it] ?? 0) - m;
+      if (!from[it] && from === cargo) delete from[it];
+      to[it] = (to[it] ?? 0) + m;
+      moved[it] = m;
+      left -= m;
+    }
+    if (!Object.keys(cargo).length) delete v.cargo;
+    if (!Object.keys(moved).length) return this.fail(c, dir === "in" ? (loadOf(inv) ? "vehicleFull" : "nothingToMove") : (loadOf(cargo) ? "full" : "nothingToMove"));
+    this.send(c.ws, { t: "moved", items: moved, into: dir === "in" ? kind : "bag" });
+    this.sendVehicles();
+    this.sendInv(c);
+  }
+
+  /** My storehouse: everything from my backpack and from my vehicles standing next to it goes in (as far as it fits). */
+  private storeAll(c: Conn, i: unknown) {
+    const idx = Number(i);
+    if (!Number.isInteger(idx) || idx < 0 || idx >= WORLD_W * WORLD_H || this.data.tiles[idx] !== TILE.STORE) return;
+    if (this.data.builtBy[idx] !== c.user.id) return this.fail(c, "notYours");
+    const sx = idx % WORLD_W, sy = Math.floor(idx / WORLD_W);
+    if (!inReach(c.x, c.y, sx, sy)) return this.goNear(c, sx, sy, () => this.storeAll(c, idx));
+    if (c.flying) return this.fail(c, "flying");
+    const box = (this.data.stores[idx] ??= {}) as Inventory, moved: Inventory = {};
+    const pour = (from: Inventory) => {
+      for (const it of (Object.keys(from) as ItemId[]).filter(takesRoom)) {
+        const m = Math.min(from[it] ?? 0, STORE_SIZE - loadOf(box));
+        if (m <= 0) continue;
+        from[it] = (from[it] ?? 0) - m;
+        if (!from[it]) delete from[it];
+        box[it] = (box[it] ?? 0) + m;
+        moved[it] = (moved[it] ?? 0) + m;
+      }
+    };
+    pour(this.inventory(c.user.id));
+    for (const k of ["plane", "trailer"] as VehicleKind[]) {
+      const v = this.parkedOf(c, k);
+      if (v?.cargo && Math.hypot(v.x - (sx + 0.5), v.y - (sy + 0.5)) <= 3) { pour(v.cargo); if (!Object.keys(v.cargo).length) delete v.cargo; }
+    }
+    const n = loadOf(moved);
+    if (!n) return this.fail(c, loadOf(box) >= STORE_SIZE ? "storeFull" : "nothingToMove");
+    this.add(c, "store", n);
+    this.send(c.ws, { t: "moved", items: moved, into: "store" });
+    this.send(c.ws, { t: "storage", i: idx, items: { ...box } });
+    this.sendVehicles();
+    this.sendInv(c);
+  }
+
   /** Loading my parked vehicle from my backpack (n > 0) or unloading it into the backpack (n < 0). */
   private cargo(c: Conn, kind: unknown, item: unknown, n: unknown) {
     if (!isVehicleKind(kind) || !isItem(item) || !takesRoom(item)) return;
@@ -665,12 +767,13 @@ export class World {
     const owner = this.data.builtBy[i];
     if (owner && owner !== c.user.id) return "notYours"; // only the builder may change what they built
     if (!canAfford(this.inventory(c.user.id), opt.cost)) return "cantAfford";
-    if (!this.fits(c, opt.gives, opt.cost)) return "full";
+    if (!this.fits(c, opt.gives, opt.cost) && !this.spillRoom(c, loadOf(opt.gives) - loadOf(opt.cost))) return "full";
     if (opt.tile !== undefined && isSolid(opt.tile) && this.someoneOn(x, y)) return "inTheWay";
 
     this.take(c, opt.cost);
     this.give(c, opt.gives);
     this.add(c, opt.id);
+    this.spill(c, opt.gives);
     if (opt.tile !== undefined) this.setTile(i, opt.tile, isBuilt(opt.tile) ? c.user.id : null);
     if (opt.crop !== undefined) this.setCrop(i, opt.crop ? { type: opt.crop, at: Date.now() } : null);
     // Tractor: sowing and harvesting is done on every matching tile around the figure at once.
@@ -771,9 +874,9 @@ export class World {
   private endRoute(c: Conn, reason: "arrived" | "blocked" | "noPath" | "cancelled") {
     const acting = c.route?.act;
     if (reason === "arrived" && c.route?.land && c.flying) this.fly(c, false); // flew to the spot: land
-    const board = reason === "arrived" ? c.route?.board : undefined;
+    const then = reason === "arrived" ? c.route?.then : undefined;
     c.route = null;
-    if (board) this.board(c, board);
+    if (then) then();
     if (acting && reason !== "cancelled") {
       const q = c.queue.shift(); // done, or not reachable: either way off the list
       if (q && reason === "arrived") this.reportAct(c, this.act(c, q.x, q.y, q.action));

@@ -359,6 +359,10 @@ export type ClientMsg =
   | { t: "hitch"; on: boolean }
   /** my parked vehicle: load (n > 0) from my backpack or unload (n < 0) into it */
   | { t: "cargo"; kind: VehicleKind; item: ItemId; n: number }
+  /** my parked vehicle: load everything from my backpack ("in") or unload as much as fits ("out"); walks there first */
+  | { t: "cargoAll"; kind: VehicleKind; dir: "in" | "out" }
+  /** my storehouse at tile index i: put in everything from my backpack and my vehicles beside it; walks there first */
+  | { t: "storeAll"; i: number }
   // throw away n of an item (a way out when the backpack is full)
   | { t: "drop"; item: ItemId; n: number }
   // fire a rocket at another player's plane
@@ -371,7 +375,7 @@ export interface CropState extends Crop {
 /** Why an action could not be done. */
 export type FailReason =
   | "inTheWay" | "cantAfford" | "notYours" | "full" | "storeFull" | "notEmpty" | "farFromMarket" | "cantLand" | "flying"
-  | "tooFar" | "noRocket" | "vehicleFull";
+  | "tooFar" | "noRocket" | "vehicleFull" | "nothingToMove";
 
 /** Something that happened to you (also while you were away). */
 export interface Notice { k: "rammed" | "broken" | "hit" | "shotDown"; who: string; tile: number; x: number; y: number; at: number }
@@ -401,6 +405,8 @@ export type ServerMsg =
   | { t: "storage"; i: number; items: Inventory }
   /** where the vehicles stand that nobody sits in (all of them, sent whenever one moves) */
   | { t: "vehicles"; list: ParkedVehicle[] }
+  /** things moved for me: into a vehicle (the backpack was full), the storehouse, or the backpack */
+  | { t: "moved"; items: Inventory; into: VehicleKind | "store" | "bag" }
   /** a rocket (from a player or an anti-aircraft gun at x, y) flies at a plane; hit or not; down: it crashed */
   | { t: "shot"; x: number; y: number; tx: number; ty: number; at: string; hit: boolean; down: boolean }
   | { t: "error"; message: string };

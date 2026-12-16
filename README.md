@@ -41,9 +41,12 @@ Everything is done by tapping, there is no tool to pick:
   (`cargo` message), and one standing within 3 tiles of a storehouse can be emptied straight into it (`store` with
   `from`). Leaving the game gets you out (a plane lands on the nearest ground). Old saves: an owned tractor is driven,
   an owned plane is placed next to the player.
-- **Menus:** bottom bar 🎒 Backpack · 🏪 Market · 🏚 Store · 🚜 Vehicles. Market, storehouse and vehicle sheets look the
-  same: distance + "go there", then "from your backpack" (sell / put in / load), then what the place holds (buy / take
-  out / unload). The top button is the vehicle action of the moment (get off / land / take off).
+- **Vehicles and loads, without menus:** tapping my vehicle shows buttons in the action bar (get on / take off /
+  hitch, 📥 load everything from the backpack, 📤 unload as much as fits); each walks there first (`goNear`, route
+  `then`). When the backpack is full, gathered things spill into my plane or trailer if it stands within 8 tiles
+  (`spill`, `moved` message → "+2 🪨 → ✈️"). Tapping my storehouse: 📥 store everything (backpack + my loaded vehicles
+  within 3 tiles, `storeAll`) or open it to take things out. Bottom bar: 🎒 Backpack (also lists where my vehicles
+  stand) · 🏪 Market · 🏚 Store. The top button is the vehicle action of the moment (get off / land / take off).
 - **Building:** fence, gate, stone path, wooden floor, scarecrow cost materials directly; tapping something built offers
   "take down" (materials back). Only the builder can change what they built (`builtBy` in the save).
 - **Gate:** tap a fence piece → "Gate". Only its builder can walk through it, so fence + gate make a private garden.
