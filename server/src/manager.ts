@@ -1,6 +1,6 @@
 // World manager: knows every world, starts one when somebody joins, saves and unloads it when empty.
 import { randomBytes } from "node:crypto";
-import { WORLD_H, WORLD_W, type WorldInfo } from "@mpgame/shared";
+import { CROPS, WORLD_H, WORLD_W, isItem, type WorldInfo } from "@mpgame/shared";
 import type { SavedWorld, WorldStore } from "./store.js";
 import { generateWorld } from "./worldgen.js";
 import { World } from "./world.js";
@@ -23,6 +23,7 @@ export class WorldManager {
       w.crops ??= {}; // worlds saved by older versions lack these fields
       w.inventories ??= {};
       w.stats ??= {};
+      migrate(w);
       this.worlds.set(w.id, w);
     }
     console.log(`Loaded ${this.worlds.size} world(s)`);
@@ -87,4 +88,26 @@ export class WorldManager {
     clearInterval(this.autosave);
     await this.saveAll(true);
   }
+}
+
+/** Old saves had tools and crafted items in the backpack; turn them back into materials (new rules build from materials directly). */
+function migrate(w: SavedWorld) {
+  const refund: Record<string, Record<string, number>> = {
+    hoe: { wood: 2, stone: 1 }, fence: { wood: 1 }, floor: { wood: 1 }, scarecrow: { wood: 2, wheat: 2 },
+  };
+  for (const inv of Object.values(w.inventories) as Record<string, number>[]) {
+    for (const [old, gives] of Object.entries(refund)) {
+      const n = inv[old];
+      if (!n) continue;
+      for (const [k, m] of Object.entries(gives)) inv[k] = (inv[k] ?? 0) + m * n;
+      delete inv[old];
+    }
+    for (const k of Object.keys(inv)) if (!isItem(k)) delete inv[k];
+    inv.coins ??= 10;
+  }
+  const renamed: Record<string, string> = { "plant:wheat": "sow:wheat", "plant:tree": "plantTree", "place:fence": "build:fence" };
+  for (const st of Object.values(w.stats) as Record<string, number>[]) {
+    for (const [o, n] of Object.entries(renamed)) if (st[o]) { st[n] = (st[n] ?? 0) + st[o]; delete st[o]; }
+  }
+  for (const [i, c] of Object.entries(w.crops)) if (!(c.type in CROPS)) delete w.crops[i];
 }

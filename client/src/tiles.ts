@@ -55,6 +55,13 @@ export function drawTileArt(g: Phaser.GameObjects.Graphics, id: number, x: numbe
       g.fillStyle(0xe8c07a).fillCircle(x + 16, y + 9, 5);
       g.fillStyle(0x5d4037).fillTriangle(x + 9, y + 6, x + 23, y + 6, x + 16, y);
       break;
+    case TILE.PATH: // flat stones on grass
+      grass(g, x, y, s);
+      g.fillStyle(0x8f8a80);
+      for (const [bx, by, w, h] of [[2, 2, 13, 12], [17, 3, 13, 10], [3, 16, 10, 13], [15, 15, 15, 14]]) g.fillRoundedRect(x + bx, y + by, w, h, 3);
+      g.fillStyle(0xaaa59a);
+      for (const [bx, by, w] of [[4, 4, 7], [19, 5, 7], [5, 18, 5], [17, 17, 8]]) g.fillRect(x + bx, y + by, w, 2);
+      break;
     default:
       grass(g, x, y, s);
   }

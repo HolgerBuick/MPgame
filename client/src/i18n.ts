@@ -1,45 +1,49 @@
 // German or English, picked from the browser language.
-import type { ItemId } from "@mpgame/shared";
+import type { CropId, ItemId } from "@mpgame/shared";
 
 export const lang: "de" | "en" = (navigator.language || "en").toLowerCase().startsWith("de") ? "de" : "en";
 
 const en = {
   namePh: "Your name", play: "Play", yourWorlds: "Your worlds", noWorlds: "No worlds yet – create one!",
   newWorldPh: "New world name", create: "Create", joinPh: "Join code", join: "Join", online: "online",
-  code: "code", craft: "Craft", leave: "Leave", connecting: "Connecting…", version: "Version",
-  centerTitle: "Back to your figure", help: "Help", close: "Close",
-  hands: "Hands: chop, mine, pick up, harvest",
-  invEmpty: "Nothing gathered yet",
-  helpText: `<b>Moving</b><br>• Tap a spot: your figure walks there.<br>• Press on your figure and drag: it follows your finger.<br>• Drag the landscape: look around. 📍 brings you back.<br><br><b>Doing things</b><br>• Pick a tool or item in the bar at the bottom (✋ = bare hands).<br>• Tap a tile: your figure walks close and uses it there.<br>• The goals at the top lead you step by step.`,
-  growing: "Still growing – ready in {0} s",
-  treeGrowing: "The tree is growing – {0} s left",
-  hoeOnGrass: "The hoe only works on grass.",
-  seedsOnSoil: "Seeds need soil. Use the hoe ⛏️ on grass first.",
-  saplingOnGrass: "Plant saplings on grass.",
-  placeOnGrass: "Place this on grass or sand.",
+  code: "Code", leave: "Leave world", connecting: "Connecting…", version: "Version",
+  centerTitle: "Back to your figure", help: "How to play", close: "Close", menu: "Menu",
+  backpack: "Backpack", market: "Market", invite: "Invite friends with this code:",
+  free: "free", costs: "costs", missing: "missing", grows: "grows", gives: "gives", back: "back",
+  needMore: "You're missing {0}. You can buy seeds at the market 🏪.",
+  needMaterial: "You're missing {0}. Chop trees 🪵 or mine rocks 🪨.",
+  materials: "Materials", seedsGroup: "Seeds", produce: "Harvest", empty: "empty",
+  sell: "Sell", buy: "Buy", all: "all", each: "each", sellHint: "Sell what you gathered or harvested for coins:",
+  buyHint: "Buy seeds. Better seeds take longer to grow, but earn more:", nothingToSell: "Nothing to sell yet.",
+  growing: "{0} is growing – ready in {1}",
   blocked: "Can't get there. Chop trees or mine rocks to open a path.",
-  inTheWay: "You're standing in the way – step aside first.",
+  inTheWay: "Somebody is standing there – step aside first.",
+  cantAfford: "You don't have enough for that.",
+  gone: "That's no longer possible here.",
   goal: "Goal {0}/{1}", goalDone: "✅ Goal done!", allDone: "🎉 All goals done! Keep building your island.",
+  helpText: `<b>Moving</b><br>• Tap a spot: your figure walks there.<br>• Press on your figure and drag: it follows your finger.<br>• Drag the landscape to look around, pinch to zoom. 📍 brings you back.<br><br><b>Gathering</b> – just tap it:<br>• Tree 🌳 → 2 🪵 wood + 1 sapling<br>• Rock → 2 🪨 stone<br>• Ripe crop (sparkles) → harvest<br><br><b>Farming</b><br>1. Tap grass → „Make a field“<br>2. Tap the field → sow wheat, carrots or pumpkins<br>3. Wait (a bar shows the progress), then tap to harvest. You always get a seed back.<br><br><b>Market 🏪</b><br>Sell wood, stone and your harvest for 🪙 coins, buy better seeds.<br><br><b>Building</b><br>Tap grass or sand: fences, floors, paths and scarecrows cost wood/stone. Tap something you built to take it down – you get the materials back.`,
 };
 type Dict = typeof en;
 
 const de: Dict = {
   namePh: "Dein Name", play: "Spielen", yourWorlds: "Deine Welten", noWorlds: "Noch keine Welt – erstelle eine!",
   newWorldPh: "Name der neuen Welt", create: "Erstellen", joinPh: "Beitritts-Code", join: "Beitreten", online: "online",
-  code: "Code", craft: "Herstellen", leave: "Verlassen", connecting: "Verbinde…", version: "Version",
-  centerTitle: "Zurück zur Figur", help: "Hilfe", close: "Schließen",
-  hands: "Hände: fällen, abbauen, aufheben, ernten",
-  invEmpty: "Noch nichts gesammelt",
-  helpText: `<b>Bewegen</b><br>• Auf eine Stelle tippen: die Figur läuft hin.<br>• Auf die Figur drücken und ziehen: sie folgt dem Finger.<br>• Die Landschaft ziehen: umschauen. 📍 bringt dich zurück.<br><br><b>Etwas tun</b><br>• Unten ein Werkzeug oder Ding wählen (✋ = Hände).<br>• Ein Feld antippen: die Figur läuft hin und benutzt es dort.<br>• Die Ziele oben führen dich Schritt für Schritt.`,
-  growing: "Wächst noch – fertig in {0} s",
-  treeGrowing: "Der Baum wächst – noch {0} s",
-  hoeOnGrass: "Die Hacke wirkt nur auf Gras.",
-  seedsOnSoil: "Samen brauchen ein Beet. Hacke ⛏️ zuerst Gras um.",
-  saplingOnGrass: "Setzlinge pflanzt man auf Gras.",
-  placeOnGrass: "Das kannst du auf Gras oder Sand stellen.",
+  code: "Code", leave: "Welt verlassen", connecting: "Verbinde…", version: "Version",
+  centerTitle: "Zurück zur Figur", help: "So geht's", close: "Schließen", menu: "Menü",
+  backpack: "Rucksack", market: "Markt", invite: "Lade Freunde mit diesem Code ein:",
+  free: "kostenlos", costs: "kostet", missing: "fehlt", grows: "wächst", gives: "bringt", back: "zurück",
+  needMore: "Dir fehlt {0}. Samen kannst du im Markt 🏪 kaufen.",
+  needMaterial: "Dir fehlt {0}. Fälle Bäume 🪵 oder baue Felsen ab 🪨.",
+  materials: "Material", seedsGroup: "Saatgut", produce: "Ernte", empty: "leer",
+  sell: "Verkaufen", buy: "Kaufen", all: "alle", each: "je", sellHint: "Verkaufe Gesammeltes und Geerntetes für Münzen:",
+  buyHint: "Kaufe Samen. Bessere Samen wachsen länger, bringen aber mehr:", nothingToSell: "Noch nichts zu verkaufen.",
+  growing: "{0} wächst – fertig in {1}",
   blocked: "Da komme ich nicht hin. Bäume fällen oder Felsen abbauen öffnet Wege.",
-  inTheWay: "Du stehst im Weg – geh erst einen Schritt zur Seite.",
+  inTheWay: "Da steht jemand – geh erst einen Schritt zur Seite.",
+  cantAfford: "Dafür hast du nicht genug.",
+  gone: "Das geht hier nicht mehr.",
   goal: "Ziel {0}/{1}", goalDone: "✅ Ziel geschafft!", allDone: "🎉 Alle Ziele geschafft! Gestalte deine Insel weiter.",
+  helpText: `<b>Bewegen</b><br>• Auf eine Stelle tippen: die Figur läuft hin.<br>• Auf die Figur drücken und ziehen: sie folgt dem Finger.<br>• Landschaft ziehen = umschauen, zwei Finger = zoomen. 📍 bringt dich zurück.<br><br><b>Sammeln</b> – einfach antippen:<br>• Baum 🌳 → 2 🪵 Holz + 1 Setzling<br>• Felsen → 2 🪨 Stein<br>• Reife Pflanze (funkelt) → ernten<br><br><b>Anbauen</b><br>1. Gras antippen → „Beet anlegen“<br>2. Beet antippen → Weizen, Karotten oder Kürbis säen<br>3. Warten (ein Balken zeigt den Fortschritt), dann antippen und ernten. Einen Samen bekommst du immer zurück.<br><br><b>Markt 🏪</b><br>Holz, Stein und Ernte gegen 🪙 Münzen verkaufen, bessere Samen kaufen.<br><br><b>Bauen</b><br>Gras oder Sand antippen: Zaun, Holzboden, Steinweg und Vogelscheuche kosten Holz/Stein. Gebautes antippen → „Abbauen“, das Material bekommst du zurück.`,
 };
 
 const dict = lang === "de" ? de : en;
@@ -48,28 +52,62 @@ export function t(key: keyof Dict, ...args: (string | number)[]): string {
 }
 
 const ITEM_NAMES: Record<"de" | "en", Record<ItemId, string>> = {
-  en: { wood: "Wood", stone: "Stone", seeds: "Wheat seeds", wheat: "Wheat", sapling: "Sapling", hoe: "Hoe", fence: "Fence", floor: "Wooden floor", scarecrow: "Scarecrow" },
-  de: { wood: "Holz", stone: "Stein", seeds: "Weizensamen", wheat: "Weizen", sapling: "Setzling", hoe: "Hacke", fence: "Zaun", floor: "Holzboden", scarecrow: "Vogelscheuche" },
+  en: {
+    coins: "Coins", wood: "Wood", stone: "Stone", seeds: "Wheat seeds", carrotSeeds: "Carrot seeds", pumpkinSeeds: "Pumpkin seeds",
+    sapling: "Sapling", wheat: "Wheat", carrot: "Carrot", pumpkin: "Pumpkin",
+  },
+  de: {
+    coins: "Münzen", wood: "Holz", stone: "Stein", seeds: "Weizensamen", carrotSeeds: "Karottensamen", pumpkinSeeds: "Kürbissamen",
+    sapling: "Setzling", wheat: "Weizen", carrot: "Karotte", pumpkin: "Kürbis",
+  },
 };
 export const itemName = (id: ItemId) => ITEM_NAMES[lang][id];
 
+const CROP_NAMES: Record<"de" | "en", Record<CropId, string>> = {
+  en: { wheat: "Wheat", carrot: "Carrots", pumpkin: "Pumpkin", tree: "The tree" },
+  de: { wheat: "Weizen", carrot: "Karotten", pumpkin: "Kürbis", tree: "Der Baum" },
+};
+export const cropName = (id: CropId) => CROP_NAMES[lang][id];
+
+const TILE_NAMES = {
+  en: ["Grass", "Water", "Rock", "Sand", "Tree", "Field", "Fence", "Wooden floor", "Scarecrow", "Stone path"],
+  de: ["Gras", "Wasser", "Felsen", "Sand", "Baum", "Beet", "Zaun", "Holzboden", "Vogelscheuche", "Steinweg"],
+};
+export const tileName = (id: number) => TILE_NAMES[lang][id] ?? "?";
+
+const ACTION_NAMES: Record<"de" | "en", Record<string, string>> = {
+  en: {
+    till: "Make a field", untill: "Remove field", plantTree: "Plant a tree", "sow:wheat": "Sow wheat", "sow:carrot": "Sow carrots",
+    "sow:pumpkin": "Sow pumpkin", "build:fence": "Fence", "build:floor": "Wooden floor", "build:path": "Stone path",
+    "build:scarecrow": "Scarecrow", remove: "Take down", chop: "Chop", mine: "Mine", harvest: "Harvest",
+  },
+  de: {
+    till: "Beet anlegen", untill: "Beet entfernen", plantTree: "Baum pflanzen", "sow:wheat": "Weizen säen", "sow:carrot": "Karotten säen",
+    "sow:pumpkin": "Kürbis säen", "build:fence": "Zaun", "build:floor": "Holzboden", "build:path": "Steinweg",
+    "build:scarecrow": "Vogelscheuche", remove: "Abbauen", chop: "Fällen", mine: "Abbauen", harvest: "Ernten",
+  },
+};
+export const actionName = (id: string) => ACTION_NAMES[lang][id] ?? id;
+
 /** Step-by-step goals; each is done when a server-side counter (stats) reaches 1. */
 export const GOALS: { stat: string; title: string; how: string }[] = lang === "de" ? [
-  { stat: "chop", title: "Fälle einen Baum 🌳", how: "Wähle unten ✋ und tippe auf einen Baum. Deine Figur läuft hin." },
-  { stat: "mine", title: "Baue einen Felsen ab 🪨", how: "Mit ✋ auf einen grauen Felsen tippen." },
-  { stat: "craft:hoe", title: "Stelle eine Hacke her ⛏️", how: "Oben auf „Herstellen“ tippen. Du brauchst 2 🪵 und 1 🪨." },
-  { stat: "till", title: "Lege ein Beet an", how: "Wähle unten die Hacke ⛏️ und tippe auf Gras." },
-  { stat: "plant:wheat", title: "Säe Weizen 🌱", how: "Wähle die Samen 🌱 und tippe auf das braune Beet." },
-  { stat: "harvest", title: "Ernte Weizen 🌾", how: "Warte, bis der Weizen golden ist (ca. 90 s), dann mit ✋ antippen." },
-  { stat: "plant:tree", title: "Pflanze einen Setzling 🌳", how: "Jeder gefällte Baum gibt einen Setzling. Wähle ihn und tippe auf Gras – daraus wächst ein neuer Baum." },
-  { stat: "place:scarecrow", title: "Stelle eine Vogelscheuche auf 🧑‍🌾", how: "Herstellen aus 2 🪵 und 3 🌾, dann wählen und auf Gras tippen." },
+  { stat: "chop", title: "Fälle einen Baum 🌳", how: "Tippe auf einen Baum. Deine Figur läuft hin und fällt ihn: 2 🪵 Holz + 1 Setzling." },
+  { stat: "mine", title: "Baue einen Felsen ab 🪨", how: "Tippe auf einen grauen Felsen: 2 🪨 Stein." },
+  { stat: "till", title: "Lege ein Beet an", how: "Tippe auf Gras und wähle unten „Beet anlegen“." },
+  { stat: "sow:wheat", title: "Säe Weizen 🌱", how: "Tippe auf das braune Beet und wähle „Weizen säen“. Du hast 3 Weizensamen." },
+  { stat: "harvest", title: "Ernte den Weizen 🌾", how: "Weizen braucht 45 Sekunden. Wenn er golden ist und funkelt: antippen. Du bekommst 3 🌾 und einen Samen zurück." },
+  { stat: "sell", title: "Verkaufe im Markt 🪙", how: "Unten auf „🏪 Markt“ tippen und Weizen, Holz oder Stein verkaufen." },
+  { stat: "buy:carrotSeeds", title: "Kaufe Karottensamen 🥕", how: "Im Markt für 6 🪙. Karotten wachsen 2 Minuten und bringen mehr Münzen als Weizen." },
+  { stat: "build:fence", title: "Baue einen Zaun", how: "Tippe auf Gras und wähle „Zaun“ (kostet 1 🪵). Zäune schützen deine Beete – nichts läuft hindurch." },
+  { stat: "plantTree", title: "Pflanze einen Baum 🌳", how: "Tippe auf Gras und wähle „Baum pflanzen“. Aus dem Setzling wächst in 2 Minuten ein neuer Baum." },
 ] : [
-  { stat: "chop", title: "Chop a tree 🌳", how: "Pick ✋ at the bottom and tap a tree. Your figure walks there." },
-  { stat: "mine", title: "Mine a rock 🪨", how: "Tap a grey rock with ✋." },
-  { stat: "craft:hoe", title: "Craft a hoe ⛏️", how: "Tap “Craft” at the top. You need 2 🪵 and 1 🪨." },
-  { stat: "till", title: "Make a field", how: "Pick the hoe ⛏️ at the bottom and tap grass." },
-  { stat: "plant:wheat", title: "Sow wheat 🌱", how: "Pick the seeds 🌱 and tap the brown field." },
-  { stat: "harvest", title: "Harvest wheat 🌾", how: "Wait until the wheat is golden (about 90 s), then tap it with ✋." },
-  { stat: "plant:tree", title: "Plant a sapling 🌳", how: "Every chopped tree gives a sapling. Pick it and tap grass – a new tree grows." },
-  { stat: "place:scarecrow", title: "Put up a scarecrow 🧑‍🌾", how: "Craft it from 2 🪵 and 3 🌾, then pick it and tap grass." },
+  { stat: "chop", title: "Chop a tree 🌳", how: "Tap a tree. Your figure walks there and chops it: 2 🪵 wood + 1 sapling." },
+  { stat: "mine", title: "Mine a rock 🪨", how: "Tap a grey rock: 2 🪨 stone." },
+  { stat: "till", title: "Make a field", how: "Tap grass and choose „Make a field“ at the bottom." },
+  { stat: "sow:wheat", title: "Sow wheat 🌱", how: "Tap the brown field and choose „Sow wheat“. You have 3 wheat seeds." },
+  { stat: "harvest", title: "Harvest the wheat 🌾", how: "Wheat takes 45 seconds. When it is golden and sparkles, tap it. You get 3 🌾 and a seed back." },
+  { stat: "sell", title: "Sell at the market 🪙", how: "Tap „🏪 Market“ at the bottom and sell wheat, wood or stone." },
+  { stat: "buy:carrotSeeds", title: "Buy carrot seeds 🥕", how: "At the market for 6 🪙. Carrots take 2 minutes and earn more coins than wheat." },
+  { stat: "build:fence", title: "Build a fence", how: "Tap grass and choose „Fence“ (costs 1 🪵). Fences protect your fields – nothing walks through." },
+  { stat: "plantTree", title: "Plant a tree 🌳", how: "Tap grass and choose „Plant a tree“. The sapling grows into a new tree in 2 minutes." },
 ];

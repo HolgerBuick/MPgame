@@ -20,12 +20,21 @@ walks into reach first. Keyboard: WASD / arrows. UI is German or English, by bro
 
 ## Gameplay (the island)
 
-New worlds are islands. Step-by-step goals guide new players: chop a tree, mine a rock, craft a hoe, till grass,
-sow wheat, harvest it, plant a sapling, put up a scarecrow. Chopping a tree also gives a sapling; planted on grass
-it grows into a new tree (2 min). Wheat ripens in ~90 s.
+Everything is done by tapping, there is no tool to pick:
 
-All content is data in `shared/src/index.ts` (tiles, items, recipes, crops, `actionFor` = the rules, used by both
-server and client). Tile graphics: `client/src/tiles.ts`. Texts and goals: `client/src/i18n.ts`.
+- **Gather:** tap a tree (2 wood + 1 sapling), a rock (2 stone) or a ripe crop (it sparkles). The figure walks there and does it.
+- **Tile menu:** tap any other tile and the figure walks there; an action bar at the bottom shows what can be done on that
+  tile, with its cost and what it gives (grass: make a field, plant a tree, build; field: sow wheat/carrots/pumpkin).
+  Things you can't afford are greyed out and say what is missing.
+- **Farming:** wheat 45 s → 3 wheat, carrots 2 min → 2 carrots, pumpkin 5 min → 1 pumpkin; harvesting always gives a seed back.
+  Saplings grow into trees in 2 min.
+- **Market 🏪:** sell wood, stone and harvest for coins, buy seeds. **Backpack 🎒** lists everything with what it is for.
+- **Building:** fence, stone path, wooden floor, scarecrow cost materials directly; tapping something built offers "take down" (materials back).
+- Step-by-step goals at the top lead new players through all of this. ☰ has the invite code, help and "leave".
+
+All content is data in `shared/src/index.ts` (`ITEMS` with prices, `CROPS`, `BUILDS`, and `actionsAt` = the rules,
+used by both server and client). Tile graphics: `client/src/tiles.ts`. Texts and goals: `client/src/i18n.ts`.
+Old saves are converted on load (`server/src/manager.ts`, `migrate`).
 
 ## Layout
 

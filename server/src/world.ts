@@ -1,7 +1,7 @@
 import type { WebSocket } from "ws";
 import {
-  CROPS, INTEREST_RADIUS, MAX_PLAYERS_PER_WORLD, MAX_STACK, PLAYER_SPEED, RECIPES, REACH, START_ITEMS,
-  TICK_RATE, TILE, USABLE, WORLD_H, WORLD_W, actionFor, isItem, isSolid, planRoute,
+  CROPS, INTEREST_RADIUS, ITEMS, MAX_PLAYERS_PER_WORLD, MAX_STACK, PLAYER_SPEED, REACH, START_ITEMS,
+  TICK_RATE, WORLD_H, WORLD_W, actionsAt, canAfford, isItem, isSolid, planRoute,
   type ClientMsg, type Crop, type CropState, type Inventory, type ItemId, type PlayerState, type ServerMsg, type Stats, type Tile,
 } from "@mpgame/shared";
 import type { SavedWorld } from "./store.js";
@@ -15,7 +15,7 @@ interface Conn {
   dx: number;
   dy: number;
   /** walking to a tapped spot: tile centres to pass, and what to do on arrival */
-  route: { path: Tile[]; idx: number; then: { x: number; y: number; item: ItemId | null } | null } | null;
+  route: { path: Tile[]; idx: number; then: { x: number; y: number; action: string } | null } | null;
 }
 
 const HALF = 0.3; // player collision half-size in tiles
@@ -86,12 +86,10 @@ export class World {
       const len = Math.hypot(dx, dy) || 1;
       c.dx = dx / Math.max(1, len); c.dy = dy / Math.max(1, len);
       if ((c.dx || c.dy) && c.route) this.endRoute(c, "cancelled"); // steering by hand wins
-    } else if (msg.t === "use") {
-      this.use(c, msg);
-    } else if (msg.t === "craft") {
-      this.craft(c, String(msg.id));
     } else if (msg.t === "goto") {
       this.goto(c, msg);
+    } else if (msg.t === "sell" || msg.t === "buy") {
+      this.trade(c, msg.t, msg.item, msg.n);
     }
   }
 
@@ -111,23 +109,38 @@ export class World {
   private stats(userId: string): Stats {
     return (this.data.stats[userId] ??= {});
   }
-  private count1(c: Conn, key: string) {
+  private add(c: Conn, key: string, n = 1) {
     const st = this.stats(c.user.id);
-    st[key] = (st[key] ?? 0) + 1;
+    st[key] = (st[key] ?? 0) + n;
   }
   private sendInv(c: Conn) {
     this.dirty = true;
     this.send(c.ws, { t: "inv", items: { ...this.inventory(c.user.id) }, stats: { ...this.stats(c.user.id) } });
   }
 
-  private craft(c: Conn, id: string) {
-    const r = RECIPES.find((x) => x.id === id);
-    if (!r) return;
-    for (const [k, n] of Object.entries(r.needs) as [ItemId, number][]) if (this.count(c, k) < n) return;
-    this.take(c, r.needs);
-    this.give(c, r.out);
-    this.count1(c, `craft:${r.id}`);
+  /** Market: sell items for coins, or buy seeds with coins. */
+  private trade(c: Conn, kind: "sell" | "buy", item: unknown, n: unknown) {
+    if (!isItem(item)) return;
+    const count = Math.floor(Number(n));
+    if (!(count >= 1 && count <= MAX_STACK)) return;
+    const price = kind === "sell" ? ITEMS[item].sell : ITEMS[item].buy;
+    if (!price) return;
+    if (kind === "sell") {
+      if (this.count(c, item) < count) return this.fail(c, "cantAfford");
+      this.take(c, { [item]: count });
+      this.give(c, { coins: price * count });
+      this.add(c, "sell", count);
+    } else {
+      if (this.count(c, "coins") < price * count) return this.fail(c, "cantAfford");
+      this.take(c, { coins: price * count });
+      this.give(c, { [item]: count });
+      this.add(c, `buy:${item}`, count);
+    }
     this.sendInv(c);
+  }
+
+  private fail(c: Conn, reason: "inTheWay" | "cantAfford" | "gone") {
+    this.send(c.ws, { t: "fail", reason });
   }
 
   // ---- using an item (or bare hands) on a tile ----
@@ -146,47 +159,27 @@ export class World {
     return false;
   }
 
-  private use(c: Conn, msg: Extract<ClientMsg, { t: "use" }>) {
-    const x = Math.floor(msg.x), y = Math.floor(msg.y);
-    if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H) return;
-    if (Math.hypot(x + 0.5 - c.x, y + 0.5 - c.y) > REACH) return; // server enforces reach
-
-    const item = msg.item;
-    if (item !== null) {
-      if (!isItem(item) || !USABLE.includes(item) || this.count(c, item) < 1) return;
-    }
+  private wouldWallIn(c: Conn, x: number, y: number, actionId: string) {
     const i = y * WORLD_W + x;
-    const tile = this.data.tiles[i];
-    const a = actionFor(item, tile, this.data.crops[i] as Crop | undefined, Date.now());
-    if (!a) return;
+    const opt = actionsAt(this.data.tiles[i], this.data.crops[i] as Crop | undefined, Date.now()).find((o) => o.id === actionId);
+    return opt?.tile !== undefined && isSolid(opt.tile) && Math.abs(c.x - (x + 0.5)) < 0.5 + HALF && Math.abs(c.y - (y + 0.5)) < 0.5 + HALF;
+  }
 
-    switch (a.kind) {
-      case "gather":
-        this.give(c, a.gives);
-        this.count1(c, tile === TILE.TREE ? "chop" : tile === TILE.STONE ? "mine" : "pickup");
-        this.setTile(i, TILE.GRASS);
-        break;
-      case "harvest":
-        this.give(c, a.gives);
-        this.count1(c, "harvest");
-        this.setCrop(i, null);
-        break;
-      case "till":
-        this.count1(c, "till");
-        this.setTile(i, TILE.SOIL);
-        break;
-      case "plant":
-        this.take(c, { [item!]: 1 });
-        this.count1(c, `plant:${a.crop}`);
-        this.setCrop(i, { type: a.crop, at: Date.now() });
-        break;
-      case "place":
-        if (isSolid(a.tile) && this.someoneOn(x, y)) return; // don't wall anybody in
-        this.take(c, { [item!]: 1 });
-        this.count1(c, `place:${item}`);
-        this.setTile(i, a.tile);
-        break;
-    }
+  /** Does one action (from actionsAt) on a tile in reach: pays the cost, gives the yield, changes the tile/crop. */
+  private act(c: Conn, x: number, y: number, actionId: string) {
+    if (Math.hypot(x + 0.5 - c.x, y + 0.5 - c.y) > REACH) return; // server enforces reach
+    const i = y * WORLD_W + x;
+    const opt = actionsAt(this.data.tiles[i], this.data.crops[i] as Crop | undefined, Date.now()).find((o) => o.id === actionId);
+    if (!opt) return this.fail(c, "gone"); // someone else was quicker, or it changed meanwhile
+    const inv = this.inventory(c.user.id);
+    if (!canAfford(inv, opt.cost)) return this.fail(c, "cantAfford");
+    if (opt.tile !== undefined && isSolid(opt.tile) && this.someoneOn(x, y)) return this.fail(c, "inTheWay");
+
+    this.take(c, opt.cost);
+    this.give(c, opt.gives);
+    this.add(c, opt.id);
+    if (opt.tile !== undefined) this.setTile(i, opt.tile);
+    if (opt.crop !== undefined) this.setCrop(i, opt.crop ? { type: opt.crop, at: Date.now() } : null);
     this.sendInv(c);
   }
 
@@ -194,20 +187,24 @@ export class World {
   private goto(c: Conn, msg: Extract<ClientMsg, { t: "goto" }>) {
     const x = Math.floor(msg.x), y = Math.floor(msg.y);
     if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H) return;
-    const item = msg.item ?? null;
-    if (item !== null && !isItem(item)) return;
+    const action = typeof msg.action === "string" && msg.action.length < 40 ? msg.action : null;
     const start = { x: Math.floor(c.x), y: Math.floor(c.y) };
-    const path = planRoute(this.data.tiles, start, x, y, !!msg.act);
+    // already close enough: do it right away (unless it would wall in the figure standing on that tile)
+    if (action && Math.hypot(x + 0.5 - c.x, y + 0.5 - c.y) <= REACH && !this.wouldWallIn(c, x, y, action)) {
+      if (c.route) this.endRoute(c, "cancelled");
+      return this.act(c, x, y, action);
+    }
+    const path = planRoute(this.data.tiles, start, x, y, !!action);
     if (!path) return this.endRoute(c, "noPath");
     // first go to the centre of the current tile, then from centre to centre
-    c.route = { path: [start, ...path], idx: 0, then: msg.act ? { x, y, item } : null };
+    c.route = { path: [start, ...path], idx: 0, then: action ? { x, y, action } : null };
     c.dx = c.dy = 0;
   }
 
   private endRoute(c: Conn, reason: "arrived" | "blocked" | "noPath" | "cancelled") {
     const then = reason === "arrived" ? c.route?.then : null;
     c.route = null;
-    if (then) this.use(c, { t: "use", ...then });
+    if (then) this.act(c, then.x, then.y, then.action);
     this.send(c.ws, { t: "routeEnd", reason });
   }
 

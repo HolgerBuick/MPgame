@@ -16,120 +16,117 @@ export const TILES = [
   { id: 2, name: "Rock", solid: true },
   { id: 3, name: "Sand", solid: false },
   { id: 4, name: "Tree", solid: true },
-  { id: 5, name: "Soil", solid: false }, // tilled with a hoe, crops grow here
+  { id: 5, name: "Field", solid: false }, // a bed: crops are sown here
   { id: 6, name: "Fence", solid: true },
   { id: 7, name: "Wooden floor", solid: false },
   { id: 8, name: "Scarecrow", solid: true },
+  { id: 9, name: "Stone path", solid: false },
 ] as const;
 
-export const TILE = { GRASS: 0, WATER: 1, STONE: 2, SAND: 3, TREE: 4, SOIL: 5, FENCE: 6, FLOOR: 7, SCARECROW: 8 } as const;
+export const TILE = { GRASS: 0, WATER: 1, STONE: 2, SAND: 3, TREE: 4, SOIL: 5, FENCE: 6, FLOOR: 7, SCARECROW: 8, PATH: 9 } as const;
 
 export function isSolid(tile: number): boolean {
   return TILES[tile]?.solid ?? true;
 }
 
-// ---- Content tables: add new items, recipes and crops here ----
+// ---- Content tables: items, crops, buildings, market prices ----
 
-export const ITEMS = {
-  wood: { name: "Wood", icon: "🪵" },
-  stone: { name: "Stone", icon: "🪨" },
-  seeds: { name: "Wheat seeds", icon: "🌱" },
-  wheat: { name: "Wheat", icon: "🌾" },
-  sapling: { name: "Sapling", icon: "🌳" },
-  hoe: { name: "Hoe", icon: "⛏️" },
-  fence: { name: "Fence", icon: "🚧" },
-  floor: { name: "Wooden floor", icon: "🟫" },
-  scarecrow: { name: "Scarecrow", icon: "🧑‍🌾" },
-} as const;
-export type ItemId = keyof typeof ITEMS;
+export type ItemId = "coins" | "wood" | "stone" | "seeds" | "carrotSeeds" | "pumpkinSeeds" | "sapling" | "wheat" | "carrot" | "pumpkin";
+/** material: for building · seed: to sow/plant · produce: harvest, to sell */
+export type ItemKind = "money" | "material" | "seed" | "produce";
+export interface ItemDef { icon: string; kind: ItemKind; sell?: number; buy?: number }
+
+export const ITEMS: Record<ItemId, ItemDef> = {
+  coins: { icon: "🪙", kind: "money" },
+  wood: { icon: "🪵", kind: "material", sell: 1 },
+  stone: { icon: "🪨", kind: "material", sell: 1 },
+  seeds: { icon: "🌱", kind: "seed", buy: 2 }, // wheat seeds
+  carrotSeeds: { icon: "🌱", kind: "seed", buy: 6 },
+  pumpkinSeeds: { icon: "🌱", kind: "seed", buy: 15 },
+  sapling: { icon: "🌳", kind: "seed" },
+  wheat: { icon: "🌾", kind: "produce", sell: 2 },
+  carrot: { icon: "🥕", kind: "produce", sell: 6 },
+  pumpkin: { icon: "🎃", kind: "produce", sell: 20 },
+};
+export const ITEM_IDS = Object.keys(ITEMS) as ItemId[];
 export const isItem = (v: unknown): v is ItemId => typeof v === "string" && Object.hasOwn(ITEMS, v);
 
-/** Items that can be selected in the hotbar and used on a tile. Everything else is material. */
-export const USABLE: readonly ItemId[] = ["hoe", "seeds", "sapling", "fence", "floor", "scarecrow"];
-
 export type Inventory = Partial<Record<ItemId, number>>;
-export const MAX_STACK = 999;
-export const START_ITEMS: Inventory = { seeds: 5 };
+export const MAX_STACK = 9999;
+export const START_ITEMS: Inventory = { seeds: 3, coins: 10 };
 
-export interface Recipe {
-  id: string;
-  out: Inventory;
-  needs: Inventory;
+export function canAfford(inv: Inventory, cost: Inventory): boolean {
+  return (Object.entries(cost) as [ItemId, number][]).every(([k, n]) => (inv[k] ?? 0) >= n);
 }
-export const RECIPES: readonly Recipe[] = [
-  { id: "hoe", out: { hoe: 1 }, needs: { wood: 2, stone: 1 } },
-  { id: "fence", out: { fence: 2 }, needs: { wood: 2 } },
-  { id: "floor", out: { floor: 2 }, needs: { wood: 2 } },
-  { id: "scarecrow", out: { scarecrow: 1 }, needs: { wood: 2, wheat: 3 } },
-];
 
-export type CropId = "wheat" | "tree";
+export type CropId = "wheat" | "carrot" | "pumpkin" | "tree";
 export interface CropDef {
   growMs: number;
-  /** what harvesting a ripe crop with bare hands gives */
+  /** the item used to sow/plant it */
+  seed: ItemId;
+  /** what harvesting the ripe crop gives (always one seed back, so you can sow again) */
   yields?: Inventory;
-  /** when grown, the crop turns into this tile by itself */
+  /** when grown, the crop turns into this tile by itself (saplings -> trees) */
   becomes?: number;
 }
 export const CROPS: Record<CropId, CropDef> = {
-  wheat: { growMs: 90_000, yields: { wheat: 2, seeds: 1 } },
-  tree: { growMs: 120_000, becomes: TILE.TREE },
+  wheat: { growMs: 45_000, seed: "seeds", yields: { wheat: 3, seeds: 1 } },
+  carrot: { growMs: 120_000, seed: "carrotSeeds", yields: { carrot: 2, carrotSeeds: 1 } },
+  pumpkin: { growMs: 300_000, seed: "pumpkinSeeds", yields: { pumpkin: 1, pumpkinSeeds: 1 } },
+  tree: { growMs: 120_000, seed: "sapling", becomes: TILE.TREE },
 };
+/** Crops sown on a field. */
+export const FIELD_CROPS: CropId[] = ["wheat", "carrot", "pumpkin"];
 
-/** Planting: which item grows which crop, and on which tile. */
-export const PLANTS: Partial<Record<ItemId, { crop: CropId; on: number }>> = {
-  seeds: { crop: "wheat", on: TILE.SOIL },
-  sapling: { crop: "tree", on: TILE.GRASS },
+export type BuildId = "fence" | "floor" | "path" | "scarecrow";
+/** Things built directly from materials on grass or sand. Taking them down gives the materials back. */
+export const BUILDS: Record<BuildId, { tile: number; cost: Inventory }> = {
+  fence: { tile: TILE.FENCE, cost: { wood: 1 } },
+  path: { tile: TILE.PATH, cost: { stone: 1 } },
+  floor: { tile: TILE.FLOOR, cost: { wood: 1 } },
+  scarecrow: { tile: TILE.SCARECROW, cost: { wood: 2, wheat: 2 } },
 };
-
-/** Placing: which item becomes which tile (on grass or sand). */
-export const PLACE: Partial<Record<ItemId, number>> = {
-  fence: TILE.FENCE,
-  floor: TILE.FLOOR,
-  scarecrow: TILE.SCARECROW,
-};
-
-/** Bare hands on a tile: what it gives. The tile turns into grass. */
-export const GATHER: Partial<Record<number, Inventory>> = {
-  [TILE.TREE]: { wood: 2, sapling: 1 },
-  [TILE.STONE]: { stone: 1 },
-  [TILE.FENCE]: { fence: 1 },
-  [TILE.FLOOR]: { floor: 1 },
-  [TILE.SCARECROW]: { scarecrow: 1 },
-};
+const BUILD_BY_TILE = new Map(Object.values(BUILDS).map((b) => [b.tile, b]));
 
 export interface Crop {
   type: CropId;
   at: number; // planted at (server time, ms)
 }
 
-export type Action =
-  | { kind: "gather"; gives: Inventory }
-  | { kind: "harvest"; gives: Inventory }
-  | { kind: "till" }
-  | { kind: "plant"; crop: CropId }
-  | { kind: "place"; tile: number };
+/** One thing you can do on a tile: what it costs, what you get, and how the tile changes. */
+export interface ActionOption {
+  id: string; // "chop", "mine", "harvest", "till", "untill", "plantTree", "sow:<crop>", "build:<id>", "remove"
+  cost: Inventory;
+  gives: Inventory;
+  tile?: number; // tile afterwards
+  crop?: CropId | null; // crop afterwards (null = removed)
+}
+/** Actions a plain tap does straight away (no menu). */
+export const TAP_ACTIONS = new Set(["chop", "mine", "harvest"]);
 
-/**
- * The game rules in one place: what using `item` (null = bare hands) on a tile does, or null if nothing.
- * The server applies it; the client uses it to decide between "act" and "walk there", and to explain.
- */
-export function actionFor(item: ItemId | null, tile: number, crop: Crop | undefined, now: number): Action | null {
+/** The game rules in one place: everything possible on a tile. Used by the server (to check) and the client (menus). */
+export function actionsAt(tile: number, crop: Crop | undefined, now: number): ActionOption[] {
   if (crop) {
     const def = CROPS[crop.type];
-    if (item === null && def?.yields && now - crop.at >= def.growMs) return { kind: "harvest", gives: def.yields };
-    return null;
+    return def?.yields && now - crop.at >= def.growMs ? [{ id: "harvest", cost: {}, gives: def.yields, crop: null }] : [];
   }
-  if (item === null) {
-    const g = GATHER[tile];
-    return g ? { kind: "gather", gives: g } : null;
+  const out: ActionOption[] = [];
+  if (tile === TILE.TREE) out.push({ id: "chop", cost: {}, gives: { wood: 2, sapling: 1 }, tile: TILE.GRASS });
+  if (tile === TILE.STONE) out.push({ id: "mine", cost: {}, gives: { stone: 2 }, tile: TILE.GRASS });
+  if (tile === TILE.GRASS) {
+    out.push({ id: "till", cost: {}, gives: {}, tile: TILE.SOIL });
+    out.push({ id: "plantTree", cost: { sapling: 1 }, gives: {}, crop: "tree" });
   }
-  if (item === "hoe") return tile === TILE.GRASS ? { kind: "till" } : null;
-  const plant = PLANTS[item];
-  if (plant) return tile === plant.on ? { kind: "plant", crop: plant.crop } : null;
-  const place = PLACE[item];
-  if (place !== undefined) return tile === TILE.GRASS || tile === TILE.SAND ? { kind: "place", tile: place } : null;
-  return null;
+  if (tile === TILE.GRASS || tile === TILE.SAND) {
+    for (const [id, b] of Object.entries(BUILDS)) out.push({ id: `build:${id}`, cost: b.cost, gives: {}, tile: b.tile });
+  }
+  if (tile === TILE.SOIL) {
+    for (const c of FIELD_CROPS) out.push({ id: `sow:${c}`, cost: { [CROPS[c].seed]: 1 }, gives: {}, crop: c });
+    out.push({ id: "untill", cost: {}, gives: {}, tile: TILE.GRASS });
+  }
+  const built = BUILD_BY_TILE.get(tile);
+  if (built) out.push({ id: "remove", cost: {}, gives: built.cost, tile: TILE.GRASS });
+  return out;
 }
 
 // ---- Walking: path-finding on the tile grid (used by the server to walk players to a tapped spot) ----
@@ -171,14 +168,14 @@ export function findPath(tiles: number[], start: Tile, goal: (x: number, y: numb
  */
 export function planRoute(tiles: number[], start: Tile, tx: number, ty: number, act: boolean): Tile[] | null {
   const goal = act
-    ? (x: number, y: number) => Math.hypot(tx - x, ty - y) <= REACH - 0.8
+    ? (x: number, y: number) => (x !== tx || y !== ty) && Math.hypot(tx - x, ty - y) <= REACH - 0.8
     : isSolid(tiles[ty * WORLD_W + tx])
       ? (x: number, y: number) => Math.max(Math.abs(tx - x), Math.abs(ty - y)) <= 1
       : (x: number, y: number) => x === tx && y === ty;
   return findPath(tiles, start, goal);
 }
 
-/** Progress counters per player, used for the goals ("chop", "mine", "craft:hoe", "plant:wheat", ...). */
+/** Progress counters per player, used for the goals (action ids like "chop", "sow:wheat", plus "sell", "buy:<item>"). */
 export type Stats = Record<string, number>;
 
 export interface PlayerState {
@@ -199,9 +196,9 @@ export interface WorldInfo {
 // ---- Client -> server (WebSocket) ----
 export type ClientMsg =
   | { t: "input"; dx: number; dy: number } // direction, each -1..1
-  | { t: "use"; x: number; y: number; item: ItemId | null } // use the selected item (null = bare hands) on a tile
-  | { t: "craft"; id: string }
-  | { t: "goto"; x: number; y: number; act: boolean; item: ItemId | null }; // walk there (and use the item there if act)
+  | { t: "goto"; x: number; y: number; action: string | null } // walk there; with an action, walk close and do it
+  | { t: "sell"; item: ItemId; n: number }
+  | { t: "buy"; item: ItemId; n: number };
 
 export interface CropState extends Crop {
   i: number; // tile index (y * WORLD_W + x)
@@ -218,4 +215,5 @@ export type ServerMsg =
   | { t: "state"; tick: number; players: PlayerState[] }
   | { t: "tile"; x: number; y: number; tile: number }
   | { t: "routeEnd"; reason: "arrived" | "blocked" | "noPath" | "cancelled" }
+  | { t: "fail"; reason: "inTheWay" | "cantAfford" | "gone" } // an action could not be done
   | { t: "error"; message: string };

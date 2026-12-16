@@ -21,26 +21,60 @@
     #msg { color: #ff8b8b; min-height: 1.2em; }
     .version { position: fixed; bottom: 8px; font-size: 12px; color: #667; }
 
-    #hud { position: fixed; top: 8px; left: 8px; right: 8px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; pointer-events: none; }
-    #hud .bar { display: flex; gap: 6px; align-items: center; width: 100%; }
-    #hud .bar > *, #inv { background: #000a; padding: 6px 10px; border-radius: 8px; font-size: 14px; pointer-events: auto; color: #fff; border: 0; }
-    #inv, #goal { pointer-events: none !important; } /* taps go through to the map */
-    #info { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-    #craftBtn { margin-left: auto; }
-    #goal { background: #1d3557e6; border-radius: 8px; padding: 6px 10px; font-size: 14px; pointer-events: auto; max-width: 440px; }
-    #goalHow { font-size: 12.5px; opacity: 0.85; margin-top: 2px; }
-    .card { width: 100%; max-width: 440px; background: #14181ff2; border: 1px solid #3a4352; border-radius: 12px; padding: 10px; pointer-events: auto; font-size: 14px; line-height: 1.45; }
-    .card h3 { margin: 0 0 8px; font-size: 15px; }
-    #craftList { display: flex; flex-direction: column; gap: 6px; }
-    #craft button { font-size: 15px; padding: 10px; border-radius: 8px; border: 0; background: #3d7de0; color: #fff; display: flex; justify-content: space-between; gap: 8px; }
-    #craft button:disabled { background: #2b3444; color: #889; }
-    #help button { margin-top: 8px; padding: 8px 14px; border-radius: 8px; border: 0; background: #3d7de0; color: #fff; font-size: 14px; }
+    /* ---- in-game HUD ---- */
+    button { font-family: inherit; }
+    #hud { position: fixed; top: 0; left: 0; right: 0; padding: 8px; padding-top: max(8px, env(safe-area-inset-top)); display: flex; flex-direction: column; gap: 6px; align-items: flex-start; pointer-events: none; }
+    #top { display: flex; gap: 6px; align-items: stretch; width: 100%; }
+    #top button { pointer-events: auto; background: #000b; color: #fff; border: 0; border-radius: 10px; font-size: 16px; min-height: 40px; padding: 0 12px; }
+    #chips { display: flex; gap: 12px; align-items: center; }
+    #centerBtn { margin-left: auto; }
+    #goal { pointer-events: auto; background: #1d3557eb; border-radius: 10px; padding: 7px 10px; font-size: 14px; max-width: 440px; cursor: pointer; }
+    #goalHow { font-size: 13px; opacity: 0.9; margin-top: 3px; line-height: 1.35; }
+    #goal.small #goalHow { display: none; }
 
-    #hotbar { position: fixed; bottom: 8px; left: 8px; right: 8px; display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; pointer-events: none; }
-    #hotbar button { pointer-events: auto; min-width: 52px; height: 48px; padding: 0 10px; border-radius: 8px; border: 3px solid #0008; background: #1f2631ee; color: #fff; font-size: 18px; }
-    #hotbar button.sel { border-color: #fff; }
-    #centerBtn { position: fixed; right: 12px; bottom: 70px; width: 48px; height: 48px; border-radius: 24px; border: 0; background: #000a; font-size: 22px; }
-    #toast { position: fixed; left: 50%; bottom: 72px; transform: translateX(-50%); max-width: calc(100% - 90px); background: #000c; color: #fff; padding: 8px 12px; border-radius: 8px; font-size: 14px; text-align: center; pointer-events: none; }
+    #bottom { position: fixed; left: 0; right: 0; bottom: 0; padding: 8px; padding-bottom: max(8px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+    #bottom > * { pointer-events: auto; width: 100%; max-width: 520px; }
+    #toast { pointer-events: none !important; width: auto !important; background: #000d; color: #fff; padding: 8px 12px; border-radius: 8px; font-size: 14px; text-align: center; }
+    #nav { display: flex; gap: 8px; }
+    #nav button { flex: 1; height: 48px; border: 0; border-radius: 12px; background: #1f2631f0; color: #fff; font-size: 16px; }
+    #nav button.on { background: #3d7de0; }
+    .box { background: #14181ff5; border: 1px solid #3a4352; border-radius: 14px; padding: 10px; color: #eee; font-size: 14px; }
+    .boxHead { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-weight: 600; font-size: 15px; }
+    .boxHead img { width: 24px; height: 24px; image-rendering: pixelated; border-radius: 4px; }
+    .boxHead .x { margin-left: auto; background: #2b3444; color: #fff; border: 0; border-radius: 8px; width: 34px; height: 34px; font-size: 16px; }
+    #actionList { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
+    .act { flex: 0 0 auto; width: 98px; border: 0; border-radius: 10px; background: #2d5fae; color: #fff; padding: 8px 6px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 13px; line-height: 1.25; }
+    .act .ic { font-size: 24px; height: 30px; display: flex; align-items: center; }
+    .act .ic img { width: 28px; height: 28px; image-rendering: pixelated; border-radius: 4px; }
+    .act b { font-size: 13.5px; }
+    .act small { opacity: 0.9; font-size: 12px; }
+    .act.no { background: #2b3444; color: #aab; }
+    .act .miss { color: #ff9b9b; }
+    #sheetBody { max-height: 52vh; overflow: auto; line-height: 1.45; }
+    #sheetBody h4 { margin: 10px 0 4px; font-size: 13px; color: #9ab; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+    #sheetBody h4:first-child { margin-top: 0; }
+    #sheetBody p { margin: 4px 0 8px; color: #bcc; }
+    .line { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #262e3a; }
+    .line .ic { font-size: 20px; width: 28px; text-align: center; }
+    .line .nm { flex: 1; }
+    .line .nm small { display: block; color: #9ab; }
+    .line .n { font-weight: 600; min-width: 2.5em; text-align: right; }
+    .line button, .bigBtn { border: 0; border-radius: 8px; background: #3d7de0; color: #fff; padding: 8px 10px; font-size: 14px; min-width: 52px; }
+    .line button:disabled { background: #2b3444; color: #778; }
+    .bigBtn { width: 100%; margin-top: 10px; padding: 11px; font-size: 15px; }
+    .bigBtn.red { background: #8a3a3a; }
+    @media (max-height: 520px) {
+      #nav button { height: 38px; font-size: 14px; }
+      #bottom { gap: 6px; padding-top: 4px; }
+      .box { padding: 7px 9px; }
+      .boxHead { margin-bottom: 5px; }
+      .boxHead .x { width: 30px; height: 30px; }
+      .act { padding: 5px; }
+      .act .ic { height: 24px; font-size: 20px; }
+      #sheetBody { max-height: 40vh; }
+      #goalHow { display: none; }
+    }
+    .code { font-size: 26px; font-weight: 700; letter-spacing: 0.12em; text-align: center; padding: 6px; background: #1f2631; border-radius: 8px; user-select: all; }
     #boot { position: fixed; left: 8px; right: 8px; bottom: 36px; z-index: 10; text-align: center; color: #9aa; font-size: 14px; }
     #boot.err { top: 8px; bottom: auto; background: #b33; color: #fff; padding: 10px; border-radius: 8px; }
     .hidden { display: none !important; }
@@ -83,20 +117,28 @@
   </div>
 
   <div id="hud" class="hidden">
-    <div class="bar">
-      <span id="info"></span>
-      <button id="craftBtn" data-i18n="craft"></button>
-      <button id="helpBtn" data-i18n-title="help">?</button>
-      <button id="leaveBtn" data-i18n="leave"></button>
+    <div id="top">
+      <button id="menuBtn" data-i18n-title="menu">☰</button>
+      <button id="chips" data-i18n-title="backpack"><span id="cCoins">🪙 0</span><span id="cWood">🪵 0</span><span id="cStone">🪨 0</span></button>
+      <button id="centerBtn" class="hidden" data-i18n-title="centerTitle">📍</button>
     </div>
-    <div id="inv"></div>
     <div id="goal" class="hidden"><div id="goalTitle"></div><div id="goalHow"></div></div>
-    <div id="craft" class="card hidden"><h3 data-i18n="craft"></h3><div id="craftList"></div></div>
-    <div id="help" class="card hidden"><div id="helpText"></div><button id="helpClose" data-i18n="close"></button></div>
   </div>
-  <button id="centerBtn" class="hidden" data-i18n-title="centerTitle">📍</button>
-  <div id="toast" class="hidden"></div>
-  <div id="hotbar" class="hidden"></div>
+  <div id="bottom" class="hidden">
+    <div id="toast" class="hidden"></div>
+    <div id="actions" class="box hidden">
+      <div class="boxHead"><img id="actionsIcon" alt="" /><span id="actionsTitle"></span><button class="x" id="actionsClose">✕</button></div>
+      <div id="actionList"></div>
+    </div>
+    <div id="sheet" class="box hidden">
+      <div class="boxHead"><span id="sheetTitle"></span><button class="x" id="sheetClose">✕</button></div>
+      <div id="sheetBody"></div>
+    </div>
+    <nav id="nav">
+      <button id="bagBtn">🎒 <span data-i18n="backpack"></span></button>
+      <button id="marketBtn">🏪 <span data-i18n="market"></span></button>
+    </nav>
+  </div>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
