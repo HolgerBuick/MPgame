@@ -316,7 +316,10 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       // Overlay: reach circle, tap feedback, finger marker
       const o = this.overlay;
       o.clear();
-      if (me) o.lineStyle(1, 0xffffff, 0.25).strokeCircle(me.sprite.x, me.sprite.y, REACH * T);
+      if (me) { // the tiles the figure can work on right now: its own and the 8 around it
+        const fx = Math.floor(me.target.x) - REACH, fy = Math.floor(me.target.y) - REACH, n = 2 * REACH + 1;
+        o.lineStyle(1, 0xffffff, 0.3).strokeRect(fx * T, fy * T, n * T, n * T);
+      }
       if (selected) o.lineStyle(3, 0xffe066, 1).strokeRect(selected.x * T + 1, selected.y * T + 1, T - 2, T - 2);
       if (flash && now < flash.until) {
         o.lineStyle(3, flash.ok ? 0xffffff : 0xff5555, 0.9).strokeRect(flash.x * T + 1, flash.y * T + 1, T - 2, T - 2);

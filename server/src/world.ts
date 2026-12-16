@@ -1,7 +1,7 @@
 import type { WebSocket } from "ws";
 import {
-  CROPS, INTEREST_RADIUS, ITEMS, MAX_PLAYERS_PER_WORLD, MAX_STACK, PLAYER_SPEED, REACH, START_ITEMS,
-  TICK_RATE, TILE, WORLD_H, WORLD_W, actionsAt, canAfford, isBuilt, isItem, isSolid, planRoute,
+  CROPS, INTEREST_RADIUS, ITEMS, MAX_PLAYERS_PER_WORLD, MAX_STACK, PLAYER_SPEED, START_ITEMS,
+  TICK_RATE, TILE, WORLD_H, WORLD_W, actionsAt, canAfford, inReach, isBuilt, isItem, isSolid, planRoute,
   type FailReason,
   type ClientMsg, type Crop, type CropState, type Inventory, type ItemId, type PlayerState, type ServerMsg, type Stats, type Tile,
 } from "@mpgame/shared";
@@ -22,7 +22,7 @@ interface Conn {
 }
 
 const HALF = 0.3; // player collision half-size in tiles
-const SPAWN = { x: WORLD_W / 2, y: WORLD_H / 2 };
+const SPAWN = { x: WORLD_W / 2 + 0.5, y: WORLD_H / 2 + 0.5 }; // middle of a tile, so a new player blocks only one
 
 /** A running world: authoritative simulation for up to MAX_PLAYERS_PER_WORLD players. */
 export class World {
@@ -184,7 +184,7 @@ export class World {
    * Returns why it could not be done (null = done, "gone" = no longer possible there).
    */
   private act(c: Conn, x: number, y: number, actionId: string): FailReason | "gone" | null {
-    if (Math.hypot(x + 0.5 - c.x, y + 0.5 - c.y) > REACH) return "gone"; // server enforces reach
+    if (!inReach(c.x, c.y, x, y)) return "gone"; // server enforces reach
     const i = y * WORLD_W + x;
     const opt = actionsAt(this.data.tiles[i], this.data.crops[i] as Crop | undefined, Date.now()).find((o) => o.id === actionId);
     if (!opt) return "gone"; // someone else was quicker, or it changed meanwhile
@@ -239,7 +239,7 @@ export class World {
   private next(c: Conn) {
     while (c.queue.length && !c.route) {
       const q = c.queue[0];
-      if (Math.hypot(q.x + 0.5 - c.x, q.y + 0.5 - c.y) <= REACH && !this.wouldWallIn(c, q.x, q.y, q.action)) {
+      if (inReach(c.x, c.y, q.x, q.y) && !this.wouldWallIn(c, q.x, q.y, q.action)) {
         c.queue.shift();
         this.reportAct(c, this.act(c, q.x, q.y, q.action));
         continue;

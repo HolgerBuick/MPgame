@@ -5,7 +5,11 @@ export const WORLD_H = 64;
 export const MAX_PLAYERS_PER_WORLD = 8;
 export const TICK_RATE = 20; // server ticks per second
 export const PLAYER_SPEED = 4; // tiles per second
-export const REACH = 4; // how far (in tiles) a player may edit the world
+/** A player can act on the tile they stand on and the 8 tiles around it (so not over a fence). */
+export const REACH = 1;
+/** Can a player standing at (px, py) act on tile (tx, ty)? */
+export const inReach = (px: number, py: number, tx: number, ty: number) =>
+  Math.max(Math.abs(Math.floor(px) - tx), Math.abs(Math.floor(py) - ty)) <= REACH;
 /** Players further away than this (in tiles) are not sent to a client. */
 export const INTEREST_RADIUS = 24;
 
@@ -177,7 +181,7 @@ export function findPath(tiles: number[], start: Tile, goal: (x: number, y: numb
 export function planRoute(tiles: number[], start: Tile, tx: number, ty: number, act: boolean, passable?: Passable): Tile[] | null {
   const canWalk = passable ?? ((i: number) => !isSolid(tiles[i]));
   const goal = act
-    ? (x: number, y: number) => (x !== tx || y !== ty) && Math.hypot(tx - x, ty - y) <= REACH - 0.8
+    ? (x: number, y: number) => (x !== tx || y !== ty) && Math.max(Math.abs(tx - x), Math.abs(ty - y)) <= REACH
     : !canWalk(ty * WORLD_W + tx)
       ? (x: number, y: number) => Math.max(Math.abs(tx - x), Math.abs(ty - y)) <= 1
       : (x: number, y: number) => x === tx && y === ty;
