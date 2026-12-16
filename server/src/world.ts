@@ -1,6 +1,6 @@
 import type { WebSocket } from "ws";
 import {
-  AREA_ACTIONS, CRAFTS, CROPS, INTEREST_RADIUS, ITEMS, TRACTOR_SPEED, MAX_PLAYERS_PER_WORLD, MAX_STACK, PLAYER_SPEED, START_ITEMS,
+  AREA_ACTIONS, CRAFTS, DRIVE_UNDER, CROPS, INTEREST_RADIUS, ITEMS, TRACTOR_SPEED, MAX_PLAYERS_PER_WORLD, MAX_STACK, PLAYER_SPEED, START_ITEMS,
   TICK_RATE, TILE, WORLD_H, WORLD_W, actionsAt, canAfford, inReach, isBuilt, isItem, isSolid, planRoute,
   type FailReason,
   type ClientMsg, type Crop, type CropState, type Inventory, type ItemId, type PlayerState, type ServerMsg, type Stats, type Tile,
@@ -19,6 +19,10 @@ interface Conn {
   route: { path: Tile[]; idx: number; act: boolean } | null;
   /** waiting actions, done one after another (the first one is being walked to) */
   queue: { x: number; y: number; action: string }[];
+  /** chosen repeat-mode action (a tractor does it while driving), the last tile worked from, "out of x" told */
+  implement: string | null;
+  workedFrom: number;
+  toldCantAfford: boolean;
 }
 
 const HALF = 0.3; // player collision half-size in tiles
@@ -59,7 +63,7 @@ export class World {
 
     const saved = this.data.positions[user.id];
     const p = saved && !this.blocked(user.id, saved.x, saved.y) ? saved : SPAWN;
-    this.conns.set(user.id, { user, ws, x: p.x, y: p.y, dx: 0, dy: 0, route: null, queue: [] });
+    this.conns.set(user.id, { user, ws, x: p.x, y: p.y, dx: 0, dy: 0, route: null, queue: [], implement: null, workedFrom: -1, toldCantAfford: false });
     if (!this.data.members.includes(user.id)) { this.data.members.push(user.id); this.dirty = true; }
 
     const crops: CropState[] = Object.entries(this.data.crops).map(([i, c]) => ({ i: Number(i), ...(c as Crop) }));
@@ -101,6 +105,10 @@ export class World {
       }
     } else if (msg.t === "goto") {
       this.goto(c, msg);
+    } else if (msg.t === "implement") {
+      c.implement = typeof msg.action === "string" && msg.action.length < 40 ? msg.action : null;
+      c.workedFrom = -1; // start working right where the tractor stands
+      c.toldCantAfford = false;
     } else if (msg.t === "craft") {
       this.craft(c, msg.item);
     } else if (msg.t === "sell" || msg.t === "buy") {
@@ -330,16 +338,41 @@ export class World {
     }
   }
 
+  /** Tractor: work the tiles it drives over (each time it reaches a new tile). */
+  private drive(c: Conn) {
+    const px = Math.floor(c.x), py = Math.floor(c.y), here = py * WORLD_W + px;
+    if (here === c.workedFrom || !this.hasTractor(c)) return;
+    c.workedFrom = here;
+    let done = false, broke = false;
+    const tryAct = (x: number, y: number, id: string) => {
+      if (x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H) return;
+      const r = this.act(c, x, y, id, false);
+      if (r === null) done = true; else if (r === "cantAfford") broke = true;
+    };
+    const imp = c.implement;
+    for (let y = py - 1; y <= py + 1; y++) for (let x = px - 1; x <= px + 1; x++) {
+      tryAct(x, y, "harvest");
+      if (imp && imp !== "harvest" && AREA_ACTIONS.has(imp)) tryAct(x, y, imp);
+    }
+    if (imp && DRIVE_UNDER.has(imp)) tryAct(px, py, imp);
+    if (done) this.sendInv(c);
+    if (broke && !done && !c.toldCantAfford) { c.toldCantAfford = true; this.send(c.ws, { t: "fail", reason: "cantAfford" }); }
+    if (done) c.toldCantAfford = false;
+  }
+
   private speed(c: Conn) { return this.hasTractor(c) ? TRACTOR_SPEED : PLAYER_SPEED; }
 
   private step(dt: number) {
     this.tick++;
     if (this.tick % TICK_RATE === 0) this.growTrees();
     for (const c of this.conns.values()) {
-      if (c.route) { this.walkRoute(c, dt); continue; }
-      const nx = c.x + c.dx * this.speed(c) * dt, ny = c.y + c.dy * this.speed(c) * dt;
-      if (!this.blocked(c.user.id, nx, c.y)) c.x = nx; // axis-separated so players slide along walls
-      if (!this.blocked(c.user.id, c.x, ny)) c.y = ny;
+      if (c.route) this.walkRoute(c, dt);
+      else {
+        const nx = c.x + c.dx * this.speed(c) * dt, ny = c.y + c.dy * this.speed(c) * dt;
+        if (!this.blocked(c.user.id, nx, c.y)) c.x = nx; // axis-separated so players slide along walls
+        if (!this.blocked(c.user.id, c.x, ny)) c.y = ny;
+      }
+      this.drive(c);
     }
     // Area of interest: each client only gets players near them.
     const all: PlayerState[] = [...this.conns.values()].map((c) => ({

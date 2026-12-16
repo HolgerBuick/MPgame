@@ -68,6 +68,11 @@ export const CRAFTS: Partial<Record<ItemId, Inventory>> = {
 /** With a tractor the figure drives faster, and these actions are done on every matching tile around it at once. */
 export const TRACTOR_SPEED = 7;
 export const AREA_ACTIONS = new Set(["harvest", "sow:wheat", "sow:carrot", "sow:pumpkin"]);
+/**
+ * Driving a tractor: ripe crops in the 3×3 around it are always harvested; with a repeat-mode action chosen,
+ * AREA_ACTIONS are done in the 3×3 around it and these on the tile under it.
+ */
+export const DRIVE_UNDER = new Set(["till", "build:path", "build:floor"]);
 
 export type Inventory = Partial<Record<ItemId, number>>;
 export const MAX_STACK = 9999;
@@ -88,10 +93,10 @@ export interface CropDef {
   becomes?: number;
 }
 export const CROPS: Record<CropId, CropDef> = {
-  wheat: { growMs: 45_000, seed: "seeds", yields: { wheat: 3, seeds: 1 } },
-  carrot: { growMs: 120_000, seed: "carrotSeeds", yields: { carrot: 2, carrotSeeds: 1 } },
-  pumpkin: { growMs: 300_000, seed: "pumpkinSeeds", yields: { pumpkin: 1, pumpkinSeeds: 1 } },
-  tree: { growMs: 120_000, seed: "sapling", becomes: TILE.TREE },
+  wheat: { growMs: 240_000, seed: "seeds", yields: { wheat: 4, seeds: 1 } },
+  carrot: { growMs: 480_000, seed: "carrotSeeds", yields: { carrot: 3, carrotSeeds: 1 } },
+  pumpkin: { growMs: 900_000, seed: "pumpkinSeeds", yields: { pumpkin: 2, pumpkinSeeds: 1 } },
+  tree: { growMs: 300_000, seed: "sapling", becomes: TILE.TREE },
 };
 /** Crops sown on a field. */
 export const FIELD_CROPS: CropId[] = ["wheat", "carrot", "pumpkin"];
@@ -228,7 +233,9 @@ export type ClientMsg =
   | { t: "goto"; x: number; y: number; action: string | null }
   | { t: "sell"; item: ItemId; n: number }
   | { t: "buy"; item: ItemId; n: number }
-  | { t: "craft"; item: ItemId };
+  | { t: "craft"; item: ItemId }
+  // the chosen repeat-mode action: a tractor also does it on the tiles it drives over (null = none)
+  | { t: "implement"; action: string | null };
 
 export interface CropState extends Crop {
   i: number; // tile index (y * WORLD_W + x)

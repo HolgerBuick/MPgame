@@ -77,8 +77,10 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   // In repeat mode a moving finger "paints": every tile it crosses gets the chosen action.
   let press: {
     ptr: Phaser.Input.Pointer; x: number; y: number; lastX: number; lastY: number; t: number;
-    panning: boolean; onFigure: boolean; painting: boolean;
+    panning: boolean; onFigure: boolean; painting: boolean; tile: { x: number; y: number };
   } | null = null;
+  /** Last tap time: while the player taps tile after tile the camera holds still (see update). */
+  let lastTapAt = -1e9;
   /** tiles already handled during the current swipe, and how many more actions the backpack allows */
   let painted = new Set<number>();
   let paintBudget = 0;
@@ -105,6 +107,8 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     cropsG!: Phaser.GameObjects.Graphics;
 
     create() {
+      // for automated UI tests: where a world point is on screen
+      (window as unknown as { __toScreen: unknown }).__toScreen = (wx: number, wy: number) => { const c = this.cameras.main; return { x: (wx - c.worldView.x) * c.zoom, y: (wy - c.worldView.y) * c.zoom }; };
       scene = this;
       makeTileTexture(this, T);
       cb.onTileIcons(tileIcons(this));
@@ -127,7 +131,8 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
           press = null;
         } else if (!press && !pinch && !dragPtr) {
           const onFigure = !!me && Math.hypot(w.x - me.sprite.x, w.y - me.sprite.y) <= grab;
-          press = { ptr: p, x: p.x, y: p.y, lastX: p.x, lastY: p.y, t: performance.now(), panning: false, onFigure, painting: false };
+          press = { ptr: p, x: p.x, y: p.y, lastX: p.x, lastY: p.y, t: performance.now(), panning: false, onFigure, painting: false,
+            tile: { x: Math.floor(w.x / T), y: Math.floor(w.y / T) } }; // the tile under the finger when it touched
         }
       });
       this.input.on("pointermove", (p: Phaser.Input.Pointer) => {
@@ -154,7 +159,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
             if (following) this.cameras.main.stopFollow(); // hold the map still under the finger while the figure works
             startPainting();
             paintAlong(this.cameras.main.getWorldPoint(press.x, press.y), this.cameras.main.getWorldPoint(press.x, press.y));
-          } else if (press.onFigure) { dragPtr = press.ptr; press = null; return; } // started on the figure: steer it
+          } else if (press.onFigure) { dragPtr = press.ptr; press = null; lastTapAt = -1e9; return; } // started on the figure: steer it
           else { press.panning = true; setFollow(false); }
         }
         if (press.painting) {
@@ -181,11 +186,9 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         if (press && press.ptr.id === p.id) {
           if (press.painting && following) { const me = players.get(you); if (me) this.cameras.main.startFollow(me.sprite, true, 0.15, 0.15); }
           const wasTap = !press.panning && !press.painting && performance.now() - press.t < 600;
+          const tile = press.tile; // not where the finger is lifted: the map may have moved meanwhile
           press = null;
-          if (wasTap) {
-            const w = this.cameras.main.getWorldPoint(p.x, p.y);
-            onTap(Math.floor(w.x / T), Math.floor(w.y / T));
-          }
+          if (wasTap) { lastTapAt = performance.now(); onTap(tile.x, tile.y); }
         }
       };
       this.input.on("pointerup", release);
@@ -304,9 +307,8 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
           continue;
         }
         if (p < 1) {
-          // growing: a green sprout that gets bigger, plus a progress bar
-          const h = 4 + 12 * p;
-          g.fillStyle(0x6fcf5a).fillRect(cx - 1, py + 26 - h, 2, h).fillCircle(cx - 3, py + 26 - h, 2 + 2 * p).fillCircle(cx + 3, py + 26 - h + 2, 2 + 2 * p);
+          // growing: 4 visible stages (seed, sprout, young plant, almost ripe), plus a progress bar
+          drawStage(g, c.type, Math.floor(p * 4), cx, py);
           g.fillStyle(0x000000, 0.45).fillRect(px + 4, py + 28, T - 8, 3);
           g.fillStyle(0xffffff, 0.9).fillRect(px + 4, py + 28, (T - 8) * p, 3);
           continue;
@@ -342,6 +344,16 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       // Keep the figure in the middle of the part of the screen that menus don't cover.
       const wantOffset = -bottomInset / 2 / cam.zoom;
       cam.followOffset.y += (wantOffset - cam.followOffset.y) * 0.15;
+      // While the player is tapping tiles (repeat mode, waiting actions, or a tap in the last few seconds)
+      // the camera only moves when the figure gets near the edge, so the map doesn't slide under the finger.
+      const walking = !!me && Math.hypot(me.target.x * T - me.sprite.x, me.target.y * T - me.sprite.y) > 1;
+      const calm = !!armed || queued.size > 0 || (now - lastTapAt < 2500) || (walking && now - lastTapAt < 15000);
+      if (calm) {
+        const dw = vw * 0.7, dh = Math.max(T, (cam.height - bottomInset) / cam.zoom * 0.6);
+        // (not cam.setDeadzone: that snaps the camera onto the figure)
+        if (!cam.deadzone) cam.deadzone = new Phaser.Geom.Rectangle(cam.midPoint.x - dw / 2, cam.midPoint.y - dh / 2, dw, dh);
+        else { cam.deadzone.width = dw; cam.deadzone.height = dh; }
+      } else if (cam.deadzone) cam.deadzone = null; // back to following smoothly
 
       // Keyboard (desktop)
       const k = this.keys;
@@ -480,6 +492,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       flash = { x, y, until: performance.now() + 300, ok };
       if (opt && !queued.has(i) && lastInv && !canAfford(lastInv, opt.cost)) { cb.onToast(t("cantAfford")); return; }
       if (ok) send({ t: "goto", x, y, action: armed });
+      else if (me.target.tractor && canWalk(i)) walk(x, y, null); // on the tractor: drive there, working on the way
       else if (performance.now() - lastNotHere > 1500) { lastNotHere = performance.now(); cb.onToast(t(othersBuilt(i) ? "notYours" : "notHere")); }
       return;
     }
@@ -573,12 +586,44 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     },
     act(x, y, action) { walk(x, y, action); },
     deselect,
-    setArmed(action) { armed = action; if (action) deselect(); },
+    setArmed(action) { if (action !== armed) send({ t: "implement", action }); armed = action; if (action) deselect(); },
     sell(item, n) { send({ t: "sell", item, n }); },
     buy(item, n) { send({ t: "buy", item, n }); },
     craft(item) { send({ t: "craft", item }); },
-    recenter() { setFollow(true); },
+    recenter() { lastTapAt = -1e9; setFollow(true); },
     setBottomInset(px) { bottomInset = px; },
   };
 }
 
+/** A growing crop at stage 0–3 (seed, sprout, young plant, almost ripe), on the tile with centre x `cx`, top `py`. */
+function drawStage(g: Phaser.GameObjects.Graphics, type: string, stage: number, cx: number, py: number) {
+  const leaf = 0x6fcf5a, dark = 0x3fae3f;
+  if (stage === 0) { // seeds in the soil
+    g.fillStyle(0x4a3220).fillEllipse(cx, py + 21, 16, 6);
+    g.fillStyle(0xd9c38a).fillCircle(cx - 4, py + 20, 1.5).fillCircle(cx + 1, py + 21, 1.5).fillCircle(cx + 5, py + 20, 1.5);
+    return;
+  }
+  if (stage === 1) { // a small sprout with two leaves
+    g.fillStyle(leaf).fillRect(cx - 1, py + 16, 2, 9).fillEllipse(cx - 3, py + 16, 6, 3).fillEllipse(cx + 3, py + 15, 6, 3);
+    return;
+  }
+  const big = stage === 3;
+  if (type === "wheat") { // green stalks, with pale ears when almost ripe
+    const h = big ? 18 : 11;
+    for (const dx of [-8, 0, 8]) {
+      g.fillStyle(big ? 0x9fc23a : leaf).fillRect(cx + dx - 1, py + 26 - h, 2, h);
+      if (big) g.fillStyle(0xcfd47a).fillEllipse(cx + dx, py + 26 - h, 5, 8);
+    }
+  } else if (type === "carrot") { // leafy tops, the orange root peeks out when almost ripe
+    const s = big ? 1 : 0.65;
+    for (const dx of [-7, 7]) {
+      g.fillStyle(dark).fillTriangle(cx + dx - 5 * s, py + 24 - 14 * s, cx + dx + 5 * s, py + 24 - 14 * s, cx + dx, py + 24);
+      if (big) g.fillStyle(0xf08a24).fillEllipse(cx + dx, py + 25, 7, 4);
+    }
+  } else if (type === "pumpkin") { // a vine with leaves, a small green pumpkin when almost ripe
+    g.fillStyle(dark).fillRect(cx - 10, py + 21, 20, 2);
+    g.fillStyle(leaf).fillCircle(cx - 8, py + 18, big ? 4 : 3).fillCircle(cx + 7, py + 17, big ? 4 : 3);
+    if (big) g.fillStyle(0x7fae3a).fillEllipse(cx, py + 20, 13, 10);
+    else g.fillStyle(leaf).fillCircle(cx, py + 18, 3);
+  }
+}

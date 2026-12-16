@@ -4,10 +4,14 @@ import { readFile, stat } from "node:fs/promises";
 import { dirname, extname, join, normalize, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 import { WebSocketServer } from "ws";
-import type { ClientMsg } from "@mpgame/shared";
+import { CROPS, type ClientMsg } from "@mpgame/shared";
 import { issueToken, readToken, type User } from "./auth.js";
 import { UserStore, type Account } from "./users.js";
 import { FileWorldStore } from "./store.js";
+
+// For automated tests only: GROW_SCALE=0.1 lets plants grow ten times faster (the game client doesn't know).
+const growScale = Number(process.env.GROW_SCALE);
+if (growScale > 0 && growScale !== 1) for (const d of Object.values(CROPS)) d.growMs = Math.round(d.growMs * growScale);
 import { WorldManager } from "./manager.js";
 import type { World } from "./world.js";
 

@@ -26,8 +26,9 @@ Everything is done by tapping, there is no tool to pick:
 - **Tile menu:** tap any other tile and the figure walks there; an action bar at the bottom shows what can be done on that
   tile, with its cost and what it gives (grass: make a field, plant a tree, build; field: sow wheat/carrots/pumpkin).
   Things you can't afford are greyed out and say what is missing.
-- **Farming:** wheat 45 s → 3 wheat, carrots 2 min → 2 carrots, pumpkin 5 min → 1 pumpkin; harvesting always gives a seed back.
-  Saplings grow into trees in 2 min.
+- **Farming:** wheat 4 min → 4 wheat, carrots 8 min → 3 carrots, pumpkin 15 min → 2 pumpkins; harvesting always gives a
+  seed back. Crops show 4 growth stages (seed, sprout, young plant, almost ripe) plus a progress bar.
+  Saplings grow into trees in 5 min. For tests the server takes `GROW_SCALE` (e.g. 0.1 = ten times faster).
 - **Market 🏪:** sell wood, stone and harvest for coins, buy seeds. **Backpack 🎒** lists everything with what it is for.
 - **Building:** fence, gate, stone path, wooden floor, scarecrow cost materials directly; tapping something built offers
   "take down" (materials back). Only the builder can change what they built (`builtBy` in the save).
@@ -38,7 +39,8 @@ Everything is done by tapping, there is no tool to pick:
 - **Iron:** rust-brown rocks are iron ore (1 iron + 1 stone each); worlds have at least 8, old saves get some added.
 - **Tractor 🚜:** built in the market's workshop from 10 wood + 5 iron (`CRAFTS`), or bought for 150 coins (sells for 75).
   One per player. It drives faster (`TRACTOR_SPEED`) and sows/harvests every matching field in the 3×3 around the
-  figure with one tap (`AREA_ACTIONS`); tilling stays one field at a time.
+  figure with one tap (`AREA_ACTIONS`). While driving it harvests ripe crops around it, and does the chosen
+  repeat-mode action on the way (sowing in the 3×3, `DRIVE_UNDER` actions like tilling on the tile under it).
 - Step-by-step goals at the top lead new players through all of this. ☰ has the invite code, help and "leave".
 
 All content is data in `shared/src/index.ts` (`ITEMS` with prices, `CROPS`, `BUILDS`, and `actionsAt` = the rules,
