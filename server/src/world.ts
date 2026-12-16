@@ -2,7 +2,8 @@ import type { WebSocket } from "ws";
 import {
   AREA_ACTIONS, CRAFTS, DRIVE_UNDER, CROPS, INTEREST_RADIUS, ITEMS, TRACTOR_SPEED, MAX_PLAYERS_PER_WORLD, MAX_STACK, PLAYER_SPEED, START_ITEMS,
   TICK_RATE, TILE, WORLD_H, WORLD_W, actionsAt, canAfford, inReach, isBuilt, isItem, isSolid, planRoute,
-  type FailReason,
+  HEAL_EVERY_MS, HOME, PLANE_SPEED, RAM_EVERY_MS, RAM_HP, STORE_SIZE, fits, loadOf, takesRoom,
+  type FailReason, type Notice, type ActionOption,
   type ClientMsg, type Crop, type CropState, type Inventory, type ItemId, type PlayerState, type ServerMsg, type Stats, type Tile,
 } from "@mpgame/shared";
 import type { SavedWorld } from "./store.js";
@@ -22,11 +23,15 @@ interface Conn {
   /** chosen repeat-mode action (a tractor does it while driving), the last tile worked from, "out of x" told */
   implement: string | null;
   workedFrom: number;
-  toldCantAfford: boolean;
+  /** a "can't do" already told while driving (not again until something works) */
+  toldFail: boolean;
+  flying: boolean;
+  /** last time this tractor rammed something */
+  ramAt: number;
 }
 
 const HALF = 0.3; // player collision half-size in tiles
-const SPAWN = { x: WORLD_W / 2 + 0.5, y: WORLD_H / 2 + 0.5 }; // middle of a tile, so a new player blocks only one
+const SPAWN = { x: HOME.x + 0.5, y: HOME.y + 0.5 }; // middle of a tile, so a new player blocks only one
 
 /** A running world: authoritative simulation for up to MAX_PLAYERS_PER_WORLD players. */
 export class World {
@@ -41,16 +46,17 @@ export class World {
   get isFull() { return this.conns.size >= MAX_PLAYERS_PER_WORLD; }
 
   /** Can this player walk on tile i? Their own gates let them through. */
-  private passable(userId: string, i: number) {
+  private passable(userId: string, i: number, flying = false) {
+    if (flying) return true; // over everything
     const tile = this.data.tiles[i];
     return !isSolid(tile) || (tile === TILE.GATE && this.data.builtBy[i] === userId);
   }
 
-  private blocked(userId: string, x: number, y: number): boolean {
+  private blocked(userId: string, x: number, y: number, flying = false): boolean {
     for (const [cx, cy] of [[x - HALF, y - HALF], [x + HALF, y - HALF], [x - HALF, y + HALF], [x + HALF, y + HALF]]) {
       const tx = Math.floor(cx), ty = Math.floor(cy);
       if (tx < 0 || ty < 0 || tx >= WORLD_W || ty >= WORLD_H) return true;
-      if (!this.passable(userId, ty * WORLD_W + tx)) return true;
+      if (!this.passable(userId, ty * WORLD_W + tx, flying)) return true;
     }
     return false;
   }
@@ -63,15 +69,17 @@ export class World {
 
     const saved = this.data.positions[user.id];
     const p = saved && !this.blocked(user.id, saved.x, saved.y) ? saved : SPAWN;
-    this.conns.set(user.id, { user, ws, x: p.x, y: p.y, dx: 0, dy: 0, route: null, queue: [], implement: null, workedFrom: -1, toldCantAfford: false });
+    this.conns.set(user.id, { user, ws, x: p.x, y: p.y, dx: 0, dy: 0, route: null, queue: [], implement: null, workedFrom: -1, toldFail: false, flying: false, ramAt: 0,
+    });
     if (!this.data.members.includes(user.id)) { this.data.members.push(user.id); this.dirty = true; }
 
     const crops: CropState[] = Object.entries(this.data.crops).map(([i, c]) => ({ i: Number(i), ...(c as Crop) }));
     this.send(ws, {
       t: "welcome", you: user.id, now: Date.now(), inv: this.inventory(user.id), stats: this.stats(user.id), crops,
-      builtBy: this.data.builtBy,
+      builtBy: this.data.builtBy, damage: this.data.damage, notices: this.data.notices[user.id] ?? [],
       world: { name: this.data.name, code: this.data.code, w: WORLD_W, h: WORLD_H, tiles: this.data.tiles },
     });
+    delete this.data.notices[user.id]; // told now
     if (!this.timer) this.timer = setInterval(() => this.step(1 / TICK_RATE), 1000 / TICK_RATE);
     return true;
   }
@@ -108,7 +116,11 @@ export class World {
     } else if (msg.t === "implement") {
       c.implement = typeof msg.action === "string" && msg.action.length < 40 ? msg.action : null;
       c.workedFrom = -1; // start working right where the tractor stands
-      c.toldCantAfford = false;
+      c.toldFail = false;
+    } else if (msg.t === "store") {
+      this.store(c, msg.i, msg.item, msg.n);
+    } else if (msg.t === "fly") {
+      this.fly(c, !!msg.on);
     } else if (msg.t === "craft") {
       this.craft(c, msg.item);
     } else if (msg.t === "sell" || msg.t === "buy") {
@@ -149,6 +161,10 @@ export class World {
     const price = kind === "sell" ? ITEMS[item].sell : ITEMS[item].buy;
     if (!price) return;
     if (kind === "buy" && ITEMS[item].kind === "tool" && (count > 1 || this.count(c, item) > 0)) return; // one is enough
+    if (!this.nearMarket(c)) return this.fail(c, "farFromMarket");
+    if (kind === "sell" && item === "plane" && c.flying) return this.fail(c, "flying");
+    if (kind === "sell" && ITEMS[item].kind === "tool" && !fits(this.withoutTool(c, item), {})) return this.fail(c, "full"); // the trailer is full
+    if (kind === "buy" && !fits(this.inventory(c.user.id), { [item]: count })) return this.fail(c, "full");
     if (kind === "sell") {
       if (this.count(c, item) < count) return this.fail(c, "cantAfford");
       this.take(c, { [item]: count });
@@ -159,9 +175,123 @@ export class World {
       this.take(c, { coins: price * count });
       this.give(c, { [item]: count });
       this.add(c, `buy:${item}`, count);
-      if (item === "tractor") this.add(c, "tractor");
+      if (item === "tractor" || item === "plane") this.add(c, item);
     }
     this.sendInv(c);
+  }
+
+  /** The inventory as it would be without that tool (to check that what it carries still fits in the rest). */
+  private withoutTool(c: Conn, tool: ItemId): Inventory {
+    return { ...this.inventory(c.user.id), [tool]: 0 };
+  }
+
+  /** Trading and the workshop only work standing next to a market. */
+  private nearMarket(c: Conn) {
+    const px = Math.floor(c.x), py = Math.floor(c.y);
+    for (let y = py - 1; y <= py + 1; y++) for (let x = px - 1; x <= px + 1; x++) {
+      if (x >= 0 && y >= 0 && x < WORLD_W && y < WORLD_H && this.data.tiles[y * WORLD_W + x] === TILE.MARKET) return true;
+    }
+    return false;
+  }
+
+  // ---- storehouses: n > 0 puts things in, n < 0 takes them out, n = 0 only shows what is inside ----
+  private store(c: Conn, i: unknown, item: unknown, n: unknown) {
+    const idx = Number(i);
+    if (!Number.isInteger(idx) || idx < 0 || idx >= WORLD_W * WORLD_H || this.data.tiles[idx] !== TILE.STORE) return;
+    if (this.data.builtBy[idx] !== c.user.id) return this.fail(c, "notYours");
+    const box = (this.data.stores[idx] ??= {}) as Inventory;
+    const count = Math.trunc(Number(n) || 0);
+    if (count && isItem(item) && takesRoom(item) && Math.abs(count) <= MAX_STACK) {
+      if (!inReach(c.x, c.y, idx % WORLD_W, Math.floor(idx / WORLD_W))) return this.send(c.ws, { t: "storage", i: idx, items: { ...box } });
+      if (count > 0) {
+        if (this.count(c, item) < count) return this.fail(c, "cantAfford");
+        if (loadOf(box) + count > STORE_SIZE) return this.fail(c, "storeFull");
+        this.take(c, { [item]: count });
+        box[item] = (box[item] ?? 0) + count;
+        this.add(c, "store", count);
+      } else {
+        const m = Math.min(-count, box[item] ?? 0);
+        if (!m) return;
+        if (!fits(this.inventory(c.user.id), { [item]: m })) return this.fail(c, "full");
+        box[item] = (box[item] ?? 0) - m;
+        if (!box[item]) delete box[item];
+        this.give(c, { [item]: m });
+      }
+      this.sendInv(c);
+    }
+    if (!Object.keys(box).length) delete this.data.stores[idx];
+    this.dirty = true;
+    this.send(c.ws, { t: "storage", i: idx, items: { ...box } });
+  }
+
+  // ---- flying ----
+  private fly(c: Conn, on: boolean) {
+    if (on === c.flying) return;
+    if (on && !(this.count(c, "plane") > 0)) return;
+    if (!on && this.blocked(c.user.id, c.x, c.y)) return this.fail(c, "cantLand"); // over water, a fence, a tree…
+    c.flying = on;
+    c.queue = [];
+    this.sendQueue(c);
+    if (c.route) this.endRoute(c, "cancelled");
+    if (on) this.add(c, "fly");
+  }
+
+  // ---- ramming: a tractor breaking someone else's wooden building ----
+  private ram(c: Conn, i: number) {
+    const owner = this.data.builtBy[i], hp = RAM_HP[this.data.tiles[i]];
+    if (!hp || !owner || owner === c.user.id) return;
+    const now = Date.now();
+    if (now - c.ramAt < RAM_EVERY_MS) return;
+    c.ramAt = now;
+    const hits = (this.data.damage[i] ?? 0) + 1, tile = this.data.tiles[i];
+    const x = i % WORLD_W, y = Math.floor(i / WORLD_W);
+    this.add(c, "ram");
+    if (hits >= hp) {
+      this.setTile(i, TILE.GRASS, null);
+      this.tell(owner, { k: "broken", who: c.user.name, tile, x, y, at: now });
+      this.add(c, "break");
+      this.sendInv(c);
+    } else {
+      this.data.damage[i] = hits;
+      this.dirty = true;
+      this.broadcast({ t: "damage", i, hits });
+      if (hits === 1) this.tell(owner, { k: "rammed", who: c.user.name, tile, x, y, at: now });
+    }
+  }
+
+  /** Tells a player something now, or when they come back. */
+  private tell(userId: string, notice: Notice) {
+    const o = this.conns.get(userId);
+    if (o) return this.send(o.ws, { t: "notice", notice });
+    const list = (this.data.notices[userId] ??= []);
+    list.push(notice);
+    if (list.length > 20) list.shift();
+    this.dirty = true;
+  }
+
+  /** Damaged wooden buildings slowly get repaired. */
+  private lastHeal = Date.now();
+  private heal() {
+    if (Date.now() - this.lastHeal < HEAL_EVERY_MS) return;
+    this.lastHeal = Date.now();
+    for (const [k, hits] of Object.entries(this.data.damage)) {
+      const i = Number(k);
+      if (hits <= 1) delete this.data.damage[k]; else this.data.damage[k] = hits - 1;
+      this.broadcast({ t: "damage", i, hits: Math.max(0, hits - 1) });
+      this.dirty = true;
+    }
+  }
+
+  /** Pushing a tractor against something: ram it (when it is someone else's wooden building). */
+  private pushAgainst(c: Conn) {
+    if (c.flying || !this.hasTractor(c) || (!c.dx && !c.dy)) return;
+    const ahead = 0.3 + 0.15; // a little past the edge of the tractor
+    const tx = Math.floor(c.x + Math.sign(c.dx) * ahead), ty = Math.floor(c.y + Math.sign(c.dy) * ahead);
+    for (const [x, y] of [[tx, Math.floor(c.y)], [Math.floor(c.x), ty], [tx, ty]]) {
+      if (x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H) continue;
+      const i = y * WORLD_W + x;
+      if (RAM_HP[this.data.tiles[i]] && this.data.builtBy[i] && this.data.builtBy[i] !== c.user.id) return this.ram(c, i);
+    }
   }
 
   /** Workshop: makes a tool from materials. */
@@ -169,11 +299,12 @@ export class World {
     if (!isItem(item)) return;
     const cost = CRAFTS[item];
     if (!cost || this.count(c, item) > 0) return;
+    if (!this.nearMarket(c)) return this.fail(c, "farFromMarket"); // the workshop is at the market
     if (!canAfford(this.inventory(c.user.id), cost)) return this.fail(c, "cantAfford");
     this.take(c, cost);
     this.give(c, { [item]: 1 });
     this.add(c, `craft:${item}`);
-    if (item === "tractor") this.add(c, "tractor");
+    if (item === "tractor" || item === "plane") this.add(c, item);
     this.sendInv(c);
   }
 
@@ -186,6 +317,7 @@ export class World {
   // ---- using an item (or bare hands) on a tile ----
   private setTile(i: number, tile: number, by: string | null = null) {
     this.data.tiles[i] = tile;
+    if (this.data.damage[i]) { delete this.data.damage[i]; this.broadcast({ t: "damage", i, hits: 0 }); }
     if (by) this.data.builtBy[i] = by; else delete this.data.builtBy[i];
     this.dirty = true;
     this.broadcast({ t: "tile", x: i % WORLD_W, y: Math.floor(i / WORLD_W), tile, by });
@@ -202,8 +334,19 @@ export class World {
 
   private wouldWallIn(c: Conn, x: number, y: number, actionId: string) {
     const i = y * WORLD_W + x;
-    const opt = actionsAt(this.data.tiles[i], this.data.crops[i] as Crop | undefined, Date.now()).find((o) => o.id === actionId);
+    const opt = this.options(i).find((o) => o.id === actionId);
     return opt?.tile !== undefined && isSolid(opt.tile) && Math.abs(c.x - (x + 0.5)) < 0.5 + HALF && Math.abs(c.y - (y + 0.5)) < 0.5 + HALF;
+  }
+
+  /** Everything possible on tile i right now (the shared rules, with what only the server knows). */
+  private options(i: number): ActionOption[] {
+    const x = i % WORLD_W, y = Math.floor(i / WORLD_W);
+    const near = (dx: number, dy: number) => {
+      const nx = x + dx, ny = y + dy;
+      return nx < 0 || ny < 0 || nx >= WORLD_W || ny >= WORLD_H ? TILE.WATER : this.data.tiles[ny * WORLD_W + nx];
+    };
+    const empty = !this.data.stores[i] || !Object.keys(this.data.stores[i]).length;
+    return actionsAt(this.data.tiles[i], this.data.crops[i] as Crop | undefined, Date.now(), near, { empty });
   }
 
   /**
@@ -211,13 +354,21 @@ export class World {
    * Returns why it could not be done (null = done, "gone" = no longer possible there).
    */
   private act(c: Conn, x: number, y: number, actionId: string, area = true): FailReason | "gone" | null {
+    if (c.flying) return "flying";
     if (!inReach(c.x, c.y, x, y)) return "gone"; // server enforces reach
     const i = y * WORLD_W + x;
-    const opt = actionsAt(this.data.tiles[i], this.data.crops[i] as Crop | undefined, Date.now()).find((o) => o.id === actionId);
+    if (actionId === "ram") {
+      if (!this.hasTractor(c)) return "gone";
+      c.ramAt = 0; // a tap rams once straight away
+      this.ram(c, i);
+      return null;
+    }
+    const opt = this.options(i).find((o) => o.id === actionId);
     if (!opt) return "gone"; // someone else was quicker, or it changed meanwhile
     const owner = this.data.builtBy[i];
     if (owner && owner !== c.user.id) return "notYours"; // only the builder may change what they built
     if (!canAfford(this.inventory(c.user.id), opt.cost)) return "cantAfford";
+    if (!fits(this.inventory(c.user.id), opt.gives, opt.cost)) return "full";
     if (opt.tile !== undefined && isSolid(opt.tile) && this.someoneOn(x, y)) return "inTheWay";
 
     this.take(c, opt.cost);
@@ -244,12 +395,13 @@ export class World {
   private goto(c: Conn, msg: Extract<ClientMsg, { t: "goto" }>) {
     const x = Math.floor(msg.x), y = Math.floor(msg.y);
     if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H) return;
-    const action = typeof msg.action === "string" && msg.action.length < 40 ? msg.action : null;
+    let action = typeof msg.action === "string" && msg.action.length < 40 ? msg.action : null;
+    if (c.flying && action) { this.fail(c, "flying"); action = null; } // in the air: just fly there
 
     if (!action) { // plain walking: forget waiting actions
       c.queue = [];
       this.sendQueue(c);
-      const path = planRoute(this.data.tiles, { x: Math.floor(c.x), y: Math.floor(c.y) }, x, y, false, (i) => this.passable(c.user.id, i));
+      const path = planRoute(this.data.tiles, { x: Math.floor(c.x), y: Math.floor(c.y) }, x, y, false, (i) => this.passable(c.user.id, i, c.flying));
       if (!path) return this.endRoute(c, "noPath");
       c.route = { path: [{ x: Math.floor(c.x), y: Math.floor(c.y) }, ...path], idx: 0, act: false };
       c.dx = c.dy = 0;
@@ -279,7 +431,7 @@ export class World {
         continue;
       }
       const start = { x: Math.floor(c.x), y: Math.floor(c.y) };
-      const path = planRoute(this.data.tiles, start, q.x, q.y, true, (i) => this.passable(c.user.id, i));
+      const path = planRoute(this.data.tiles, start, q.x, q.y, true, (i) => this.passable(c.user.id, i, c.flying));
       if (!path) { c.queue.shift(); this.send(c.ws, { t: "routeEnd", reason: "noPath" }); continue; }
       // first go to the centre of the current tile, then from centre to centre
       c.route = { path: [start, ...path], idx: 0, act: true };
@@ -291,7 +443,7 @@ export class World {
   private reportAct(c: Conn, r: FailReason | "gone" | null) {
     if (!r || r === "gone") return; // "gone": the tile changed meanwhile, nothing to tell
     this.fail(c, r);
-    if (r === "cantAfford") c.queue = []; // the rest would fail the same way
+    if (r === "cantAfford" || r === "full" || r === "flying") c.queue = []; // the rest would fail the same way
   }
 
   private endRoute(c: Conn, reason: "arrived" | "blocked" | "noPath" | "cancelled") {
@@ -316,7 +468,7 @@ export class World {
       const d = Math.hypot(tx - c.x, ty - c.y);
       const step = Math.min(d, budget);
       const nx = d > 0 ? c.x + ((tx - c.x) / d) * step : tx, ny = d > 0 ? c.y + ((ty - c.y) / d) * step : ty;
-      if (this.blocked(c.user.id, nx, ny)) return this.endRoute(c, "blocked"); // e.g. a fence was put up on the way
+      if (this.blocked(c.user.id, nx, ny, c.flying)) return this.endRoute(c, "blocked"); // e.g. a fence was put up on the way
       c.x = nx;
       c.y = ny;
       budget -= step;
@@ -341,13 +493,13 @@ export class World {
   /** Tractor: work the tiles it drives over (each time it reaches a new tile). */
   private drive(c: Conn) {
     const px = Math.floor(c.x), py = Math.floor(c.y), here = py * WORLD_W + px;
-    if (here === c.workedFrom || !this.hasTractor(c)) return;
+    if (here === c.workedFrom || !this.hasTractor(c) || c.flying) return;
     c.workedFrom = here;
-    let done = false, broke = false;
+    let done = false, why: FailReason | null = null;
     const tryAct = (x: number, y: number, id: string) => {
       if (x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H) return;
       const r = this.act(c, x, y, id, false);
-      if (r === null) done = true; else if (r === "cantAfford") broke = true;
+      if (r === null) done = true; else if (r === "cantAfford" || r === "full") why = r;
     };
     const imp = c.implement;
     for (let y = py - 1; y <= py + 1; y++) for (let x = px - 1; x <= px + 1; x++) {
@@ -356,27 +508,30 @@ export class World {
     }
     if (imp && DRIVE_UNDER.has(imp)) tryAct(px, py, imp);
     if (done) this.sendInv(c);
-    if (broke && !done && !c.toldCantAfford) { c.toldCantAfford = true; this.send(c.ws, { t: "fail", reason: "cantAfford" }); }
-    if (done) c.toldCantAfford = false;
+    if (why && !c.toldFail) { c.toldFail = true; this.fail(c, why); }
+    if (done && !why) c.toldFail = false;
   }
 
-  private speed(c: Conn) { return this.hasTractor(c) ? TRACTOR_SPEED : PLAYER_SPEED; }
+  private speed(c: Conn) { return c.flying ? PLANE_SPEED : this.hasTractor(c) ? TRACTOR_SPEED : PLAYER_SPEED; }
 
   private step(dt: number) {
     this.tick++;
-    if (this.tick % TICK_RATE === 0) this.growTrees();
+    if (this.tick % TICK_RATE === 0) { this.growTrees(); this.heal(); }
     for (const c of this.conns.values()) {
       if (c.route) this.walkRoute(c, dt);
       else {
         const nx = c.x + c.dx * this.speed(c) * dt, ny = c.y + c.dy * this.speed(c) * dt;
-        if (!this.blocked(c.user.id, nx, c.y)) c.x = nx; // axis-separated so players slide along walls
-        if (!this.blocked(c.user.id, c.x, ny)) c.y = ny;
+        const bx = this.blocked(c.user.id, nx, c.y, c.flying);
+        if (!bx) c.x = nx; // axis-separated so players slide along walls
+        const by = this.blocked(c.user.id, c.x, ny, c.flying);
+        if (!by) c.y = ny;
+        if (bx || by) this.pushAgainst(c);
       }
       this.drive(c);
     }
     // Area of interest: each client only gets players near them.
     const all: PlayerState[] = [...this.conns.values()].map((c) => ({
-      id: c.user.id, name: c.user.name, x: round(c.x), y: round(c.y), ...(this.hasTractor(c) ? { tractor: true } : {}),
+      id: c.user.id, name: c.user.name, x: round(c.x), y: round(c.y), ...(this.hasTractor(c) ? { tractor: true } : {}), ...(c.flying ? { flying: true } : {}),
     }));
     for (const c of this.conns.values()) {
       const near = all.filter((p) => Math.hypot(p.x - c.x, p.y - c.y) <= INTEREST_RADIUS);

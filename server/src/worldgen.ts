@@ -1,4 +1,4 @@
-import { WORLD_H, WORLD_W } from "@mpgame/shared";
+import { HOME, TILE, WORLD_H, WORLD_W } from "@mpgame/shared";
 
 // Small seeded PRNG so a world's terrain is reproducible.
 function mulberry32(seed: number) {
@@ -25,37 +25,83 @@ function noiseField(rand: () => number, cell: number) {
   };
 }
 
+interface IslandKind {
+  /** rocks appear where the rock noise is above this (lower = more rocks) */
+  rockLevel: number;
+  /** chance that an outcrop tile is iron ore / gold ore */
+  ore: number;
+  gold: number;
+  /** tree chance inside forests and outside */
+  forest: number;
+  loneTrees: number;
+}
+const HOME_ISLAND: IslandKind = { rockLevel: 0.66, ore: 0.35, gold: 0, forest: 0.45, loneTrees: 0.03 };
+/** Rocky, with lots of iron and the only gold. */
+const ORE_ISLAND: IslandKind = { rockLevel: 0.5, ore: 0.45, gold: 0.1, forest: 0.15, loneTrees: 0.01 };
+/** Thick forest. */
+const FOREST_ISLAND: IslandKind = { rockLevel: 0.8, ore: 0.3, gold: 0, forest: 0.7, loneTrees: 0.2 };
+
 /**
- * An island: land in the middle, sea at the edges, with forests and rock outcrops.
- * The spawn area in the centre is always solid land.
+ * One island in the box (bx, by, size × size): land in the middle, beach, sea at the edges, forests and rock outcrops.
+ * Only tiles inside the box are written.
  */
-export function generateWorld(seed: number): number[] {
+function island(tiles: number[], seed: number, bx: number, by: number, size: number, kind: IslandKind) {
   const rand = mulberry32(seed);
-  const height = noiseField(rand, 14);
+  const height = noiseField(rand, 14 * size / 64);
   const detail = noiseField(rand, 5);
   const forest = noiseField(rand, 9);
   const rocks = noiseField(rand, 7);
-  const tiles: number[] = [];
-  for (let y = 0; y < WORLD_H; y++) {
-    for (let x = 0; x < WORLD_W; x++) {
-      const dx = (x + 0.5 - WORLD_W / 2) / (WORLD_W / 2), dy = (y + 0.5 - WORLD_H / 2) / (WORLD_H / 2);
+  for (let ly = 0; ly < size; ly++) {
+    for (let lx = 0; lx < size; lx++) {
+      const x = bx + lx, y = by + ly;
+      if (x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H) continue;
+      const dx = (lx + 0.5 - size / 2) / (size / 2), dy = (ly + 0.5 - size / 2) / (size / 2);
       const d = Math.min(1, Math.hypot(dx, dy)); // 0 = centre, 1 = edge
-      const h = 0.5 * (height(x, y) * 0.75 + detail(x, y) * 0.25) + 0.5 * (1 - Math.pow(d, 1.8));
-      let t = 0; // grass
-      if (h < 0.44) t = 1; // water
-      else if (h < 0.49) t = 3; // sand (beach)
-      else if (rocks(x, y) > 0.66 && h > 0.6) t = rocks(x, y) > 0.74 && rand() < 0.35 ? 11 : 2; // rock outcrops, iron ore inside them
-      else if (forest(x, y) > 0.55 ? rand() < 0.45 : rand() < 0.03) t = 4; // forests + a few lone trees
-      tiles.push(t);
+      const h = 0.5 * (height(lx, ly) * 0.75 + detail(lx, ly) * 0.25) + 0.5 * (1 - Math.pow(d, 1.8));
+      let t: number = TILE.GRASS;
+      if (h < 0.44) t = TILE.WATER;
+      else if (h < 0.49) t = TILE.SAND; // beach
+      else if (rocks(lx, ly) > kind.rockLevel && h > 0.6) { // rock outcrops, with ore inside them
+        const deep = rocks(lx, ly) > kind.rockLevel + 0.08, r = rand();
+        t = deep && r < kind.gold ? TILE.GOLD : deep && r < kind.gold + kind.ore ? TILE.ORE : TILE.STONE;
+      } else if (forest(lx, ly) > 0.55 ? rand() < kind.forest : rand() < kind.loneTrees) t = TILE.TREE; // forests + lone trees
+      tiles[y * WORLD_W + x] = t;
     }
   }
-  // At least a few iron ore deposits (enough for a tractor), taken from the rocks.
-  const stones = tiles.flatMap((t, i) => (t === 2 ? [i] : []));
-  for (let ore = tiles.filter((t) => t === 11).length; ore < 8 && stones.length; ore++) {
-    tiles[stones.splice(Math.floor(rand() * stones.length), 1)[0]] = 11;
+  return rand;
+}
+
+/** At least `n` tiles of `want`, made from rocks inside the box. */
+function atLeast(tiles: number[], rand: () => number, bx: number, by: number, size: number, want: number, n: number) {
+  const inBox = (i: number) => i % WORLD_W >= bx && i % WORLD_W < bx + size && Math.floor(i / WORLD_W) >= by && Math.floor(i / WORLD_W) < by + size;
+  const stones = tiles.flatMap((t, i) => (t === TILE.STONE && inBox(i) ? [i] : []));
+  for (let have = tiles.filter((t, i) => t === want && inBox(i)).length; have < n && stones.length; have++) {
+    tiles[stones.splice(Math.floor(rand() * stones.length), 1)[0]] = want;
   }
-  // Guarantee a walkable spawn area in the middle.
-  const cx = WORLD_W >> 1, cy = WORLD_H >> 1;
-  for (let y = cy - 3; y <= cy + 3; y++) for (let x = cx - 3; x <= cx + 3; x++) tiles[y * WORLD_W + x] = 0;
+}
+
+/** The home island (where everybody starts) at x 0–63, y 16–79. Older worlds consist of just this island. */
+export const HOME_BOX = { x: 0, y: 16, size: 64 };
+
+/**
+ * The sea with three islands: the home island in the west, a rocky ore island (the only gold) in the north-east and
+ * a forest island in the south-east. Bridges have to be built to get there.
+ */
+export function generateWorld(seed: number): number[] {
+  const tiles: number[] = new Array(WORLD_W * WORLD_H).fill(TILE.WATER);
+  const rand = island(tiles, seed, HOME_BOX.x, HOME_BOX.y, HOME_BOX.size, HOME_ISLAND);
+  atLeast(tiles, rand, HOME_BOX.x, HOME_BOX.y, HOME_BOX.size, TILE.ORE, 8); // enough iron for a tractor
+  // Guarantee a walkable spawn area in the middle, with the market.
+  for (let y = HOME.y - 3; y <= HOME.y + 3; y++) for (let x = HOME.x - 3; x <= HOME.x + 3; x++) tiles[y * WORLD_W + x] = TILE.GRASS;
+  tiles[(HOME.y - 2) * WORLD_W + HOME.x + 2] = TILE.MARKET;
+  addIslands(tiles, seed);
   return tiles;
+}
+
+/** The two far islands (also added to worlds made before they existed). Only writes outside the home island's box. */
+export function addIslands(tiles: number[], seed: number) {
+  const r1 = island(tiles, seed + 1, 72, 2, 44, ORE_ISLAND);
+  atLeast(tiles, r1, 72, 2, 44, TILE.GOLD, 12);
+  atLeast(tiles, r1, 72, 2, 44, TILE.ORE, 15);
+  island(tiles, seed + 2, 74, 54, 40, FOREST_ISLAND);
 }

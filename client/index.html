@@ -51,6 +51,11 @@
     #top button { pointer-events: auto; background: #000b; color: #fff; border: 0; border-radius: 10px; font-size: 16px; min-height: 40px; padding: 0 12px; }
     #chips { display: flex; gap: 12px; align-items: center; }
     #centerBtn { margin-left: auto; }
+    #flyBtn { margin-left: auto; font-size: 15px; white-space: nowrap; }
+    #flyBtn + #centerBtn { margin-left: 0; }
+    #cLoad.full { color: #ff8a80; font-weight: bold; }
+    .note { background: #2d3b2a; border-radius: 8px; padding: 8px 10px; }
+    .note.warn { background: #4a3520; }
     #goal { pointer-events: auto; background: #1d3557eb; border-radius: 10px; padding: 7px 10px; font-size: 14px; max-width: 440px; cursor: pointer; }
     #goalHow { font-size: 13px; opacity: 0.9; margin-top: 3px; line-height: 1.35; }
     #goal.small #goalHow { display: none; }
@@ -178,7 +183,8 @@
   <div id="hud" class="hidden">
     <div id="top">
       <button id="menuBtn" data-i18n-title="menu">☰</button>
-      <button id="chips" data-i18n-title="backpack"><span id="cCoins">🪙 0</span><span id="cWood">🪵 0</span><span id="cStone">🪨 0</span></button>
+      <button id="chips" data-i18n-title="backpack"><span id="cCoins">🪙 0</span><span id="cWood">🪵 0</span><span id="cStone">🪨 0</span><span id="cLoad">🎒 0/40</span></button>
+      <button id="flyBtn" class="hidden"></button>
       <button id="centerBtn" class="hidden" data-i18n-title="centerTitle">📍</button>
     </div>
     <div id="goal" class="hidden"><div id="goalTitle"></div><div id="goalHow"></div></div>

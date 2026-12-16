@@ -1,10 +1,11 @@
 import Phaser from "phaser";
 import {
-  CROPS, ITEMS, REACH, TAP_ACTIONS, TILE, TILES, WORLD_H, WORLD_W, actionsAt, canAfford, isSolid,
-  type ActionOption, type ClientMsg, type Crop, type Inventory, type ItemId, type PlayerState, type ServerMsg, type Stats,
+  CROPS, ITEMS, RAM_HP, REACH, TAP_ACTIONS, TILE, TILES, WORLD_H, WORLD_W, actionsAt, canAfford, isSolid,
+  type ActionOption, type Notice, type ClientMsg, type Crop, type Inventory, type ItemId, type PlayerState, type ServerMsg, type Stats,
 } from "@mpgame/shared";
 import { makeTileTexture } from "./tiles";
 import { cropName, t } from "./i18n";
+import { play, type Sfx } from "./sfx";
 
 const T = 32; // pixels per tile on screen
 
@@ -23,6 +24,17 @@ export interface GameHandle {
   setBottomInset(px: number): void;
   /** Make the camera follow the figure again. */
   recenter(): void;
+  /** Take off (true) or land. */
+  fly(on: boolean): void;
+  flying(): boolean;
+  /** Standing next to a market (trading works only there). */
+  nearMarket(): boolean;
+  /** Walk to the nearest market. */
+  gotoMarket(): void;
+  /** Storehouse at tile index i: put in (n > 0), take out (n < 0), or just look (0). */
+  store(i: number, item?: ItemId, n?: number): void;
+  /** Standing next to tile index i. */
+  near(i: number): boolean;
 }
 
 /** The tapped tile and what can be done there. */
@@ -45,6 +57,14 @@ interface Callbacks {
   onQueue(count: number): void;
   onFollow(following: boolean): void;
   onClose(reason: string): void;
+  /** Something happened to my things (`old`: while I was away). */
+  onNotice(n: Notice, old: boolean): void;
+  /** Contents of one of my storehouses. */
+  onStorage(i: number, items: Inventory): void;
+  /** Tapped the market or one of my storehouses: open its sheet. */
+  onOpen(kind: "market" | "store", i: number): void;
+  /** I started or stopped flying. */
+  onFlying(on: boolean): void;
 }
 
 export function startGame(parent: HTMLElement, token: string, code: string, cb: Callbacks): GameHandle {
@@ -60,6 +80,9 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   let lastNotHere = 0;
   let lastInv: Inventory | null = null;
   const crops = new Map<number, Crop>();
+  /** wooden buildings hit by a tractor: tile index -> hits */
+  const damage = new Map<number, number>();
+  let wasFlying = false;
   let timeOffset = 0; // server time minus local time
   let flash: { x: number; y: number; until: number; ok: boolean } | null = null;
   let nextCropDraw = 0;
@@ -87,12 +110,13 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   // Two fingers on the landscape: pinch to zoom, move both to pan.
   let pinch: { a: Phaser.Input.Pointer; b: Phaser.Input.Pointer; dist: number; zoom: number; mx: number; my: number; moved: number } | null = null;
   const MAX_ZOOM = 2.5;
-  const MAP_PX = (WORLD_W + 4) * T; // the island plus the sea border the camera may show
+  const MAP_W = (WORLD_W + 4) * T, MAP_H = (WORLD_H + 4) * T; // the islands plus the sea border the camera may show
   /** Zoomed out as far as the whole map fits on the screen. */
-  const minZoom = () => Math.min(0.5, Math.min(window.innerWidth, window.innerHeight) / MAP_PX);
+  const minZoom = () => Math.min(0.5, window.innerWidth / MAP_W, window.innerHeight / MAP_H);
   let zoom = Math.min(MAX_ZOOM, Math.max(minZoom(), Number(localStorage.getItem("zoom")) || 1));
   const players = new Map<string, {
     target: PlayerState; sprite: Phaser.GameObjects.Arc; label: Phaser.GameObjects.Text; ride: Phaser.GameObjects.Text;
+    plane: Phaser.GameObjects.Text; shadow: Phaser.GameObjects.Ellipse;
   }>();
   let layer: Phaser.Tilemaps.TilemapLayer | null = null;
   let scene: MainScene | null = null;
@@ -217,6 +241,9 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         for (const c of m.crops) crops.set(c.i, { type: c.type, at: c.at });
         builtBy.clear();
         for (const [i, by] of Object.entries(m.builtBy ?? {})) builtBy.set(Number(i), by);
+        damage.clear();
+        for (const [i, h] of Object.entries(m.damage ?? {})) damage.set(Number(i), h);
+        for (const n of m.notices ?? []) cb.onNotice(n, true);
         const rows: number[][] = [];
         for (let y = 0; y < WORLD_H; y++) rows.push(tiles.slice(y * WORLD_W, (y + 1) * WORLD_W));
         const map = this.make.tilemap({ data: rows, tileWidth: T, tileHeight: T });
@@ -234,6 +261,15 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         if (selected && selected.y * WORLD_W + selected.x === m.i) select(selected.x, selected.y);
       } else if (m.t === "fail") {
         cb.onToast(t(m.reason));
+        play("fail");
+      } else if (m.t === "damage") {
+        if (m.hits) { damage.set(m.i, m.hits); if (this.nearMe(m.i)) play("ram"); } else damage.delete(m.i);
+        nextCropDraw = 0;
+      } else if (m.t === "notice") {
+        cb.onNotice(m.notice, false);
+        play("alert");
+      } else if (m.t === "storage") {
+        cb.onStorage(m.i, m.items);
       } else if (m.t === "queue") {
         queued = new Set(m.tiles);
         cb.onQueue(queued.size);
@@ -241,7 +277,14 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         routeTarget = null;
         if (m.reason === "blocked" || m.reason === "noPath") cb.onToast(t("blocked"));
       } else if (m.t === "tile") {
-        tiles[m.y * WORLD_W + m.x] = m.tile;
+        const i = m.y * WORLD_W + m.x, before = tiles[i];
+        if (this.nearMe(i)) { // sounds for what happens around me
+          const s: Sfx | null = RAM_HP[before] && m.tile === TILE.GRASS && damage.has(i) ? "crash"
+            : before === TILE.TREE ? "chop" : before === TILE.STONE || before === TILE.ORE || before === TILE.GOLD ? "mine"
+            : m.by ? "build" : TILES[before] && !isSolid(m.tile) && builtBy.has(i) ? "remove" : null;
+          if (s) play(s);
+        }
+        tiles[i] = m.tile;
         if (m.by) builtBy.set(m.y * WORLD_W + m.x, m.by); else builtBy.delete(m.y * WORLD_W + m.x);
         layer?.putTileAt(m.tile, m.x, m.y);
         if (selected && selected.x === m.x && selected.y === m.y) select(m.x, m.y); // keep the action bar up to date
@@ -255,19 +298,33 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
             const sprite = this.add.circle(p.x * T, p.y * T, T * 0.35, mine ? 0xffd34d : 0xff6f6f).setStrokeStyle(2, 0x000000).setDepth(2);
             const label = this.add.text(p.x * T, p.y * T - T * 0.7, p.name, { fontSize: "12px", color: "#fff", stroke: "#000", strokeThickness: 3 }).setOrigin(0.5).setDepth(3);
             const ride = this.add.text(p.x * T, p.y * T, "🚜", { fontSize: "34px" }).setOrigin(0.5, 0.55).setDepth(1.9).setVisible(false);
-            e = { target: p, sprite, label, ride };
+            const plane = this.add.text(p.x * T, p.y * T, "✈️", { fontSize: "40px" }).setOrigin(0.5).setDepth(7).setVisible(false);
+            const shadow = this.add.ellipse(p.x * T, p.y * T, 30, 10, 0x000000, 0.3).setDepth(1.8).setVisible(false);
+            e = { target: p, sprite, label, ride, plane, shadow };
             players.set(p.id, e);
             if (mine) this.cameras.main.startFollow(sprite, true, 0.15, 0.15);
           }
           e.target = p;
         }
         for (const [id, e] of players) {
-          if (!seen.has(id)) { e.sprite.destroy(); e.label.destroy(); e.ride.destroy(); players.delete(id); }
+          if (!seen.has(id)) { e.sprite.destroy(); e.label.destroy(); e.ride.destroy(); e.plane.destroy(); e.shadow.destroy(); players.delete(id); }
+        }
+        const meNow = players.get(you)?.target;
+        if (meNow && !!meNow.flying !== wasFlying) {
+          wasFlying = !!meNow.flying;
+          if (wasFlying) { deselect(); play("plane"); }
+          cb.onFlying(wasFlying);
         }
       } else if (m.t === "error") {
         closed = true;
         cb.onClose(m.message);
       }
+    }
+
+    /** Tile index i is on screen near my figure (for sounds). */
+    nearMe(i: number) {
+      const me = players.get(you)?.target;
+      return !!me && Math.abs((i % WORLD_W) - me.x) < 12 && Math.abs(Math.floor(i / WORLD_W) - me.y) < 12;
     }
 
     /** "+2 🪵 +1 🌳" rising from the figure when the backpack changes. */
@@ -281,6 +338,10 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       }
       if (!parts.length) return;
       const gained = parts.some((p) => p.startsWith("+"));
+      const produce = (Object.keys(ITEMS) as ItemId[]).some((k) => ITEMS[k].kind === "produce" && (after[k] ?? 0) > (before[k] ?? 0));
+      if ((after.coins ?? 0) > (before.coins ?? 0)) play("coins");
+      else if (produce) play("harvest");
+      else if (gained) play("pickup");
       const txt = this.add.text(me.sprite.x, me.sprite.y - T * 1.4, parts.join("  "), {
         fontSize: "16px", color: gained ? "#fff" : "#ffd0d0", stroke: "#000", strokeThickness: 4,
       }).setOrigin(0.5).setDepth(6);
@@ -294,6 +355,13 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       for (const [i, by] of builtBy) {
         if (tiles[i] !== TILE.GATE) continue;
         g.fillStyle(by === you ? 0x3fd65a : 0xe04848).fillCircle((i % WORLD_W) * T + 20, Math.floor(i / WORLD_W) * T + 17, 2.5);
+      }
+      // rammed wooden buildings: cracks, more with every hit
+      for (const [i, hits] of damage) {
+        const px = (i % WORLD_W) * T, py = Math.floor(i / WORLD_W) * T;
+        g.lineStyle(2, 0x2b1a0a, 0.9);
+        const cracks = [[6, 6, 14, 16, 10, 26], [24, 4, 18, 14, 26, 24], [12, 10, 22, 20, 16, 28], [4, 18, 12, 22, 8, 30]];
+        for (const c of cracks.slice(0, Math.min(4, hits + 1))) g.beginPath().moveTo(px + c[0], py + c[1]).lineTo(px + c[2], py + c[3]).lineTo(px + c[4], py + c[5]).strokePath();
       }
       const now = serverNow();
       for (const [i, c] of crops) {
@@ -339,8 +407,8 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       // Camera limits: the map plus a sea border; when zoomed out further than the map, keep the map centred.
       const cam = this.cameras.main;
       const vw = cam.width / cam.zoom, vh = cam.height / cam.zoom;
-      const bw = Math.max(MAP_PX, vw), bh = Math.max(MAP_PX, vh);
-      cam.setBounds(-2 * T - (bw - MAP_PX) / 2, -2 * T - (bh - MAP_PX) / 2, bw, bh);
+      const bw = Math.max(MAP_W, vw), bh = Math.max(MAP_H, vh);
+      cam.setBounds(-2 * T - (bw - MAP_W) / 2, -2 * T - (bh - MAP_H) / 2, bw, bh);
       // Keep the figure in the middle of the part of the screen that menus don't cover.
       const wantOffset = -bottomInset / 2 / cam.zoom;
       cam.followOffset.y += (wantOffset - cam.followOffset.y) * 0.15;
@@ -398,9 +466,13 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         e.sprite.y += (e.target.y * T - e.sprite.y) * 0.35;
         e.label.setPosition(e.sprite.x, e.sprite.y - T * 0.7);
         // on a tractor: the tractor below, the figure as a small driver on top
-        const riding = !!e.target.tractor;
+        const flying = !!e.target.flying, riding = !!e.target.tractor && !flying;
         e.ride.setVisible(riding).setPosition(e.sprite.x, e.sprite.y + 2);
-        e.sprite.setScale(riding ? 0.55 : 1).setDisplayOrigin(e.sprite.width / 2, e.sprite.height / 2 + (riding ? 10 : 0));
+        e.sprite.setVisible(!flying).setScale(riding ? 0.55 : 1).setDisplayOrigin(e.sprite.width / 2, e.sprite.height / 2 + (riding ? 10 : 0));
+        // in the air: the plane high above its shadow, a little bobbing
+        e.plane.setVisible(flying).setPosition(e.sprite.x, e.sprite.y - T * 0.9 + Math.sin(now / 300) * 2);
+        e.shadow.setVisible(flying).setPosition(e.sprite.x, e.sprite.y + 6);
+        if (flying) e.label.setY(e.sprite.y - T * 1.8);
       }
 
       // Send direction changes, at most 20 per second (a stop is always sent at once).
@@ -449,13 +521,35 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   }
 
   /** What I can do on tile i (built things of other players can't be changed). */
-  const optionsAt = (i: number, now = serverNow()) => {
+  const tileNear = (i: number) => (dx: number, dy: number) => {
+    const x = (i % WORLD_W) + dx, y = Math.floor(i / WORLD_W) + dy;
+    return x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H ? TILE.WATER : tiles[y * WORLD_W + x];
+  };
+  const optionsAt = (i: number, now = serverNow()): ActionOption[] => {
     const owner = builtBy.get(i);
-    return owner && owner !== you ? [] : actionsAt(tiles[i], crops.get(i), now);
+    if (owner && owner !== you) { // someone else's: only a tractor can do something about it
+      return RAM_HP[tiles[i]] && players.get(you)?.target.tractor ? [{ id: "ram", cost: {}, gives: {} }] : [];
+    }
+    return actionsAt(tiles[i], crops.get(i), now, tileNear(i));
   };
   const othersBuilt = (i: number) => { const o = builtBy.get(i); return !!o && o !== you; };
   /** Walkable for me: not solid, or my own gate. */
-  const canWalk = (i: number) => !isSolid(tiles[i]) || (tiles[i] === TILE.GATE && builtBy.get(i) === you);
+  const canWalk = (i: number) => !!players.get(you)?.target.flying || !isSolid(tiles[i]) || (tiles[i] === TILE.GATE && builtBy.get(i) === you);
+  const near = (i: number) => {
+    const me = players.get(you)?.target;
+    return !!me && Math.max(Math.abs(Math.floor(me.x) - (i % WORLD_W)), Math.abs(Math.floor(me.y) - Math.floor(i / WORLD_W))) <= REACH;
+  };
+  /** The market tile closest to me. */
+  const nearestMarket = () => {
+    const me = players.get(you)?.target;
+    let best = -1, bestD = Infinity;
+    tiles.forEach((t, i) => {
+      if (t !== TILE.MARKET || !me) return;
+      const d = Math.hypot((i % WORLD_W) - me.x, Math.floor(i / WORLD_W) - me.y);
+      if (d < bestD) { best = i; bestD = d; }
+    });
+    return best;
+  };
 
   /** Show the action bar for tile (x, y). */
   function select(x: number, y: number) {
@@ -485,6 +579,16 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     if (!me || x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H) return;
     const i = y * WORLD_W + x;
     const crop = crops.get(i);
+    if (me.target.flying) { flash = { x, y, until: performance.now() + 300, ok: true }; walk(x, y, null); return; } // in the air: fly there
+    // the market, or one of my storehouses: walk there and open it
+    if (!armed && (tiles[i] === TILE.MARKET || (tiles[i] === TILE.STORE && builtBy.get(i) === you))) {
+      flash = { x, y, until: performance.now() + 300, ok: true };
+      deselect();
+      if (!near(i)) walk(x, y, null);
+      cb.onOpen(tiles[i] === TILE.MARKET ? "market" : "store", i);
+      if (tiles[i] === TILE.STORE) send({ t: "store", i });
+      return;
+    }
     const all = optionsAt(i, serverNow() - 500); // a little margin: ripe on the server too
     if (armed) { // repeat mode: do the chosen action here too (tap a waiting tile again to take it back)
       const opt = all.find((o) => o.id === armed);
@@ -591,6 +695,23 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     buy(item, n) { send({ t: "buy", item, n }); },
     craft(item) { send({ t: "craft", item }); },
     recenter() { lastTapAt = -1e9; setFollow(true); },
+    fly(on) { send({ t: "fly", on }); },
+    flying: () => !!players.get(you)?.target.flying,
+    nearMarket() {
+      const me = players.get(you)?.target;
+      if (!me) return false;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const x = Math.floor(me.x) + dx, y = Math.floor(me.y) + dy;
+        if (x >= 0 && y >= 0 && x < WORLD_W && y < WORLD_H && tiles[y * WORLD_W + x] === TILE.MARKET) return true;
+      }
+      return false;
+    },
+    gotoMarket() {
+      const i = nearestMarket();
+      if (i >= 0) walk(i % WORLD_W, Math.floor(i / WORLD_W), null);
+    },
+    store(i, item, n) { send({ t: "store", i, item, n }); },
+    near,
     setBottomInset(px) { bottomInset = px; },
   };
 }

@@ -22,6 +22,12 @@ export interface SavedWorld {
   positions: Record<string, { x: number; y: number }>;
   /** who built what: tile index -> player id */
   builtBy: Record<string, string>;
+  /** storehouse contents: tile index -> items (only its builder uses it) */
+  stores: Record<string, Record<string, number>>;
+  /** wooden buildings hit by a tractor: tile index -> hits */
+  damage: Record<string, number>;
+  /** what happened to a player's things while they were away */
+  notices: Record<string, { k: "rammed" | "broken"; who: string; tile: number; x: number; y: number; at: number }[]>;
   created: number;
 }
 

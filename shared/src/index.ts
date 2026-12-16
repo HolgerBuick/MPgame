@@ -1,7 +1,10 @@
 // Shared between server and client: constants and the network protocol.
 
-export const WORLD_W = 64;
-export const WORLD_H = 64;
+/** The sea with all islands. The home island is the 64×64 block at x 0–63, y 16–79 (older worlds were only that). */
+export const WORLD_W = 128;
+export const WORLD_H = 96;
+/** Where new players start: the middle of the home island. */
+export const HOME = { x: 32, y: 48 };
 export const MAX_PLAYERS_PER_WORLD = 8;
 export const TICK_RATE = 20; // server ticks per second
 export const PLAYER_SPEED = 4; // tiles per second
@@ -27,9 +30,17 @@ export const TILES = [
   { id: 9, name: "Stone path", solid: false },
   { id: 10, name: "Gate", solid: true }, // only the player who built it can walk through
   { id: 11, name: "Iron ore", solid: true },
+  { id: 12, name: "Storehouse", solid: true }, // its builder keeps things in it
+  { id: 13, name: "Market", solid: true }, // trading only next to it
+  { id: 14, name: "Stone wall", solid: true }, // a tractor can't break it
+  { id: 15, name: "Gold ore", solid: true },
+  { id: 16, name: "Bridge", solid: false }, // built over water, everybody may cross
 ] as const;
 
-export const TILE = { GRASS: 0, WATER: 1, STONE: 2, SAND: 3, TREE: 4, SOIL: 5, FENCE: 6, FLOOR: 7, SCARECROW: 8, PATH: 9, GATE: 10, ORE: 11 } as const;
+export const TILE = {
+  GRASS: 0, WATER: 1, STONE: 2, SAND: 3, TREE: 4, SOIL: 5, FENCE: 6, FLOOR: 7, SCARECROW: 8, PATH: 9, GATE: 10, ORE: 11,
+  STORE: 12, MARKET: 13, WALL: 14, GOLD: 15, BRIDGE: 16,
+} as const;
 
 export function isSolid(tile: number): boolean {
   return TILES[tile]?.solid ?? true;
@@ -39,7 +50,7 @@ export function isSolid(tile: number): boolean {
 
 export type ItemId =
   | "coins" | "wood" | "stone" | "iron" | "seeds" | "carrotSeeds" | "pumpkinSeeds" | "sapling" | "wheat" | "carrot" | "pumpkin"
-  | "tractor";
+  | "gold" | "tractor" | "plane";
 /** material: for building · seed: to sow/plant · produce: harvest, to sell */
 export type ItemKind = "money" | "material" | "seed" | "produce" | "tool";
 export interface ItemDef { icon: string; kind: ItemKind; sell?: number; buy?: number }
@@ -53,7 +64,9 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   pumpkinSeeds: { icon: "🌱", kind: "seed", buy: 15 },
   sapling: { icon: "🌳", kind: "seed" },
   iron: { icon: "🔩", kind: "material", sell: 5 },
+  gold: { icon: "🥇", kind: "material", sell: 25 },
   tractor: { icon: "🚜", kind: "tool", buy: 150, sell: 75 },
+  plane: { icon: "✈️", kind: "tool", buy: 1500, sell: 750 },
   wheat: { icon: "🌾", kind: "produce", sell: 2 },
   carrot: { icon: "🥕", kind: "produce", sell: 6 },
   pumpkin: { icon: "🎃", kind: "produce", sell: 20 },
@@ -64,7 +77,32 @@ export const isItem = (v: unknown): v is ItemId => typeof v === "string" && Obje
 /** Things made in the workshop (market sheet) from materials. Tools: you can own one. */
 export const CRAFTS: Partial<Record<ItemId, Inventory>> = {
   tractor: { wood: 10, iron: 5 },
+  plane: { wood: 20, iron: 20, gold: 10 },
 };
+/** Flying: fast, over water, fences and everything; you can't work while flying and only land where you can stand. */
+export const PLANE_SPEED = 12;
+
+// ---- Carrying: the backpack is small, a tractor's trailer and a plane carry more; storehouses keep the rest ----
+export const BAG_SIZE = 40;
+export const TRAILER_SIZE = 60;
+export const PLANE_CARGO = 40;
+export const STORE_SIZE = 500;
+/** Coins and tools don't take room. */
+export const takesRoom = (item: ItemId) => ITEMS[item].kind !== "money" && ITEMS[item].kind !== "tool";
+export const loadOf = (inv: Inventory) =>
+  (Object.entries(inv) as [ItemId, number][]).reduce((s, [k, n]) => s + (isItem(k) && takesRoom(k) ? n : 0), 0);
+export const capacityOf = (inv: Inventory) => BAG_SIZE + ((inv.tractor ?? 0) > 0 ? TRAILER_SIZE : 0) + ((inv.plane ?? 0) > 0 ? PLANE_CARGO : 0);
+/** Does `gives` still fit, after paying `cost`? */
+export function fits(inv: Inventory, gives: Inventory, cost: Inventory = {}) {
+  const add = loadOf(gives) - loadOf(cost);
+  return add <= 0 || loadOf(inv) + add <= capacityOf(inv);
+}
+
+// ---- Ramming: a tractor pushing against someone else's wooden building damages it ----
+/** Hits it takes, by tile; stone walls (and everything else) can't be rammed. A damaged piece heals one hit a minute. */
+export const RAM_HP: Partial<Record<number, number>> = { 6: 3, 10: 4, 8: 2 }; // fence, gate, scarecrow
+export const RAM_EVERY_MS = 700;
+export const HEAL_EVERY_MS = 60_000;
 /** With a tractor the figure drives faster, and these actions are done on every matching tile around it at once. */
 export const TRACTOR_SPEED = 7;
 export const AREA_ACTIONS = new Set(["harvest", "sow:wheat", "sow:carrot", "sow:pumpkin"]);
@@ -101,14 +139,20 @@ export const CROPS: Record<CropId, CropDef> = {
 /** Crops sown on a field. */
 export const FIELD_CROPS: CropId[] = ["wheat", "carrot", "pumpkin"];
 
-export type BuildId = "fence" | "gate" | "floor" | "path" | "scarecrow";
-/** Things built directly from materials on grass or sand. Taking them down gives the materials back. */
-export const BUILDS: Record<BuildId, { tile: number; cost: Inventory }> = {
+export type BuildId = "fence" | "gate" | "floor" | "path" | "scarecrow" | "wall" | "store" | "bridge";
+/**
+ * Things built directly from materials, on grass or sand unless `on` says otherwise (the first `on` tile is what
+ * is left after taking it down). Taking them down gives the materials back.
+ */
+export const BUILDS: Record<BuildId, { tile: number; cost: Inventory; on?: number[] }> = {
   fence: { tile: TILE.FENCE, cost: { wood: 1 } },
   gate: { tile: TILE.GATE, cost: { wood: 2 } },
+  wall: { tile: TILE.WALL, cost: { stone: 3, iron: 1 } },
   path: { tile: TILE.PATH, cost: { stone: 1 } },
   floor: { tile: TILE.FLOOR, cost: { wood: 1 } },
   scarecrow: { tile: TILE.SCARECROW, cost: { wood: 2, wheat: 2 } },
+  store: { tile: TILE.STORE, cost: { wood: 20, stone: 10 } },
+  bridge: { tile: TILE.BRIDGE, cost: { wood: 2, stone: 1 }, on: [TILE.WATER] },
 };
 const BUILD_BY_TILE = new Map(Object.values(BUILDS).map((b) => [b.tile, b]));
 /** Tiles players build (they remember who built them). */
@@ -128,10 +172,16 @@ export interface ActionOption {
   crop?: CropId | null; // crop afterwards (null = removed)
 }
 /** Actions a plain tap does straight away (no menu). */
-export const TAP_ACTIONS = new Set(["chop", "mine", "mineOre", "harvest"]);
+export const TAP_ACTIONS = new Set(["chop", "mine", "mineOre", "mineGold", "harvest"]);
 
 /** The game rules in one place: everything possible on a tile. Used by the server (to check) and the client (menus). */
-export function actionsAt(tile: number, crop: Crop | undefined, now: number): ActionOption[] {
+/**
+ * `near(dx, dy)`: the tile next to this one (only needed for bridges: they must start at land or another bridge).
+ * `opts.empty`: for a storehouse, whether nothing is stored in it (only an empty one can be taken down).
+ */
+export function actionsAt(
+  tile: number, crop: Crop | undefined, now: number, near?: (dx: number, dy: number) => number, opts: { empty?: boolean } = {},
+): ActionOption[] {
   if (crop) {
     const def = CROPS[crop.type];
     return def?.yields && now - crop.at >= def.growMs ? [{ id: "harvest", cost: {}, gives: def.yields, crop: null }] : [];
@@ -140,12 +190,15 @@ export function actionsAt(tile: number, crop: Crop | undefined, now: number): Ac
   if (tile === TILE.TREE) out.push({ id: "chop", cost: {}, gives: { wood: 2, sapling: 1 }, tile: TILE.GRASS });
   if (tile === TILE.STONE) out.push({ id: "mine", cost: {}, gives: { stone: 2 }, tile: TILE.GRASS });
   if (tile === TILE.ORE) out.push({ id: "mineOre", cost: {}, gives: { iron: 1, stone: 1 }, tile: TILE.GRASS });
+  if (tile === TILE.GOLD) out.push({ id: "mineGold", cost: {}, gives: { gold: 1, stone: 1 }, tile: TILE.GRASS });
   if (tile === TILE.GRASS) {
     out.push({ id: "till", cost: {}, gives: {}, tile: TILE.SOIL });
     out.push({ id: "plantTree", cost: { sapling: 1 }, gives: {}, crop: "tree" });
   }
-  if (tile === TILE.GRASS || tile === TILE.SAND) {
-    for (const [id, b] of Object.entries(BUILDS)) out.push({ id: `build:${id}`, cost: b.cost, gives: {}, tile: b.tile });
+  for (const [id, b] of Object.entries(BUILDS)) {
+    if (!(b.on ?? [TILE.GRASS, TILE.SAND]).includes(tile)) continue;
+    if (id === "bridge" && !(near && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => near(dx, dy) !== TILE.WATER))) continue;
+    out.push({ id: `build:${id}`, cost: b.cost, gives: {}, tile: b.tile });
   }
   if (tile === TILE.SOIL) {
     for (const c of FIELD_CROPS) out.push({ id: `sow:${c}`, cost: { [CROPS[c].seed]: 1 }, gives: {}, crop: c });
@@ -153,7 +206,7 @@ export function actionsAt(tile: number, crop: Crop | undefined, now: number): Ac
   }
   if (tile === TILE.FENCE) out.push({ id: "build:gate", cost: { wood: 1 }, gives: {}, tile: TILE.GATE }); // fence wood is reused
   const built = BUILD_BY_TILE.get(tile);
-  if (built) out.push({ id: "remove", cost: {}, gives: built.cost, tile: TILE.GRASS });
+  if (built && (tile !== TILE.STORE || opts.empty !== false)) out.push({ id: "remove", cost: {}, gives: built.cost, tile: built.on?.[0] ?? TILE.GRASS });
   return out;
 }
 
@@ -216,6 +269,7 @@ export interface PlayerState {
   x: number;
   y: number;
   tractor?: boolean; // drives a tractor
+  flying?: boolean; // in a plane
 }
 
 export interface WorldInfo {
@@ -235,14 +289,20 @@ export type ClientMsg =
   | { t: "buy"; item: ItemId; n: number }
   | { t: "craft"; item: ItemId }
   // the chosen repeat-mode action: a tractor also does it on the tiles it drives over (null = none)
-  | { t: "implement"; action: string | null };
+  | { t: "implement"; action: string | null }
+  // storehouse at tile index i: n > 0 puts n of item in, n < 0 takes them out; n = 0 just asks what is inside
+  | { t: "store"; i: number; item?: ItemId; n?: number }
+  | { t: "fly"; on: boolean };
 
 export interface CropState extends Crop {
   i: number; // tile index (y * WORLD_W + x)
 }
 
 /** Why an action could not be done. */
-export type FailReason = "inTheWay" | "cantAfford" | "notYours";
+export type FailReason = "inTheWay" | "cantAfford" | "notYours" | "full" | "storeFull" | "notEmpty" | "farFromMarket" | "cantLand" | "flying";
+
+/** Something that happened to you (also while you were away). */
+export interface Notice { k: "rammed" | "broken"; who: string; tile: number; x: number; y: number; at: number }
 
 // ---- Server -> client (WebSocket) ----
 export type ServerMsg =
@@ -250,6 +310,10 @@ export type ServerMsg =
       t: "welcome"; you: string; now: number; inv: Inventory; stats: Stats; crops: CropState[];
       /** who built what (tile index -> player id); only they can walk through their gates or take it down */
       builtBy: Record<string, string>;
+      /** wooden buildings hit by a tractor: tile index -> hits */
+      damage: Record<string, number>;
+      /** what happened while you were away */
+      notices: Notice[];
       world: { name: string; code: string; w: number; h: number; tiles: number[] };
     }
   | { t: "inv"; items: Inventory; stats: Stats }
@@ -260,4 +324,7 @@ export type ServerMsg =
   | { t: "queue"; tiles: number[] }
   | { t: "routeEnd"; reason: "arrived" | "blocked" | "noPath" | "cancelled" }
   | { t: "fail"; reason: FailReason } // an action could not be done
+  | { t: "damage"; i: number; hits: number } // 0 = repaired
+  | { t: "notice"; notice: Notice }
+  | { t: "storage"; i: number; items: Inventory }
   | { t: "error"; message: string };

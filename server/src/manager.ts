@@ -1,8 +1,8 @@
 // World manager: knows every world, starts one when somebody joins, saves and unloads it when empty.
 import { randomBytes } from "node:crypto";
-import { CROPS, TILE, WORLD_H, WORLD_W, isItem, type WorldInfo } from "@mpgame/shared";
+import { CROPS, HOME, TILE, WORLD_H, WORLD_W, isItem, type WorldInfo } from "@mpgame/shared";
 import type { SavedWorld, WorldStore } from "./store.js";
-import { generateWorld } from "./worldgen.js";
+import { HOME_BOX, addIslands, generateWorld } from "./worldgen.js";
 import { World } from "./world.js";
 import type { User } from "./auth.js";
 
@@ -24,6 +24,9 @@ export class WorldManager {
       w.inventories ??= {};
       w.stats ??= {};
       w.builtBy ??= {};
+      w.stores ??= {};
+      w.damage ??= {};
+      w.notices ??= {};
       migrate(w);
       this.worlds.set(w.id, w);
     }
@@ -44,7 +47,8 @@ export class WorldManager {
       id, code, owner: owner.id, members: [owner.id],
       name: name.trim().slice(0, 32) || `${owner.name}'s world`,
       w: WORLD_W, h: WORLD_H, tiles: generateWorld(randomBytes(4).readUInt32LE()),
-      crops: {}, inventories: {}, stats: {}, positions: {}, builtBy: {}, created: Date.now(),
+      crops: {}, inventories: {}, stats: {}, positions: {}, builtBy: {}, stores: {}, damage: {}, notices: {},
+      created: Date.now(),
     };
     this.worlds.set(id, w);
     await this.store.save(w);
@@ -97,6 +101,7 @@ export class WorldManager {
       delete w.inventories[userId];
       delete w.stats[userId];
       delete w.positions[userId];
+      delete w.notices[userId];
       void this.store.save(w).catch((e) => console.error("save failed", e));
     }
   }
@@ -144,4 +149,34 @@ function migrate(w: SavedWorld) {
   for (const [i, c] of Object.entries(w.crops)) if (!(c.type in CROPS)) delete w.crops[i];
   // Worlds from before iron existed: turn about every 7th rock into iron ore.
   if (!w.tiles.includes(TILE.ORE)) w.tiles.forEach((t, i) => { if (t === TILE.STONE && (i * 2654435761) % 7 === 0) w.tiles[i] = TILE.ORE; });
+  // Worlds from before the far islands: the old map becomes the home island, the sea around it gets two more islands.
+  if (w.w !== WORLD_W || w.h !== WORLD_H || w.tiles.length !== WORLD_W * WORLD_H) {
+    const oldW = w.w, oldH = w.h;
+    const move = (i: number | string) => { const n = Number(i); return (n / oldW | 0) + HOME_BOX.y < WORLD_H ? ((n / oldW | 0) + HOME_BOX.y) * WORLD_W + (n % oldW) + HOME_BOX.x : -1; };
+    const moveKeys = <T>(o: Record<string, T>) => {
+      const out: Record<string, T> = {};
+      for (const [k, v] of Object.entries(o)) { const j = move(k); if (j >= 0) out[j] = v; }
+      return out;
+    };
+    const tiles: number[] = new Array(WORLD_W * WORLD_H).fill(TILE.WATER);
+    for (let y = 0; y < oldH; y++) for (let x = 0; x < oldW; x++) tiles[(y + HOME_BOX.y) * WORLD_W + x + HOME_BOX.x] = w.tiles[y * oldW + x];
+    addIslands(tiles, parseInt(w.id.slice(0, 8), 16) || 1);
+    w.tiles = tiles;
+    w.crops = moveKeys(w.crops);
+    w.builtBy = moveKeys(w.builtBy);
+    w.stores = moveKeys(w.stores);
+    w.damage = moveKeys(w.damage);
+    for (const p of Object.values(w.positions)) { p.x += HOME_BOX.x; p.y += HOME_BOX.y; }
+    w.w = WORLD_W;
+    w.h = WORLD_H;
+  }
+  // Worlds from before the market was a place: put one near the start, on the nearest free grass.
+  if (!w.tiles.includes(TILE.MARKET)) {
+    let best = -1, bestD = Infinity;
+    w.tiles.forEach((t, i) => {
+      const x = i % WORLD_W, y = Math.floor(i / WORLD_W), d = Math.hypot(x - (HOME.x + 2), y - (HOME.y - 2));
+      if (t === TILE.GRASS && !w.crops[i] && d < bestD) { best = i; bestD = d; }
+    });
+    if (best >= 0) w.tiles[best] = TILE.MARKET;
+  }
 }

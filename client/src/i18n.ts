@@ -38,8 +38,22 @@ const en = {
   cantAfford: "You don't have enough for that.",
   gone: "That's no longer possible here.", notYours: "Somebody else built that – only they can change it.",
   notHere: "Not possible here.", done: "✓ Done", repeatHint: "tap or swipe over tiles", waiting: "{0} waiting", youHave: "you have {0}",
+  full: "Your backpack is full! Bring things to your storehouse 🏚 or sell them at the market 🏪.",
+  storeFull: "The storehouse is full.", notEmpty: "Empty the storehouse first.",
+  farFromMarket: "You can only trade at the market stall 🏪 – walk there first.",
+  cantLand: "You can't land here – fly over grass, sand or a path.", flying: "Not while flying – land first.",
+  load: "{0}/{1} full", bagInfo: "Coins and vehicles take no room. A tractor's trailer carries {0} more, a plane {1} more.",
+  goToMarket: "🧭 Walk to the market", atMarket: "You are at the market stall.",
+  notAtMarket: "Trading works only at the market stall 🏪 in the middle of the island.",
+  storehouse: "Storehouse", inStore: "In the storehouse", putIn: "Put in", takeOut: "Take out",
+  storeHint: "Everything here is safe and takes no room in your backpack. Only you can open it.",
+  goCloser: "Walk next to the storehouse to put things in or take them out.", storeEmpty: "Nothing stored yet.",
+  takeOff: "✈️ Take off", land: "🛬 Land", planeInfo: "flies over water and fences · carries {0} more",
+  goldInfo: "from gold ore on the rocky island – for the plane",
+  rammed: "🚜 {0} rammed your {1}!", broken: "💥 {0} broke your {1} with a tractor!",
+  whileAway: "While you were away: {0}", sound: "Sound", on: "on", off: "off",
   goal: "Goal {0}/{1}", goalDone: "✅ Goal done!", allDone: "🎉 All goals done! Keep building your island.",
-  helpText: `<b>Moving</b><br>• Tap a spot: your figure walks there.<br>• Press on your figure and drag: it follows your finger.<br>• Drag the landscape to look around, pinch to zoom. 📍 brings you back.<br><br><b>Gathering</b> – just tap it:<br>• Tree 🌳 → 2 🪵 wood + 1 sapling<br>• Rock → 2 🪨 stone<br>• Iron ore (rust-brown rock) → 1 🔩 iron + 1 🪨<br>• Ripe crop (sparkles) → harvest<br><br><b>Farming</b><br>1. Tap grass → „Make a field“<br>2. Tap the field → sow wheat, carrots or pumpkins<br>3. Wait (a bar shows the progress), then tap to harvest. You always get a seed back.<br><br><b>Market 🏪</b><br>Sell wood, stone and your harvest for 🪙 coins, buy better seeds. In the <b>workshop</b> (also in the market) you build a 🚜 tractor from 10 🪵 + 5 🔩 – or buy one. With it you drive faster and it works while driving: ripe crops next to it are harvested by themselves. Choose an action for many tiles (e.g. „Sow wheat“) and it sows every free field you drive past; with „Make a field“ or „Stone path“ it works the ground it drives over.<br><br><b>Building</b><br>Tap grass or sand: fences, gates, floors, paths and scarecrows cost wood/stone. Tap something you built to take it down – you get the materials back. Only you can change what you built.<br><br><b>Garden with a gate</b><br>Fences keep other players out. Tap a piece of fence → „Gate“: only you can walk through your gate (green knob); for others it is closed (red knob).<br><br><b>Many tiles at once</b><br>A chosen action stays active (orange bar at the bottom): just tap more tiles, or swipe over many at once – your figure does them one after another. Tap one again to take it back. While it is active, move the map with two fingers. „✓ Done“ ends it.`,
+  helpText: `<b>Moving</b><br>• Tap a spot: your figure walks there.<br>• Press on your figure and drag: it follows your finger.<br>• Drag the landscape to look around, pinch to zoom. 📍 brings you back.<br><br><b>Gathering</b> – just tap it:<br>• Tree 🌳 → 2 🪵 wood + 1 sapling<br>• Rock → 2 🪨 stone<br>• Iron ore (rust-brown rock) → 1 🔩 iron + 1 🪨<br>• Gold ore (only on the rocky island) → 1 🥇 gold + 1 🪨<br>• Ripe crop (sparkles) → harvest<br><br><b>Farming</b><br>1. Tap grass → „Make a field“<br>2. Tap the field → sow wheat, carrots or pumpkins<br>3. Wait: wheat 4 min, carrots 8 min, pumpkin 15 min – you see it grow. When it sparkles, tap to harvest. You always get a seed back.<br><br><b>Backpack 🎒 and storehouse 🏚</b><br>Your backpack holds 40 things (coins and vehicles take no room). Build a storehouse (20 🪵 + 10 🪨) and tap it to put things in or take them out – up to 500. A tractor's trailer carries 60 more.<br><br><b>Market 🏪</b><br>The market is a stall in the middle of the island: bring your goods there to sell them and buy seeds. Its <b>workshop</b> builds a 🚜 tractor (10 🪵 + 5 🔩) and a ✈️ plane (20 🪵 + 20 🔩 + 10 🥇).<br><br><b>Tractor 🚜</b><br>Faster, and it works while driving: ripe crops next to it are harvested by themselves. Choose an action for many tiles (e.g. „Sow wheat“) and it sows every free field you drive past; with „Make a field“ or „Stone path“ it works the ground under it.<br><br><b>Ramming 💥</b><br>Drive your tractor against someone else's fence, gate or scarecrow (or tap it → „Ram“): a fence breaks after 3 hits, a gate after 4. Damage heals by itself, one hit a minute. The owner gets a message. A <b>stone wall</b> (3 🪨 + 1 🔩) stops every tractor.<br><br><b>Other islands 🌉</b><br>In the east are a rocky island (lots of iron, the only gold) and a forest island. Tap water at the shore → „Bridge“ (2 🪵 + 1 🪨 per piece) and build over the sea, piece by piece. Everybody can use bridges.<br><br><b>Plane ✈️</b><br>„Take off“ (button at the top) and fly anywhere – over water, fences and woods – then land on grass, sand or a path. You can't work while flying.<br><br><b>Building</b><br>Tap grass or sand: fences, gates, walls, floors, paths, scarecrows, storehouses. Tap something you built to take it down – you get the materials back. Only you can change what you built.<br><br><b>Garden with a gate</b><br>Fences keep other players out. Tap a piece of fence → „Gate“: only you can walk through your gate (green knob); for others it is closed (red knob).<br><br><b>Many tiles at once</b><br>A chosen action stays active (orange bar at the bottom): just tap more tiles, or swipe over many at once – your figure does them one after another. Tap one again to take it back. While it is active, move the map with two fingers. „✓ Done“ ends it.`,
 };
 type Dict = typeof en;
 
@@ -78,8 +92,22 @@ const de: Dict = {
   cantAfford: "Dafür hast du nicht genug.",
   gone: "Das geht hier nicht mehr.", notYours: "Das hat jemand anderes gebaut – nur er kann es ändern.",
   notHere: "Hier nicht möglich.", done: "✓ Fertig", repeatHint: "Felder antippen oder drüberwischen", waiting: "{0} in Arbeit", youHave: "du hast {0}",
+  full: "Dein Rucksack ist voll! Bring Sachen ins Lagerhaus 🏚 oder verkaufe sie im Markt 🏪.",
+  storeFull: "Das Lagerhaus ist voll.", notEmpty: "Räum das Lagerhaus zuerst aus.",
+  farFromMarket: "Handeln geht nur am Marktstand 🏪 – lauf erst hin.",
+  cantLand: "Hier kannst du nicht landen – flieg über Gras, Sand oder einen Weg.", flying: "Nicht beim Fliegen – erst landen.",
+  load: "{0}/{1} voll", bagInfo: "Münzen und Fahrzeuge brauchen keinen Platz. Der Anhänger am Traktor trägt {0} mehr, ein Flugzeug {1} mehr.",
+  goToMarket: "🧭 Zum Markt laufen", atMarket: "Du stehst am Marktstand.",
+  notAtMarket: "Handeln geht nur am Marktstand 🏪 in der Inselmitte.",
+  storehouse: "Lagerhaus", inStore: "Im Lagerhaus", putIn: "Einlagern", takeOut: "Rausholen",
+  storeHint: "Hier ist alles sicher und braucht keinen Platz im Rucksack. Nur du kannst es öffnen.",
+  goCloser: "Stell dich neben das Lagerhaus, um etwas einzulagern oder rauszuholen.", storeEmpty: "Noch nichts eingelagert.",
+  takeOff: "✈️ Abheben", land: "🛬 Landen", planeInfo: "fliegt über Wasser und Zäune · trägt {0} mehr",
+  goldInfo: "aus Golderz auf der Felseninsel – für das Flugzeug",
+  rammed: "🚜 Gerammt von {0}: dein(e) {1}!", broken: "💥 Mit dem Traktor kaputt gefahren von {0}: dein(e) {1}!",
+  whileAway: "Während du weg warst: {0}", sound: "Ton", on: "an", off: "aus",
   goal: "Ziel {0}/{1}", goalDone: "✅ Ziel geschafft!", allDone: "🎉 Alle Ziele geschafft! Gestalte deine Insel weiter.",
-  helpText: `<b>Bewegen</b><br>• Auf eine Stelle tippen: die Figur läuft hin.<br>• Auf die Figur drücken und ziehen: sie folgt dem Finger.<br>• Landschaft ziehen = umschauen, zwei Finger = zoomen. 📍 bringt dich zurück.<br><br><b>Sammeln</b> – einfach antippen:<br>• Baum 🌳 → 2 🪵 Holz + 1 Setzling<br>• Felsen → 2 🪨 Stein<br>• Eisenerz (rostbrauner Felsen) → 1 🔩 Eisen + 1 🪨<br>• Reife Pflanze (funkelt) → ernten<br><br><b>Anbauen</b><br>1. Gras antippen → „Beet anlegen“<br>2. Beet antippen → Weizen, Karotten oder Kürbis säen<br>3. Warten (ein Balken zeigt den Fortschritt), dann antippen und ernten. Einen Samen bekommst du immer zurück.<br><br><b>Markt 🏪</b><br>Holz, Stein und Ernte gegen 🪙 Münzen verkaufen, bessere Samen kaufen. In der <b>Werkstatt</b> (auch im Markt) baust du aus 10 🪵 + 5 🔩 einen 🚜 Traktor – oder kaufst ihn. Damit fährst du schneller, und er arbeitet beim Fahren: Reife Pflanzen neben ihm erntet er von selbst. Wählst du eine Aktion für viele Felder (z. B. „Weizen säen“), sät er auf jedes freie Beet, an dem du vorbeifährst; mit „Beet anlegen“ oder „Steinweg“ bearbeitet er den Boden, über den er fährt.<br><br><b>Bauen</b><br>Gras oder Sand antippen: Zaun, Tor, Holzboden, Steinweg und Vogelscheuche kosten Holz/Stein. Gebautes antippen → „Abbauen“, das Material bekommst du zurück. Was du gebaut hast, kann nur du ändern.<br><br><b>Garten mit Tor</b><br>Zäune halten andere Spieler fern. Tippe auf ein Zaunstück → „Tor“: durch dein Tor (grüner Knauf) kannst nur du gehen, für andere ist es zu (roter Knauf).<br><br><b>Viele Felder auf einmal</b><br>Eine gewählte Aktion bleibt aktiv (oranger Rahmen unten): tippe weitere Felder an oder wische mit dem Finger über viele auf einmal – die Figur arbeitet sie der Reihe nach ab. Nochmal antippen nimmt ein Feld zurück. Solange das aktiv ist, verschiebst du die Karte mit zwei Fingern. „✓ Fertig“ beendet das.`,
+  helpText: `<b>Bewegen</b><br>• Auf eine Stelle tippen: die Figur läuft hin.<br>• Auf die Figur drücken und ziehen: sie folgt dem Finger.<br>• Landschaft ziehen = umschauen, zwei Finger = zoomen. 📍 bringt dich zurück.<br><br><b>Sammeln</b> – einfach antippen:<br>• Baum 🌳 → 2 🪵 Holz + 1 Setzling<br>• Felsen → 2 🪨 Stein<br>• Eisenerz (rostbrauner Felsen) → 1 🔩 Eisen + 1 🪨<br>• Golderz (nur auf der Felseninsel) → 1 🥇 Gold + 1 🪨<br>• Reife Pflanze (funkelt) → ernten<br><br><b>Anbauen</b><br>1. Gras antippen → „Beet anlegen“<br>2. Beet antippen → Weizen, Karotten oder Kürbis säen<br>3. Warten: Weizen 4 Min, Karotten 8 Min, Kürbis 15 Min – du siehst sie wachsen. Wenn es funkelt: antippen und ernten. Einen Samen bekommst du immer zurück.<br><br><b>Rucksack 🎒 und Lagerhaus 🏚</b><br>In den Rucksack passen 40 Sachen (Münzen und Fahrzeuge brauchen keinen Platz). Bau ein Lagerhaus (20 🪵 + 10 🪨) und tippe es an, um etwas einzulagern oder rauszuholen – bis zu 500. Der Anhänger am Traktor trägt 60 mehr.<br><br><b>Markt 🏪</b><br>Der Markt ist ein Stand in der Inselmitte: Bring deine Waren dorthin, verkauf sie und kauf Samen. In seiner <b>Werkstatt</b> baust du einen 🚜 Traktor (10 🪵 + 5 🔩) und ein ✈️ Flugzeug (20 🪵 + 20 🔩 + 10 🥇).<br><br><b>Traktor 🚜</b><br>Schneller, und er arbeitet beim Fahren: Reife Pflanzen neben ihm erntet er von selbst. Wählst du eine Aktion für viele Felder (z. B. „Weizen säen“), sät er auf jedes freie Beet, an dem du vorbeifährst; mit „Beet anlegen“ oder „Steinweg“ bearbeitet er den Boden unter sich.<br><br><b>Rammen 💥</b><br>Fahr mit dem Traktor gegen den Zaun, das Tor oder die Vogelscheuche eines anderen (oder antippen → „Rammen“): Ein Zaun geht nach 3 Stößen kaputt, ein Tor nach 4. Schäden heilen von selbst, ein Stoß pro Minute. Der Besitzer bekommt eine Nachricht. Gegen eine <b>Steinmauer</b> (3 🪨 + 1 🔩) kommt kein Traktor an.<br><br><b>Andere Inseln 🌉</b><br>Im Osten liegen eine Felseninsel (viel Eisen, das einzige Gold) und eine Waldinsel. Tippe am Ufer aufs Wasser → „Brücke“ (2 🪵 + 1 🪨 pro Stück) und bau Stück für Stück übers Meer. Brücken darf jeder benutzen.<br><br><b>Flugzeug ✈️</b><br>„Abheben“ (Knopf oben) und überallhin fliegen – über Wasser, Zäune und Wald – dann auf Gras, Sand oder einem Weg landen. Beim Fliegen kannst du nicht arbeiten.<br><br><b>Bauen</b><br>Gras oder Sand antippen: Zaun, Tor, Mauer, Holzboden, Steinweg, Vogelscheuche, Lagerhaus. Gebautes antippen → „Abbauen“, das Material bekommst du zurück. Was du gebaut hast, kann nur du ändern.<br><br><b>Garten mit Tor</b><br>Zäune halten andere Spieler fern. Tippe auf ein Zaunstück → „Tor“: durch dein Tor (grüner Knauf) kannst nur du gehen, für andere ist es zu (roter Knauf).<br><br><b>Viele Felder auf einmal</b><br>Eine gewählte Aktion bleibt aktiv (oranger Rahmen unten): tippe weitere Felder an oder wische mit dem Finger über viele auf einmal – die Figur arbeitet sie der Reihe nach ab. Nochmal antippen nimmt ein Feld zurück. Solange das aktiv ist, verschiebst du die Karte mit zwei Fingern. „✓ Fertig“ beendet das.`,
 };
 
 const dict = lang === "de" ? de : en;
@@ -89,11 +117,11 @@ export function t(key: keyof Dict, ...args: (string | number)[]): string {
 
 const ITEM_NAMES: Record<"de" | "en", Record<ItemId, string>> = {
   en: {
-    coins: "Coins", wood: "Wood", stone: "Stone", iron: "Iron", tractor: "Tractor", seeds: "Wheat seeds", carrotSeeds: "Carrot seeds", pumpkinSeeds: "Pumpkin seeds",
+    coins: "Coins", wood: "Wood", stone: "Stone", iron: "Iron", gold: "Gold", tractor: "Tractor", plane: "Plane", seeds: "Wheat seeds", carrotSeeds: "Carrot seeds", pumpkinSeeds: "Pumpkin seeds",
     sapling: "Sapling", wheat: "Wheat", carrot: "Carrot", pumpkin: "Pumpkin",
   },
   de: {
-    coins: "Münzen", wood: "Holz", stone: "Stein", iron: "Eisen", tractor: "Traktor", seeds: "Weizensamen", carrotSeeds: "Karottensamen", pumpkinSeeds: "Kürbissamen",
+    coins: "Münzen", wood: "Holz", stone: "Stein", iron: "Eisen", gold: "Gold", tractor: "Traktor", plane: "Flugzeug", seeds: "Weizensamen", carrotSeeds: "Karottensamen", pumpkinSeeds: "Kürbissamen",
     sapling: "Setzling", wheat: "Weizen", carrot: "Karotte", pumpkin: "Kürbis",
   },
 };
@@ -106,8 +134,8 @@ const CROP_NAMES: Record<"de" | "en", Record<CropId, string>> = {
 export const cropName = (id: CropId) => CROP_NAMES[lang][id];
 
 const TILE_NAMES = {
-  en: ["Grass", "Water", "Rock", "Sand", "Tree", "Field", "Fence", "Wooden floor", "Scarecrow", "Stone path", "Gate", "Iron ore"],
-  de: ["Gras", "Wasser", "Felsen", "Sand", "Baum", "Beet", "Zaun", "Holzboden", "Vogelscheuche", "Steinweg", "Tor", "Eisenerz"],
+  en: ["Grass", "Water", "Rock", "Sand", "Tree", "Field", "Fence", "Wooden floor", "Scarecrow", "Stone path", "Gate", "Iron ore", "Storehouse", "Market", "Stone wall", "Gold ore", "Bridge"],
+  de: ["Gras", "Wasser", "Felsen", "Sand", "Baum", "Beet", "Zaun", "Holzboden", "Vogelscheuche", "Steinweg", "Tor", "Eisenerz", "Lagerhaus", "Markt", "Steinmauer", "Golderz", "Brücke"],
 };
 export const tileName = (id: number) => TILE_NAMES[lang][id] ?? "?";
 
@@ -116,11 +144,13 @@ const ACTION_NAMES: Record<"de" | "en", Record<string, string>> = {
     till: "Make a field", untill: "Remove field", plantTree: "Plant a tree", "sow:wheat": "Sow wheat", "sow:carrot": "Sow carrots",
     "sow:pumpkin": "Sow pumpkin", "build:fence": "Fence", "build:gate": "Gate", "build:floor": "Wooden floor", "build:path": "Stone path",
     "build:scarecrow": "Scarecrow", remove: "Take down", chop: "Chop", mine: "Mine", mineOre: "Mine ore", harvest: "Harvest",
+    mineGold: "Mine gold", "build:wall": "Stone wall", "build:store": "Storehouse", "build:bridge": "Bridge", ram: "Ram 💥",
   },
   de: {
     till: "Beet anlegen", untill: "Beet entfernen", plantTree: "Baum pflanzen", "sow:wheat": "Weizen säen", "sow:carrot": "Karotten säen",
     "sow:pumpkin": "Kürbis säen", "build:fence": "Zaun", "build:gate": "Tor", "build:floor": "Holzboden", "build:path": "Steinweg",
     "build:scarecrow": "Vogelscheuche", remove: "Abbauen", chop: "Fällen", mine: "Abbauen", mineOre: "Erz abbauen", harvest: "Ernten",
+    mineGold: "Gold abbauen", "build:wall": "Steinmauer", "build:store": "Lagerhaus", "build:bridge": "Brücke", ram: "Rammen 💥",
   },
 };
 export const actionName = (id: string) => ACTION_NAMES[lang][id] ?? id;
@@ -132,26 +162,36 @@ export const GOALS: { stat: string; title: string; how: string }[] = lang === "d
   { stat: "till", title: "Lege ein Beet an", how: "Tippe auf Gras und wähle unten „Beet anlegen“." },
   { stat: "sow:wheat", title: "Säe Weizen 🌱", how: "Tippe auf das braune Beet und wähle „Weizen säen“. Du hast 3 Weizensamen." },
   { stat: "harvest", title: "Ernte den Weizen 🌾", how: "Weizen braucht 4 Minuten – du siehst ihn jede Minute ein Stück wachsen. Wenn er golden ist und funkelt: antippen. Du bekommst 4 🌾 und einen Samen zurück." },
-  { stat: "sell", title: "Verkaufe im Markt 🪙", how: "Unten auf „🏪 Markt“ tippen und Weizen, Holz oder Stein verkaufen." },
+  { stat: "sell", title: "Verkaufe im Markt 🪙", how: "Lauf zum Marktstand 🏪 in der Inselmitte (antippen), dann Weizen, Holz oder Stein verkaufen." },
   { stat: "buy:carrotSeeds", title: "Kaufe Karottensamen 🥕", how: "Im Markt für 6 🪙. Karotten wachsen 8 Minuten und bringen mehr Münzen als Weizen." },
   { stat: "build:fence", title: "Baue einen Zaun", how: "Tippe auf Gras und wähle „Zaun“ (1 🪵). Die Auswahl bleibt aktiv: wische gleich über weitere Felder, dann „✓ Fertig“." },
   { stat: "build:gate", title: "Baue ein Tor in deinen Zaun 🚪", how: "Tippe auf ein Zaunstück und wähle „Tor“ (1 🪵). Nur du kannst hindurchgehen – so wird dein Garten privat." },
   { stat: "plantTree", title: "Pflanze einen Baum 🌳", how: "Tippe auf Gras und wähle „Baum pflanzen“. Aus dem Setzling wächst in 5 Minuten ein neuer Baum." },
   { stat: "mineOre", title: "Baue Eisenerz ab 🔩", how: "Suche zwischen den Felsen die rostbraunen mit Erzbrocken und tippe sie an: 1 🔩 Eisen + 1 🪨 Stein." },
   { stat: "tractor", title: "Hol dir einen Traktor 🚜", how: "Im 🏪 Markt unter „Werkstatt“: bauen aus 10 🪵 + 5 🔩 oder kaufen für 150 🪙. Damit fährst du schneller, und er erntet und sät beim Drüberfahren." },
+  { stat: "build:store", title: "Bau ein Lagerhaus 🏚", how: "Dein Rucksack fasst nur 40 Sachen. Tippe auf Gras und wähle „Lagerhaus“ (20 🪵 + 10 🪨)." },
+  { stat: "store", title: "Lagere etwas ein", how: "Tippe auf dein Lagerhaus und lege Holz, Stein oder Ernte hinein." },
+  { stat: "build:bridge", title: "Bau eine Brücke 🌉", how: "Im Osten liegen zwei Inseln. Tippe am Ufer aufs Wasser → „Brücke“ und bau Stück für Stück hinüber." },
+  { stat: "mineGold", title: "Finde Gold 🥇", how: "Auf der Felseninsel gibt es Golderz (goldene Brocken im Fels). Antippen zum Abbauen." },
+  { stat: "plane", title: "Bau ein Flugzeug ✈️", how: "In der Werkstatt am Markt: 20 🪵 + 20 🔩 + 10 🥇. Dann oben „Abheben“." },
 ] : [
   { stat: "chop", title: "Chop a tree 🌳", how: "Tap a tree. Your figure walks there and chops it: 2 🪵 wood + 1 sapling." },
   { stat: "mine", title: "Mine a rock 🪨", how: "Tap a grey rock: 2 🪨 stone." },
   { stat: "till", title: "Make a field", how: "Tap grass and choose „Make a field“ at the bottom." },
   { stat: "sow:wheat", title: "Sow wheat 🌱", how: "Tap the brown field and choose „Sow wheat“. You have 3 wheat seeds." },
   { stat: "harvest", title: "Harvest the wheat 🌾", how: "Wheat takes 4 minutes – you can see it grow a step every minute. When it is golden and sparkles, tap it. You get 4 🌾 and a seed back." },
-  { stat: "sell", title: "Sell at the market 🪙", how: "Tap „🏪 Market“ at the bottom and sell wheat, wood or stone." },
+  { stat: "sell", title: "Sell at the market 🪙", how: "Walk to the market stall 🏪 in the middle of the island (tap it), then sell wheat, wood or stone." },
   { stat: "buy:carrotSeeds", title: "Buy carrot seeds 🥕", how: "At the market for 6 🪙. Carrots take 8 minutes and earn more coins than wheat." },
   { stat: "build:fence", title: "Build a fence", how: "Tap grass and choose „Fence“ (1 🪵). It stays selected: swipe over more tiles right away, then „✓ Done“." },
   { stat: "build:gate", title: "Put a gate in your fence 🚪", how: "Tap a piece of fence and choose „Gate“ (1 🪵). Only you can walk through – your garden becomes private." },
   { stat: "plantTree", title: "Plant a tree 🌳", how: "Tap grass and choose „Plant a tree“. The sapling grows into a new tree in 5 minutes." },
   { stat: "mineOre", title: "Mine iron ore 🔩", how: "Among the rocks, look for the rust-brown ones with ore lumps and tap them: 1 🔩 iron + 1 🪨 stone." },
   { stat: "tractor", title: "Get a tractor 🚜", how: "In the 🏪 market under „Workshop“: build it from 10 🪵 + 5 🔩 or buy it for 150 🪙. You drive faster, and it harvests and sows as you drive over fields." },
+  { stat: "build:store", title: "Build a storehouse 🏚", how: "Your backpack holds only 40 things. Tap grass and choose „Storehouse“ (20 🪵 + 10 🪨)." },
+  { stat: "store", title: "Store something", how: "Tap your storehouse and put wood, stone or harvest in it." },
+  { stat: "build:bridge", title: "Build a bridge 🌉", how: "There are two islands in the east. Tap water at the shore → „Bridge“ and build across piece by piece." },
+  { stat: "mineGold", title: "Find gold 🥇", how: "The rocky island has gold ore (golden lumps in the rock). Tap it to mine." },
+  { stat: "plane", title: "Build a plane ✈️", how: "In the workshop at the market: 20 🪵 + 20 🔩 + 10 🥇. Then „Take off“ at the top." },
 ];
 
 /** Translates a server error code (e.g. "nameTaken"); other messages are shown as they are. */

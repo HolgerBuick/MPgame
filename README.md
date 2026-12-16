@@ -29,7 +29,11 @@ Everything is done by tapping, there is no tool to pick:
 - **Farming:** wheat 4 min → 4 wheat, carrots 8 min → 3 carrots, pumpkin 15 min → 2 pumpkins; harvesting always gives a
   seed back. Crops show 4 growth stages (seed, sprout, young plant, almost ripe) plus a progress bar.
   Saplings grow into trees in 5 min. For tests the server takes `GROW_SCALE` (e.g. 0.1 = ten times faster).
-- **Market 🏪:** sell wood, stone and harvest for coins, buy seeds. **Backpack 🎒** lists everything with what it is for.
+- **Market 🏪:** a stall in the middle of the home island; selling, buying and the workshop only work standing next to
+  it (tap it: the figure walks there and the market opens). Old saves get a stall near the start.
+- **Backpack 🎒 and storehouses 🏚:** the backpack holds 40 things (`BAG_SIZE`; coins and vehicles take no room), a
+  tractor's trailer 60 more, a plane 40 more. A storehouse (20 wood + 10 stone) keeps up to 500; only its builder can
+  open it, and only an empty one can be taken down. So goods have to be carried: walk, drive, or fly.
 - **Building:** fence, gate, stone path, wooden floor, scarecrow cost materials directly; tapping something built offers
   "take down" (materials back). Only the builder can change what they built (`builtBy` in the save).
 - **Gate:** tap a fence piece → "Gate". Only its builder can walk through it, so fence + gate make a private garden.
@@ -41,6 +45,15 @@ Everything is done by tapping, there is no tool to pick:
   One per player. It drives faster (`TRACTOR_SPEED`) and sows/harvests every matching field in the 3×3 around the
   figure with one tap (`AREA_ACTIONS`). While driving it harvests ripe crops around it, and does the chosen
   repeat-mode action on the way (sowing in the 3×3, `DRIVE_UNDER` actions like tilling on the tile under it).
+- **Ramming 💥:** a tractor pushed against someone else's fence (3 hits), gate (4) or scarecrow (2) damages it, also
+  by tapping it → "Ram" (`RAM_HP`, one hit per 0.7 s). Damage heals one hit a minute. The owner is told at once, or
+  when they come back (`notices` in the save). Stone walls (3 stone + 1 iron) can't be rammed.
+- **Islands and bridges 🌉:** the map is 128×96: the home island (the whole map of older worlds, moved to y 16–79),
+  a rocky island in the north-east (lots of iron, the only gold ore) and a forest island in the south-east.
+  Bridges (2 wood + 1 stone) are built on water next to land or another bridge; anybody may cross them.
+- **Plane ✈️:** workshop, 20 wood + 20 iron + 10 gold (or 1500 coins). "Take off" (top bar): fly anywhere at
+  `PLANE_SPEED` over water and everything, no work while flying, land only where you could stand.
+- **Sound 🔊:** made with the Web Audio API in `client/src/sfx.ts` (no files); can be switched off in ☰.
 - Step-by-step goals at the top lead new players through all of this. ☰ has the invite code, help and "leave".
 
 All content is data in `shared/src/index.ts` (`ITEMS` with prices, `CROPS`, `BUILDS`, and `actionsAt` = the rules,
