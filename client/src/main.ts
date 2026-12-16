@@ -1,5 +1,5 @@
 import { CROPS, ITEMS, ITEM_IDS, canAfford, type ActionOption, type Inventory, type ItemId, type Stats } from "@mpgame/shared";
-import { api } from "./api";
+import { ApiError, api } from "./api";
 import { startGame, type GameHandle, type Selection } from "./game";
 import { GOALS, actionName, itemName, lang, t, tileName } from "./i18n";
 
@@ -37,7 +37,9 @@ function setScreen(s: "login" | "lobby" | "game") {
   if (s !== "game") { closeSheet(); showActions(null); }
 }
 
+let lobbyRetry = 0;
 async function showLobby(message = "") {
+  clearTimeout(lobbyRetry);
   setScreen("lobby");
   $("msg").textContent = message;
   try {
@@ -50,9 +52,11 @@ async function showLobby(message = "") {
       b.onclick = () => play(w.code);
       return b;
     }));
-  } catch {
-    api.logout();
-    setScreen("login");
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 401) { api.logout(); setScreen("login"); return; } // the login really is invalid
+    // No answer (e.g. the server is restarting for an update): keep the login and try again shortly.
+    $("msg").textContent = t("retrying");
+    lobbyRetry = window.setTimeout(() => { if (!game) void showLobby(message); }, 3000);
   }
 }
 
@@ -301,6 +305,8 @@ document.querySelectorAll<HTMLButtonElement>(".installBtn").forEach((b) => (b.on
   showInstall(false);
 }));
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+
+$<HTMLInputElement>("name").value = localStorage.getItem("name") ?? "";
 
 (window as unknown as { __started: boolean }).__started = true;
 if (!$("boot").classList.contains("err")) show("boot", false);
