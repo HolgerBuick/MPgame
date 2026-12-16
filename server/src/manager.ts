@@ -70,8 +70,39 @@ export class WorldManager {
     return run;
   }
 
+  /** Everything an admin sees about a world. */
+  adminInfo(w: SavedWorld) {
+    return { ...this.info(w), members: w.members, created: w.created };
+  }
+  all() { return [...this.worlds.values()]; }
+
+  /** Deletes a world for good (players in it are sent back to the lobby). */
+  async delete(id: string): Promise<boolean> {
+    const w = this.worlds.get(id);
+    if (!w) return false;
+    this.worlds.delete(id); // first, so closing the running world does not save it again
+    const run = this.running.get(id);
+    this.running.delete(id);
+    run?.kickAll("This world was deleted");
+    await this.store.delete(id);
+    return true;
+  }
+
+  /** A deleted account: remove it from every world (its worlds stay for the other players). */
+  removeMember(userId: string) {
+    for (const w of this.worlds.values()) {
+      if (this.running.has(w.id)) this.running.get(w.id)!.kick(userId, "Account deleted");
+      w.members = w.members.filter((m) => m !== userId);
+      delete w.inventories[userId];
+      delete w.stats[userId];
+      delete w.positions[userId];
+      void this.store.save(w).catch((e) => console.error("save failed", e));
+    }
+  }
+
   private close(w: World) {
     this.running.delete(w.data.id);
+    if (!this.worlds.has(w.data.id)) return; // deleted meanwhile
     void this.store.save(w.snapshot()).catch((e) => console.error("save failed", e));
   }
 

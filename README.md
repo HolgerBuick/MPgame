@@ -36,6 +36,14 @@ All content is data in `shared/src/index.ts` (`ITEMS` with prices, `CROPS`, `BUI
 used by both server and client). Tile graphics: `client/src/tiles.ts`. Texts and goals: `client/src/i18n.ts`.
 Old saves are converted on load (`server/src/manager.ts`, `migrate`).
 
+## Accounts and admin
+
+Players register with a name and a password (at least 4 characters). On first start the server creates the
+account **admin** with password **admin**; the first login with it must choose a new password before anything else.
+Admins get a "🛠 Admin" button in the lobby: list and delete worlds (one or all), enter any world, list players,
+set a player's password, make/remove admins, delete players (their worlds stay). After 10 wrong logins from one
+address, logging in is blocked there for 10 minutes.
+
 ## Install as an app
 
 The game is a Progressive Web App (`client/public/manifest.webmanifest`, `sw.js`, icons). Over HTTPS, Android/Chrome
@@ -60,7 +68,7 @@ caches nothing, so updates appear at once; it only shows a "no connection" page 
 
 ## Known placeholders (to replace next)
 
-- **Login** is a guest name plus an HMAC token (`server/src/auth.ts`). Swap in Firebase Auth or similar and verify its token in `verifyToken`. Set `AUTH_SECRET` in production.
+- **Accounts** are name + password (scrypt hash) in `users.json` next to the worlds folder (`server/src/users.ts`), with an HMAC login token (`server/src/auth.ts`). No e-mail yet. Set `AUTH_SECRET` in production.
 - **Storage:** `FileWorldStore` implements `WorldStore`; swap for PostgreSQL/Firestore/object storage to run more than one server.
 - **Scaling out:** with one server process, worlds live in that process. For many servers, add a router that assigns each world to one server (the world manager is the seam).
 - **Protocol** is JSON; move to a binary format when bandwidth matters.

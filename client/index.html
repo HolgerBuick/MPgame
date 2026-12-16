@@ -25,7 +25,23 @@
     .row button { min-width: 0; }
     #worlds { display: flex; flex-direction: column; gap: 6px; max-height: 30vh; overflow: auto; }
     #worlds p { margin: 0; color: #9aa; }
-    #msg { color: #ff8b8b; min-height: 1.2em; }
+    .err { color: #ff8b8b; min-height: 1.2em; text-align: center; max-width: 320px; }
+    .note { color: #ffd479; text-align: center; max-width: 320px; margin: 0; }
+    .account { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: center; color: #bcc; }
+    .panel button.small, #admin button.small, .row2 button { min-width: 0; font-size: 14px; padding: 6px 10px; background: #2b3444; }
+    #admin { position: fixed; inset: 0; overflow: auto; background: #14181f; padding: 12px; padding-top: max(12px, env(safe-area-inset-top)); font-size: 14px; touch-action: pan-y; }
+    #admin button { border: 0; border-radius: 8px; color: #fff; cursor: pointer; }
+    .adminHead { display: flex; align-items: center; gap: 12px; }
+    .adminHead h2 { margin: 0; font-size: 20px; }
+    .tabs { display: flex; gap: 6px; margin: 12px 0; }
+    .tabs button { flex: 1; padding: 10px; background: #2b3444; font-size: 15px; }
+    .tabs button.on { background: #3d7de0; }
+    .item { background: #1f2631; border-radius: 10px; padding: 10px; margin-bottom: 8px; }
+    .item b { font-size: 15px; }
+    .item .sub { color: #9ab; margin: 3px 0 8px; line-height: 1.4; }
+    .row2 { display: flex; gap: 6px; flex-wrap: wrap; }
+    .row2 button.danger, #admin button.danger { background: #8a3a3a; }
+    .badge { background: #3d7de0; border-radius: 6px; padding: 1px 6px; font-size: 12px; margin-left: 6px; }
     .version { position: fixed; bottom: 8px; font-size: 12px; color: #667; }
 
     /* ---- in-game HUD ---- */
@@ -109,20 +125,47 @@
 
   <div id="login" class="panel">
     <h1>🏝️ Die Insel</h1>
-    <input id="name" placeholder="Name" data-i18n-ph="namePh" maxlength="16" />
-    <button id="loginBtn" data-i18n="play">▶</button>
+    <input id="name" placeholder="Name" data-i18n-ph="namePh" maxlength="16" autocomplete="username" autocapitalize="off" />
+    <input id="password" type="password" placeholder="Passwort" data-i18n-ph="passwordPh" maxlength="100" autocomplete="current-password" />
+    <button id="loginBtn" data-i18n="login">▶</button>
+    <button id="registerBtn" class="secondary" data-i18n="register"></button>
+    <div id="loginMsg" class="err"></div>
     <button class="installBtn secondary hidden" data-i18n="install"></button>
     <div class="version"></div>
   </div>
 
   <div id="lobby" class="panel hidden">
+    <div class="account"><span id="meName"></span>
+      <button id="adminBtn" class="small hidden">🛠 Admin</button>
+      <button id="pwBtn" class="small" data-i18n="changePw"></button>
+      <button id="logoutBtn" class="small" data-i18n="logout"></button></div>
     <h1 data-i18n="yourWorlds"></h1>
     <div id="worlds"></div>
     <div class="row"><input id="newName" data-i18n-ph="newWorldPh" maxlength="32" /><button id="createBtn" data-i18n="create"></button></div>
     <div class="row"><input id="joinCode" data-i18n-ph="joinPh" maxlength="8" /><button id="joinBtn" class="secondary" data-i18n="join"></button></div>
-    <div id="msg"></div>
+    <div id="msg" class="err"></div>
     <button class="installBtn secondary hidden" data-i18n="install"></button>
     <div class="version"></div>
+  </div>
+
+  <div id="pwPanel" class="panel hidden">
+    <h1 data-i18n="changePw"></h1>
+    <p id="pwNote" class="note hidden" data-i18n="mustChangeNote"></p>
+    <input id="pwOld" type="password" data-i18n-ph="oldPwPh" maxlength="100" autocomplete="current-password" />
+    <input id="pwNew" type="password" data-i18n-ph="newPwPh" maxlength="100" autocomplete="new-password" />
+    <input id="pwNew2" type="password" data-i18n-ph="newPw2Ph" maxlength="100" autocomplete="new-password" />
+    <button id="pwSave" data-i18n="save"></button>
+    <button id="pwCancel" class="secondary" data-i18n="cancel"></button>
+    <div id="pwMsg" class="err"></div>
+  </div>
+
+  <div id="admin" class="hidden">
+    <div class="adminHead">
+      <button id="adminBack" class="small">← <span data-i18n="back2"></span></button>
+      <h2>🛠 Admin</h2>
+    </div>
+    <div class="tabs"><button id="tabWorlds" class="on" data-i18n="worlds"></button><button id="tabUsers" data-i18n="players"></button></div>
+    <div id="adminBody"></div>
   </div>
 
   <div id="hud" class="hidden">

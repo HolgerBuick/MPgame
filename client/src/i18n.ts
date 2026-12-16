@@ -4,6 +4,20 @@ import type { CropId, ItemId } from "@mpgame/shared";
 export const lang: "de" | "en" = (navigator.language || "en").toLowerCase().startsWith("de") ? "de" : "en";
 
 const en = {
+  login: "Log in", register: "Create new account", passwordPh: "Password", logout: "Log out", changePw: "🔑 Password",
+  oldPwPh: "Current password", newPwPh: "New password", newPw2Ph: "New password again", save: "Save", cancel: "Cancel",
+  mustChangeNote: "Please choose your own password first.", pwMismatch: "The two new passwords are different.",
+  pwChanged: "Password changed.", back2: "Back", worlds: "Worlds", players: "Players",
+  nameShort: "The name needs at least 3 letters or digits.", nameTaken: "This name is taken – please choose another.",
+  passwordShort: "The password needs at least 4 characters.", wrongLogin: "Name or password is wrong.",
+  wrongPassword: "The current password is wrong.", samePassword: "The new password must be different.",
+  tooMany: "Too many wrong tries. Please wait 10 minutes.", notYourself: "You can't do that to your own account.",
+  fillIn: "Please enter name and password.",
+  enter: "Enter", del: "Delete", deleteAll: "Delete all worlds", confirmDelWorld: "Delete world „{0}“ for good?",
+  confirmDelAll: "Really delete ALL {0} worlds for good?", confirmDelUser: "Delete player „{0}“? Their worlds stay.",
+  newPwFor: "New password for {0}:", makeAdmin: "Make admin", removeAdmin: "Remove admin",
+  owner: "Owner", members: "Players", created: "created", lastLogin: "last login", never: "never",
+  noneYet: "Nothing here yet.", deletedN: "{0} world(s) deleted.",
   namePh: "Your name", play: "Play", yourWorlds: "Your worlds", noWorlds: "No worlds yet – create one!",
   newWorldPh: "New world name", create: "Create", joinPh: "Join code", join: "Join", online: "online",
   code: "Code", leave: "Leave world", connecting: "Connecting…", version: "Version",
@@ -26,6 +40,20 @@ const en = {
 type Dict = typeof en;
 
 const de: Dict = {
+  login: "Anmelden", register: "Neues Konto erstellen", passwordPh: "Passwort", logout: "Abmelden", changePw: "🔑 Passwort",
+  oldPwPh: "Bisheriges Passwort", newPwPh: "Neues Passwort", newPw2Ph: "Neues Passwort wiederholen", save: "Speichern", cancel: "Abbrechen",
+  mustChangeNote: "Bitte wähle zuerst ein eigenes Passwort.", pwMismatch: "Die beiden neuen Passwörter sind verschieden.",
+  pwChanged: "Passwort geändert.", back2: "Zurück", worlds: "Welten", players: "Spieler",
+  nameShort: "Der Name braucht mindestens 3 Buchstaben oder Ziffern.", nameTaken: "Diesen Namen gibt es schon – bitte einen anderen wählen.",
+  passwordShort: "Das Passwort braucht mindestens 4 Zeichen.", wrongLogin: "Name oder Passwort stimmt nicht.",
+  wrongPassword: "Das bisherige Passwort stimmt nicht.", samePassword: "Das neue Passwort muss anders sein.",
+  tooMany: "Zu viele falsche Versuche. Bitte 10 Minuten warten.", notYourself: "Das geht nicht mit deinem eigenen Konto.",
+  fillIn: "Bitte Name und Passwort eingeben.",
+  enter: "Betreten", del: "Löschen", deleteAll: "Alle Welten löschen", confirmDelWorld: "Welt „{0}“ endgültig löschen?",
+  confirmDelAll: "Wirklich ALLE {0} Welten endgültig löschen?", confirmDelUser: "Spieler „{0}“ löschen? Seine Welten bleiben erhalten.",
+  newPwFor: "Neues Passwort für {0}:", makeAdmin: "Zum Admin machen", removeAdmin: "Admin entfernen",
+  owner: "Besitzer", members: "Spieler", created: "erstellt", lastLogin: "zuletzt angemeldet", never: "nie",
+  noneYet: "Noch nichts da.", deletedN: "{0} Welt(en) gelöscht.",
   namePh: "Dein Name", play: "Spielen", yourWorlds: "Deine Welten", noWorlds: "Noch keine Welt – erstelle eine!",
   newWorldPh: "Name der neuen Welt", create: "Erstellen", joinPh: "Beitritts-Code", join: "Beitreten", online: "online",
   code: "Code", leave: "Welt verlassen", connecting: "Verbinde…", version: "Version",
@@ -111,3 +139,6 @@ export const GOALS: { stat: string; title: string; how: string }[] = lang === "d
   { stat: "build:fence", title: "Build a fence", how: "Tap grass and choose „Fence“ (costs 1 🪵). Fences protect your fields – nothing walks through." },
   { stat: "plantTree", title: "Plant a tree 🌳", how: "Tap grass and choose „Plant a tree“. The sapling grows into a new tree in 2 minutes." },
 ];
+
+/** Translates a server error code (e.g. "nameTaken"); other messages are shown as they are. */
+export const tr = (msg: string) => (Object.hasOwn(dict, msg) ? t(msg as keyof Dict) : msg);

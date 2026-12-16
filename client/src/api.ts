@@ -23,17 +23,35 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   return data as T;
 }
 
+export interface Me { id: string; name: string; admin: boolean; mustChange: boolean }
+export interface AdminWorld extends WorldInfo { members: string[]; created: number; ownerName: string; memberNames: string[] }
+export interface AdminUser { id: string; name: string; admin: boolean; created: number; lastLogin: number | null; worlds: string[] }
+
+function setLogin(r: { token: string; user: Me }) {
+  token = r.token;
+  localStorage.setItem("token", token);
+  localStorage.setItem("name", r.user.name); // to fill in the name field next time
+  return r.user;
+}
+
 export const api = {
   get token() { return token; },
   hasToken: () => !!token,
-  async login(name: string) {
-    const r = await call<{ token: string; user: { id: string; name: string } }>("POST", "/api/login", { name });
-    token = r.token;
-    localStorage.setItem("token", token);
-    localStorage.setItem("name", r.user.name); // to fill in the name field next time
-    return r.user;
-  },
+  login: async (name: string, password: string) => setLogin(await call("POST", "/api/login", { name, password })),
+  register: async (name: string, password: string) => setLogin(await call("POST", "/api/register", { name, password })),
+  me: () => call<Me>("GET", "/api/me"),
+  /** Changing the password ends other logins; this device gets a fresh token. */
+  changePassword: async (old: string, password: string) => setLogin(await call("POST", "/api/password", { old, password })),
   logout() { token = ""; localStorage.removeItem("token"); },
   worlds: () => call<WorldInfo[]>("GET", "/api/worlds"),
   createWorld: (name: string) => call<WorldInfo>("POST", "/api/worlds", { name }),
+  admin: {
+    worlds: () => call<AdminWorld[]>("GET", "/api/admin/worlds"),
+    deleteWorld: (id: string) => call("DELETE", `/api/admin/worlds/${encodeURIComponent(id)}`),
+    deleteAllWorlds: () => call<{ deleted: number }>("DELETE", "/api/admin/worlds"),
+    users: () => call<AdminUser[]>("GET", "/api/admin/users"),
+    deleteUser: (id: string) => call("DELETE", `/api/admin/users/${encodeURIComponent(id)}`),
+    setPassword: (id: string, password: string) => call("POST", `/api/admin/users/${encodeURIComponent(id)}/password`, { password }),
+    setAdmin: (id: string, admin: boolean) => call("POST", `/api/admin/users/${encodeURIComponent(id)}/admin`, { admin }),
+  },
 };

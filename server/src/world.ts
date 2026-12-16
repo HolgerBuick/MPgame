@@ -260,6 +260,24 @@ export class World {
     }
   }
 
+  /** Sends one player out (e.g. their account was deleted). */
+  kick(userId: string, message: string) {
+    const c = this.conns.get(userId);
+    if (!c) return;
+    this.send(c.ws, { t: "error", message });
+    c.ws.close();
+    this.leave(c.user, c.ws);
+  }
+
+  /** Sends everybody out (e.g. the world is being deleted). */
+  kickAll(message: string) {
+    for (const c of [...this.conns.values()]) {
+      this.send(c.ws, { t: "error", message });
+      c.ws.close();
+      this.leave(c.user, c.ws);
+    }
+  }
+
   snapshot(): SavedWorld {
     for (const c of this.conns.values()) this.data.positions[c.user.id] = { x: c.x, y: c.y };
     return this.data;

@@ -1,11 +1,12 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { existsSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
-import { extname, join, normalize, resolve } from "node:path";
+import { dirname, extname, join, normalize, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 import { WebSocketServer } from "ws";
 import type { ClientMsg } from "@mpgame/shared";
-import { guestLogin, verifyToken, type User } from "./auth.js";
+import { issueToken, readToken, type User } from "./auth.js";
+import { UserStore, type Account } from "./users.js";
 import { FileWorldStore } from "./store.js";
 import { WorldManager } from "./manager.js";
 import type { World } from "./world.js";
@@ -16,6 +17,8 @@ const CLIENT_DIST = resolve(process.env.CLIENT_DIST ?? "../client/dist");
 
 const manager = new WorldManager(new FileWorldStore(DATA_DIR));
 await manager.load();
+const users = new UserStore(process.env.USERS_FILE ?? join(dirname(DATA_DIR), "users.json"));
+await users.load();
 
 // ---------- tiny JSON API ----------
 async function readJson(req: IncomingMessage): Promise<any> {
@@ -32,9 +35,29 @@ function reply(res: ServerResponse, status: number, data: unknown) {
   res.end(JSON.stringify(data));
 }
 
-function authed(req: IncomingMessage): User | null {
+/** The account a token belongs to, if the token is still valid. */
+function accountFor(token: string | null | undefined): Account | null {
+  const t = readToken(token);
+  const a = t ? users.get(t.id) : undefined;
+  return a && a.pv === t!.pv ? a : null;
+}
+function authed(req: IncomingMessage): Account | null {
   const h = req.headers.authorization ?? "";
-  return verifyToken(h.startsWith("Bearer ") ? h.slice(7) : null);
+  return accountFor(h.startsWith("Bearer ") ? h.slice(7) : null);
+}
+const asUser = (a: Account): User => ({ id: a.id, name: a.name });
+const me = (a: Account) => ({ id: a.id, name: a.name, admin: a.admin, mustChange: a.mustChange });
+
+// Against password guessing: at most 10 failed logins per address in 10 minutes.
+const failedLogins = new Map<string, number[]>();
+function clientIp(req: IncomingMessage) {
+  const fwd = String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim(); // set by Caddy
+  return fwd || req.socket.remoteAddress || "?";
+}
+function tooManyFailures(ip: string) {
+  const recent = (failedLogins.get(ip) ?? []).filter((t) => Date.now() - t < 10 * 60_000);
+  failedLogins.set(ip, recent);
+  return recent.length >= 10;
 }
 
 const MIME: Record<string, string> = {
@@ -83,18 +106,90 @@ const server = createServer(async (req, res) => {
     const path = new URL(req.url ?? "/", "http://x").pathname;
     if (!path.startsWith("/api/")) return await serveStatic(req, res);
 
-    if (req.method === "POST" && path === "/api/login") {
-      const { name } = await readJson(req);
-      const { user, token } = guestLogin(String(name ?? ""));
-      return reply(res, 200, { user, token });
+    const m = req.method;
+    if (m === "POST" && (path === "/api/login" || path === "/api/register")) {
+      const { name, password } = await readJson(req);
+      const n = String(name ?? ""), pw = String(password ?? "");
+      if (path === "/api/register") {
+        try {
+          const a = await users.create(n, pw);
+          return reply(res, 200, { token: issueToken(a.id, a.pv), user: me(a) });
+        } catch (e) {
+          return reply(res, 400, { error: (e as Error).message }); // nameShort, nameTaken, passwordShort
+        }
+      }
+      const ip = clientIp(req);
+      if (tooManyFailures(ip)) return reply(res, 429, { error: "tooMany" });
+      const a = await users.check(n, pw);
+      if (!a) { failedLogins.get(ip)!.push(Date.now()); return reply(res, 401, { error: "wrongLogin" }); }
+      return reply(res, 200, { token: issueToken(a.id, a.pv), user: me(a) });
     }
     const user = authed(req);
     if (!user) return reply(res, 401, { error: "Not logged in" });
 
-    if (req.method === "GET" && path === "/api/worlds") return reply(res, 200, manager.listFor(user));
-    if (req.method === "POST" && path === "/api/worlds") {
+    if (m === "GET" && path === "/api/me") return reply(res, 200, me(user));
+    if (m === "POST" && path === "/api/password") {
+      const { old, password } = await readJson(req);
+      if (!(await users.check(user.name, String(old ?? "")))) return reply(res, 400, { error: "wrongPassword" });
+      if (String(password) === String(old)) return reply(res, 400, { error: "samePassword" });
+      try { await users.setPassword(user, String(password ?? "")); } catch (e) { return reply(res, 400, { error: (e as Error).message }); }
+      return reply(res, 200, { token: issueToken(user.id, user.pv), user: me(user) });
+    }
+    if (user.mustChange) return reply(res, 403, { error: "mustChange" }); // first choose a real password
+
+    if (m === "GET" && path === "/api/worlds") return reply(res, 200, manager.listFor(user));
+    if (m === "POST" && path === "/api/worlds") {
       const { name } = await readJson(req);
-      return reply(res, 200, manager.info(await manager.create(user, String(name ?? ""))));
+      return reply(res, 200, manager.info(await manager.create(asUser(user), String(name ?? ""))));
+    }
+
+    // ---- admin ----
+    if (path.startsWith("/api/admin/")) {
+      if (!user.admin) return reply(res, 403, { error: "Not an admin" });
+      const nameOf = (id: string) => users.get(id)?.name ?? "—";
+      const parts = path.split("/").slice(3); // ["worlds", id?] or ["users", id?, action?]
+      if (parts[0] === "worlds") {
+        if (m === "GET" && parts.length === 1) {
+          return reply(res, 200, manager.all().sort((x, y) => y.created - x.created).map((w) => {
+            const i = manager.adminInfo(w);
+            return { ...i, ownerName: nameOf(w.owner), memberNames: w.members.map(nameOf) };
+          }));
+        }
+        if (m === "DELETE" && parts.length === 1) {
+          const ids = manager.all().map((w) => w.id);
+          for (const id of ids) await manager.delete(id);
+          return reply(res, 200, { deleted: ids.length });
+        }
+        if (m === "DELETE" && parts[1]) return reply(res, (await manager.delete(parts[1])) ? 200 : 404, {});
+      }
+      if (parts[0] === "users") {
+        if (m === "GET" && parts.length === 1) {
+          const worlds = manager.all();
+          return reply(res, 200, users.all().sort((x, y) => y.created - x.created).map((a) => ({
+            id: a.id, name: a.name, admin: a.admin, created: a.created, lastLogin: a.lastLogin,
+            worlds: worlds.filter((w) => w.members.includes(a.id)).map((w) => w.name),
+          })));
+        }
+        const target = parts[1] ? users.get(parts[1]) : undefined;
+        if (!target) return reply(res, 404, { error: "No such user" });
+        if (m === "DELETE" && parts.length === 2) {
+          if (target.id === user.id) return reply(res, 400, { error: "notYourself" });
+          manager.removeMember(target.id);
+          await users.delete(target.id);
+          return reply(res, 200, {});
+        }
+        if (m === "POST" && parts[2] === "password") {
+          const { password } = await readJson(req);
+          try { await users.setPassword(target, String(password ?? "")); } catch (e) { return reply(res, 400, { error: (e as Error).message }); }
+          return reply(res, 200, {});
+        }
+        if (m === "POST" && parts[2] === "admin") {
+          const { admin } = await readJson(req);
+          if (target.id === user.id) return reply(res, 400, { error: "notYourself" });
+          await users.setAdmin(target, !!admin);
+          return reply(res, 200, {});
+        }
+      }
     }
     reply(res, 404, { error: "Unknown endpoint" });
   } catch (e) {
@@ -108,9 +203,10 @@ const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 1024 });
 
 wss.on("connection", (ws, req) => {
   const q = new URL(req.url ?? "", "http://x").searchParams;
-  const user = verifyToken(q.get("token"));
+  const account = accountFor(q.get("token"));
   const fail = (message: string) => { ws.send(JSON.stringify({ t: "error", message })); ws.close(); };
-  if (!user) return fail("Not logged in");
+  if (!account || account.mustChange) return fail("Not logged in");
+  const user = asUser(account);
 
   const world: World | undefined = manager.open(q.get("code") ?? "");
   if (!world) return fail("No world with that code");

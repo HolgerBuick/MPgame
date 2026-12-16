@@ -1,7 +1,7 @@
 import { CROPS, ITEMS, ITEM_IDS, canAfford, type ActionOption, type Inventory, type ItemId, type Stats } from "@mpgame/shared";
-import { ApiError, api } from "./api";
+import { ApiError, api, type AdminUser, type AdminWorld, type Me } from "./api";
 import { startGame, type GameHandle, type Selection } from "./game";
-import { GOALS, actionName, itemName, lang, t, tileName } from "./i18n";
+import { GOALS, actionName, itemName, lang, t, tileName, tr } from "./i18n";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const show = (id: string, on: boolean) => $(id).classList.toggle("hidden", !on);
@@ -29,20 +29,30 @@ let selection: Selection | null = null;
 /** The open bottom sheet (only one at a time; the action bar is closed while one is open). */
 let sheet: "bag" | "market" | "menu" | null = null;
 
-function setScreen(s: "login" | "lobby" | "game") {
+type Screen = "login" | "lobby" | "game" | "password" | "admin";
+function setScreen(s: Screen) {
   show("login", s === "login");
   show("lobby", s === "lobby");
+  show("pwPanel", s === "password");
+  show("admin", s === "admin");
   show("hud", s === "game");
   show("bottom", s === "game");
   if (s !== "game") { closeSheet(); showActions(null); }
 }
 
 let lobbyRetry = 0;
+let account: Me | null = null;
+const errText = (e: unknown) => tr((e as Error).message);
+
 async function showLobby(message = "") {
   clearTimeout(lobbyRetry);
   setScreen("lobby");
   $("msg").textContent = message;
   try {
+    account = await api.me();
+    if (account.mustChange) { showPassword(); return; }
+    $("meName").textContent = `👤 ${account.name}`;
+    show("adminBtn", account.admin);
     const worlds = await api.worlds();
     const box = $("worlds");
     if (!worlds.length) { box.replaceChildren(el("p", "", t("noWorlds"))); return; }
@@ -54,6 +64,7 @@ async function showLobby(message = "") {
     }));
   } catch (e) {
     if (e instanceof ApiError && e.status === 401) { api.logout(); setScreen("login"); return; } // the login really is invalid
+    if (e instanceof ApiError && e.message === "mustChange") { showPassword(); return; }
     // No answer (e.g. the server is restarting for an update): keep the login and try again shortly.
     $("msg").textContent = t("retrying");
     lobbyRetry = window.setTimeout(() => { if (!game) void showLobby(message); }, 3000);
@@ -277,10 +288,120 @@ $("marketBtn").onclick = () => openSheet("market");
 $("sheetClose").onclick = closeSheet;
 $("centerBtn").onclick = () => game?.recenter();
 
-$("loginBtn").onclick = async () => {
-  try { await api.login($<HTMLInputElement>("name").value); await showLobby(); }
-  catch (e) { alert((e as Error).message); }
+// ---- Login, new account, password ----
+async function enter(kind: "login" | "register") {
+  const name = $<HTMLInputElement>("name").value.trim(), pw = $<HTMLInputElement>("password").value;
+  if (!name || !pw) { $("loginMsg").textContent = t("fillIn"); return; }
+  $("loginMsg").textContent = "";
+  try {
+    account = kind === "login" ? await api.login(name, pw) : await api.register(name, pw);
+    $<HTMLInputElement>("password").value = "";
+    if (account.mustChange) showPassword(); else await showLobby();
+  } catch (e) {
+    $("loginMsg").textContent = e instanceof ApiError && e.status === 0 ? t("retrying") : errText(e);
+  }
+}
+$("loginBtn").onclick = () => enter("login");
+$("registerBtn").onclick = () => enter("register");
+$("password").onkeydown = (e) => { if (e.key === "Enter") void enter("login"); };
+$("logoutBtn").onclick = () => { api.logout(); account = null; $("loginMsg").textContent = ""; setScreen("login"); };
+
+function showPassword() {
+  setScreen("password");
+  const forced = !!account?.mustChange;
+  show("pwNote", forced);
+  show("pwCancel", !forced);
+  for (const id of ["pwOld", "pwNew", "pwNew2"]) $<HTMLInputElement>(id).value = "";
+  $("pwMsg").textContent = "";
+}
+$("pwBtn").onclick = showPassword;
+$("pwCancel").onclick = () => void showLobby();
+$("pwSave").onclick = async () => {
+  const old = $<HTMLInputElement>("pwOld").value, pw = $<HTMLInputElement>("pwNew").value;
+  if (pw !== $<HTMLInputElement>("pwNew2").value) { $("pwMsg").textContent = t("pwMismatch"); return; }
+  try {
+    account = await api.changePassword(old, pw);
+    await showLobby(t("pwChanged"));
+  } catch (e) { $("pwMsg").textContent = errText(e); }
 };
+
+// ---- Admin: all worlds and players ----
+let adminTab: "worlds" | "users" = "worlds";
+const when = (ms: number | null) => (ms ? new Date(ms).toLocaleString(lang, { dateStyle: "short", timeStyle: "short" }) : t("never"));
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+
+async function showAdmin(tab = adminTab) {
+  adminTab = tab;
+  setScreen("admin");
+  $("tabWorlds").classList.toggle("on", tab === "worlds");
+  $("tabUsers").classList.toggle("on", tab === "users");
+  const body = $("adminBody");
+  try {
+    if (tab === "worlds") renderAdminWorlds(await api.admin.worlds());
+    else renderAdminUsers(await api.admin.users());
+  } catch (e) {
+    body.replaceChildren(el("p", "err", esc(errText(e))));
+  }
+}
+
+/** Runs an admin action, then shows the list again (or the error). */
+async function adminDo(action: () => Promise<unknown>, done = "") {
+  try { await action(); await showAdmin(); if (done) toastAdmin(done); }
+  catch (e) { alert(errText(e)); }
+}
+const toastAdmin = (text: string) => $("adminBody").prepend(el("p", "note", esc(text)));
+
+function renderAdminWorlds(worlds: AdminWorld[]) {
+  const parts: HTMLElement[] = [];
+  if (worlds.length) {
+    parts.push(btn(`🗑 ${t("deleteAll")} (${worlds.length})`, () => {
+      if (confirm(t("confirmDelAll", worlds.length))) void adminDo(async () => {
+        const r = await api.admin.deleteAllWorlds();
+        return r;
+      }, t("deletedN", worlds.length));
+    }, false, "bigBtn red"));
+  } else parts.push(el("p", "", t("noneYet")));
+  for (const w of worlds) {
+    const item = el("div", "item", `<b>${esc(w.name)}</b> · ${esc(w.code)}${w.players ? ` · 🟢 ${w.players} ${t("online")}` : ""}
+      <div class="sub">${t("owner")}: ${esc(w.ownerName)} · ${t("members")}: ${esc(w.memberNames.join(", "))}<br>${t("created")}: ${when(w.created)}</div>`);
+    const row = el("div", "row2");
+    row.append(
+      btn(`▶ ${t("enter")}`, () => play(w.code)),
+      btn(`🗑 ${t("del")}`, () => { if (confirm(t("confirmDelWorld", w.name))) void adminDo(() => api.admin.deleteWorld(w.id)); }, false, "danger"),
+    );
+    item.append(row);
+    parts.push(item);
+  }
+  $("adminBody").replaceChildren(...parts);
+}
+
+function renderAdminUsers(list: AdminUser[]) {
+  const parts: HTMLElement[] = [];
+  for (const u of list) {
+    const mine = u.id === account?.id;
+    const item = el("div", "item", `<b>${esc(u.name)}</b>${u.admin ? '<span class="badge">Admin</span>' : ""}
+      <div class="sub">${t("created")}: ${when(u.created)} · ${t("lastLogin")}: ${when(u.lastLogin)}<br>${t("worlds")}: ${esc(u.worlds.join(", ") || "—")}</div>`);
+    const row = el("div", "row2");
+    row.append(btn(t("changePw"), () => {
+      if (mine) { showPassword(); return; }
+      const pw = prompt(t("newPwFor", u.name));
+      if (pw) void adminDo(() => api.admin.setPassword(u.id, pw), t("pwChanged"));
+    }));
+    if (!mine) {
+      row.append(
+        btn(u.admin ? t("removeAdmin") : t("makeAdmin"), () => void adminDo(() => api.admin.setAdmin(u.id, !u.admin))),
+        btn(`🗑 ${t("del")}`, () => { if (confirm(t("confirmDelUser", u.name))) void adminDo(() => api.admin.deleteUser(u.id)); }, false, "danger"),
+      );
+    }
+    item.append(row);
+    parts.push(item);
+  }
+  $("adminBody").replaceChildren(...parts);
+}
+$("adminBtn").onclick = () => void showAdmin("worlds");
+$("adminBack").onclick = () => void showLobby();
+$("tabWorlds").onclick = () => void showAdmin("worlds");
+$("tabUsers").onclick = () => void showAdmin("users");
 $("createBtn").onclick = async () => {
   try { const w = await api.createWorld($<HTMLInputElement>("newName").value); play(w.code); }
   catch (e) { $("msg").textContent = (e as Error).message; }
