@@ -6,7 +6,7 @@ import {
 import { makeTileTexture } from "./tiles";
 import { FIGURE_SCALE, figureTexture, frameName, planeTexture, trailerTexture, type Facing } from "./figure";
 import { cropName, t } from "./i18n";
-import { engineOn, play, type Sfx } from "./sfx";
+import { engineLevel, engineOn, play, type Sfx } from "./sfx";
 
 const T = 32; // pixels per tile on screen
 /** The figure's feet are a little below the middle of its tile. */
@@ -109,6 +109,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   const damage = new Map<number, number>();
   let wasFlying = false;
   let rideKey = "";
+  let engineLoad = 0;
   /** vehicles nobody sits in, and what draws them */
   let parked: ParkedVehicle[] = [];
   let parkedObjs: Phaser.GameObjects.GameObject[] = [];
@@ -571,6 +572,12 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
           e.facing = Math.abs(vx) > Math.abs(vy) ? (vx > 0 ? "right" : "left") : vy > 0 ? "down" : "up";
           e.walkT += this.game.loop.delta / 1000;
         } else e.walkT = 0;
+        if (e === players.get(you)) { // my engine: silent while standing, louder the faster I go
+          const tilesPerS = Math.hypot(vx, vy) / T / Math.max(0.001, this.game.loop.delta / 1000);
+          const want = e.target.flying ? Math.max(0.3, Math.min(1, tilesPerS / 8)) : e.target.tractor ? Math.min(1, tilesPerS / 4) : 0;
+          engineLoad += (want - engineLoad) * 0.1;
+          engineLevel(engineLoad < 0.05 ? 0 : engineLoad);
+        }
         e.label.setPosition(e.sprite.x, e.sprite.y - T * 1.45);
         // on a tractor: the tractor below, the figure as a small driver on top
         const flying = !!e.target.flying, riding = !!e.target.tractor && !flying;
@@ -831,6 +838,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
 
   return {
     destroy() {
+      engineOn(null);
       closed = true;
       window.removeEventListener("resize", onScreenChange);
       window.removeEventListener("orientationchange", onScreenChange);

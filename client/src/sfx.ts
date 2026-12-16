@@ -91,7 +91,7 @@ export function play(s: Sfx) {
 // ---- the engine of the vehicle I sit in: a hum for as long as I fly or drive ----
 // Phone speakers hardly play anything below ~200 Hz, so the engine is a buzzy mid tone (not a deep rumble),
 // with the propeller / pistons as a fast wobble in its loudness.
-type Engine = { oscs: OscillatorNode[]; gain: GainNode };
+type Engine = { oscs: OscillatorNode[]; gain: GainNode; vol: number; level: number };
 let engine: Engine | null = null;
 let engineKind: "plane" | "tractor" | null = null;
 export function engineOn(kind: "plane" | "tractor" | null) {
@@ -119,19 +119,35 @@ export function engineOn(kind: "plane" | "tractor" | null) {
   wobble.gain.value = 0.6;
   lfo.connect(depth).connect(wobble.gain);
   oscs.push(lfo);
-  const vol = plane ? 0.09 : 0.06;
-  gain.gain.setValueAtTime(0.0001, a.currentTime);
-  gain.gain.exponentialRampToValueAtTime(vol, a.currentTime + 0.8);
+  const vol = plane ? 0.08 : 0.035;
+  gain.gain.setValueAtTime(0, a.currentTime); // silent until it moves (engineLevel)
   filter.connect(wobble).connect(gain).connect(a.destination);
   for (const o of oscs) o.start();
-  engine = { oscs, gain };
+  engine = { oscs, gain, vol, level: 0 };
 }
+/** How hard the engine works, 0 (standing: silent) … 1 (full speed); changes smoothly. */
+export function engineLevel(level: number) {
+  if (!engine || !ctx) return;
+  level = Math.round(level * 10) / 10;
+  if (level === engine.level) return;
+  engine.level = level;
+  const g = engine.gain.gain;
+  g.cancelScheduledValues(ctx.currentTime);
+  g.setValueAtTime(g.value, ctx.currentTime);
+  g.linearRampToValueAtTime(engine.vol * level, ctx.currentTime + 0.4);
+}
+// Never keep humming in the background (app switched away, screen off).
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { const k = engineKind; stopEngine(); engineKind = null; hiddenKind = k; }
+  else if (hiddenKind) { const k = hiddenKind; hiddenKind = null; engineOn(k); }
+});
+let hiddenKind: "plane" | "tractor" | null = null;
 function stopEngine() {
   if (!engine || !ctx) { engine = null; return; }
   const e = engine;
   engine = null;
   e.gain.gain.cancelScheduledValues(ctx.currentTime);
-  e.gain.gain.setValueAtTime(Math.max(0.0001, e.gain.gain.value), ctx.currentTime);
-  e.gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.8);
-  for (const o of e.oscs) o.stop(ctx.currentTime + 0.9);
+  e.gain.gain.setValueAtTime(e.gain.gain.value, ctx.currentTime);
+  e.gain.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.5);
+  for (const o of e.oscs) o.stop(ctx.currentTime + 0.6);
 }
