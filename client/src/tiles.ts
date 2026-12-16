@@ -60,9 +60,27 @@ export function drawTileArt(g: Phaser.GameObjects.Graphics, id: number, x: numbe
   }
 }
 
+/**
+ * Builds the "tiles" texture: each tile drawn once, with a 1-pixel border that repeats its edge pixels.
+ * Without that border, thin lines appear between tiles when zoomed. Use with margin 1 and spacing 2.
+ */
 export function makeTileTexture(scene: Phaser.Scene, size: number) {
   const g = scene.make.graphics({}, false);
   for (const tl of TILES) drawTileArt(g, tl.id, tl.id * size, 0, size);
-  g.generateTexture("tiles", size * TILES.length, size);
+  g.generateTexture("tilesRaw", size * TILES.length, size);
   g.destroy();
+  const src = scene.textures.get("tilesRaw").getSourceImage() as CanvasImageSource;
+  const step = size + 2;
+  const tex = scene.textures.createCanvas("tiles", step * TILES.length, step)!;
+  const ctx = tex.getContext();
+  for (const tl of TILES) {
+    const sx = tl.id * size, ox = tl.id * step + 1;
+    ctx.drawImage(src, sx, 0, size, size, ox, 1, size, size); // the tile
+    ctx.drawImage(src, sx, 0, 1, size, ox - 1, 1, 1, size); // left edge
+    ctx.drawImage(src, sx + size - 1, 0, 1, size, ox + size, 1, 1, size); // right edge
+    ctx.drawImage(tex.getSourceImage() as CanvasImageSource, ox - 1, 1, size + 2, 1, ox - 1, 0, size + 2, 1); // top edge
+    ctx.drawImage(tex.getSourceImage() as CanvasImageSource, ox - 1, size, size + 2, 1, ox - 1, size + 1, size + 2, 1); // bottom edge
+  }
+  tex.refresh();
+  scene.textures.remove("tilesRaw");
 }

@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { extname, join, normalize, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 import { WebSocketServer } from "ws";
@@ -43,7 +43,7 @@ const MIME: Record<string, string> = {
 };
 
 const COMPRESSIBLE = new Set([".html", ".js", ".css", ".json", ".svg", ".map"]);
-const gzipCache = new Map<string, Buffer>(); // files only change with a new build (= new container)
+const gzipCache = new Map<string, Buffer>(); // key: path + modification time, so a rebuild is picked up
 
 async function serveStatic(req: IncomingMessage, res: ServerResponse) {
   if (!existsSync(CLIENT_DIST)) {
@@ -63,8 +63,9 @@ async function serveStatic(req: IncomingMessage, res: ServerResponse) {
       vary: "accept-encoding",
     };
     if (COMPRESSIBLE.has(ext) && /\bgzip\b/.test(String(req.headers["accept-encoding"] ?? ""))) {
-      let gz = gzipCache.get(file);
-      if (!gz) { gz = gzipSync(data, { level: 9 }); gzipCache.set(file, gz); }
+      const key = `${file}:${(await stat(file)).mtimeMs}`;
+      let gz = gzipCache.get(key);
+      if (!gz) { gz = gzipSync(data, { level: 9 }); gzipCache.set(key, gz); }
       headers["content-encoding"] = "gzip";
       res.writeHead(200, headers);
       return res.end(gz);

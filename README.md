@@ -14,7 +14,7 @@ Or one process: `npm run build && npm start`, then open http://localhost:3000.
 
 Open two browser tabs, log in with different names, create a world in one, and join with its code in the other.
 Controls (touch or mouse): tap a spot to walk there (path-finding), press on the figure and drag to steer,
-drag the landscape to look around (📍 recenters). Tap a tile to use the selected hotbar item there; the figure
+drag the landscape to look around (📍 recenters), pinch with two fingers (or mouse wheel) to zoom. Tap a tile to use the selected hotbar item there; the figure
 walks into reach first. Keyboard: WASD / arrows. UI is German or English, by browser language.
 
 ## Gameplay (the island)

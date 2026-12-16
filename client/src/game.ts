@@ -86,7 +86,11 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   const GRAB = 1.4;
   let dragPtr: Phaser.Input.Pointer | null = null;
   // Any other press: a tap (act / walk there), or, once it moves, panning the landscape.
-  let press: { id: number; x: number; y: number; lastX: number; lastY: number; t: number; panning: boolean } | null = null;
+  let press: { ptr: Phaser.Input.Pointer; x: number; y: number; lastX: number; lastY: number; t: number; panning: boolean } | null = null;
+  // Two fingers on the landscape: pinch to zoom.
+  let pinch: { a: Phaser.Input.Pointer; b: Phaser.Input.Pointer; dist: number; zoom: number } | null = null;
+  const MIN_ZOOM = 0.5, MAX_ZOOM = 2.5;
+  let zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Number(localStorage.getItem("zoom")) || 1));
   const players = new Map<string, { target: PlayerState; sprite: Phaser.GameObjects.Arc; label: Phaser.GameObjects.Text }>();
   let layer: Phaser.Tilemaps.TilemapLayer | null = null;
   let scene: MainScene | null = null;
@@ -108,18 +112,30 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       this.cropsG = this.add.graphics().setDepth(1);
       this.overlay = this.add.graphics().setDepth(5);
 
+      this.cameras.main.setZoom(zoom);
       this.input.on("pointerdown", (p: Phaser.Input.Pointer) => {
         const me = players.get(you);
         const w = this.cameras.main.getWorldPoint(p.x, p.y);
-        if (me && !dragPtr && Math.hypot(w.x - me.sprite.x, w.y - me.sprite.y) <= GRAB * T) {
+        const grab = Math.max(GRAB * T, 36 / this.cameras.main.zoom); // at least ~36 screen pixels
+        if (press && !pinch && press.ptr.id !== p.id) {
+          // second finger: the first one is no longer a tap or a pan, both now pinch
+          pinch = { a: press.ptr, b: p, dist: Math.max(1, Math.hypot(p.x - press.ptr.x, p.y - press.ptr.y)), zoom: this.cameras.main.zoom };
+          press = null;
+        } else if (me && !dragPtr && !pinch && Math.hypot(w.x - me.sprite.x, w.y - me.sprite.y) <= grab) {
           dragPtr = p;
           route = null;
-        } else if (!press) {
-          press = { id: p.id, x: p.x, y: p.y, lastX: p.x, lastY: p.y, t: performance.now(), panning: false };
+        } else if (!press && !pinch) {
+          press = { ptr: p, x: p.x, y: p.y, lastX: p.x, lastY: p.y, t: performance.now(), panning: false };
         }
       });
       this.input.on("pointermove", (p: Phaser.Input.Pointer) => {
-        if (!press || press.id !== p.id || !p.isDown) return;
+        if (pinch && (p.id === pinch.a.id || p.id === pinch.b.id)) {
+          const { a, b } = pinch;
+          const d = Math.hypot(a.x - b.x, a.y - b.y);
+          zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, pinch.zoom * (d / pinch.dist));
+          return;
+        }
+        if (!press || press.ptr.id !== p.id || !p.isDown) return;
         if (!press.panning && Math.hypot(p.x - press.x, p.y - press.y) > 10) {
           press.panning = true;
           setFollow(false);
@@ -134,7 +150,11 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       });
       const release = (p: Phaser.Input.Pointer) => {
         if (dragPtr?.id === p.id) dragPtr = null;
-        if (press && press.id === p.id) {
+        if (pinch && (p.id === pinch.a.id || p.id === pinch.b.id)) {
+          pinch = null; // the other finger is ignored until lifted
+          localStorage.setItem("zoom", String(this.cameras.main.zoom));
+        }
+        if (press && press.ptr.id === p.id) {
           const wasTap = !press.panning && performance.now() - press.t < 600;
           press = null;
           if (wasTap) {
@@ -145,6 +165,14 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       };
       this.input.on("pointerup", release);
       this.input.on("pointerupoutside", release);
+      // Mouse wheel zooms (desktop).
+      this.input.on("wheel", (p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => {
+        zoomAt(p.x, p.y, this.cameras.main.zoom * (dy > 0 ? 0.9 : 1.1));
+        localStorage.setItem("zoom", String(this.cameras.main.zoom));
+      });
+
+      // Keep the canvas and camera matching the screen, also after turning the phone.
+      this.scale.on("resize", (size: Phaser.Structs.Size) => this.cameras.main.setSize(size.width, size.height));
 
       const proto = location.protocol === "https:" ? "wss" : "ws";
       ws = new WebSocket(`${proto}://${location.host}/ws?token=${encodeURIComponent(token)}&code=${encodeURIComponent(code)}`);
@@ -162,7 +190,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         const rows: number[][] = [];
         for (let y = 0; y < WORLD_H; y++) rows.push(tiles.slice(y * WORLD_W, (y + 1) * WORLD_W));
         const map = this.make.tilemap({ data: rows, tileWidth: T, tileHeight: T });
-        layer = map.createLayer(0, map.addTilesetImage("tiles", "tiles", T, T, 0, 0)!, 0, 0)!.setDepth(0);
+        layer = map.createLayer(0, map.addTilesetImage("tiles", "tiles", T, T, 1, 2)!, 0, 0)!.setDepth(0);
         this.cameras.main.setBounds(-2 * T, -2 * T, (WORLD_W + 4) * T, (WORLD_H + 4) * T);
         cb.onInfo(`${m.world.name} · ${t("code")} ${m.world.code}`);
         cb.onInv(m.inv, m.stats);
@@ -274,6 +302,32 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     }
   }
 
+  /** Zoom to `z`, keeping the world point under screen position (sx, sy) in place (or the figure, if following). */
+  function zoomAt(sx: number, sy: number, z: number) {
+    const cam = scene?.cameras.main;
+    if (!cam) return;
+    z = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
+    if (following) { cam.setZoom(z); return; }
+    // Phaser camera: world = scroll + (screen - size * origin) / zoom + size * origin
+    const ox = cam.width * cam.originX, oy = cam.height * cam.originY;
+    const wx = cam.scrollX + (sx - ox) / cam.zoom + ox, wy = cam.scrollY + (sy - oy) / cam.zoom + oy;
+    cam.setZoom(z);
+    cam.setScroll(wx - (sx - ox) / z - ox, wy - (sy - oy) / z - oy);
+  }
+
+  function fitToScreen() {
+    if (closed) return;
+    game.scale.resize(window.innerWidth, window.innerHeight);
+  }
+  const onScreenChange = () => {
+    fitToScreen();
+    setTimeout(fitToScreen, 300); // some phones report the new size only a little later
+    setTimeout(fitToScreen, 1000);
+  };
+  window.addEventListener("resize", onScreenChange);
+  window.addEventListener("orientationchange", onScreenChange);
+  window.visualViewport?.addEventListener("resize", onScreenChange);
+
   function setFollow(on: boolean) {
     const cam = scene?.cameras.main;
     const me = players.get(you);
@@ -354,7 +408,15 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   });
 
   return {
-    destroy() { closed = true; ws?.close(); game.destroy(true); players.clear(); },
+    destroy() {
+      closed = true;
+      window.removeEventListener("resize", onScreenChange);
+      window.removeEventListener("orientationchange", onScreenChange);
+      window.visualViewport?.removeEventListener("resize", onScreenChange);
+      ws?.close();
+      game.destroy(true);
+      players.clear();
+    },
     setItem(item) { selectedItem = item; },
     craft(id) { send({ t: "craft", id }); },
     recenter() { setFollow(true); },
