@@ -321,7 +321,14 @@ function renderSheet() {
           : k === "gold" ? `${t("goldInfo")} · ${t("sell")}: ${ITEMS[k].sell} 🪙`
           : k === "iron" ? `${t("ironInfo")} · ${t("sell")}: ${ITEMS[k].sell} 🪙`
           : ITEMS[k].sell ? `${t("sell")}: ${ITEMS[k].sell} 🪙 ${t("each")}` : "";
-        parts.push(itemLine(k, extra));
+        // things that take room can be thrown away (a way out when the backpack is full)
+        const drop = takesRoom(k) && have(k) > 0
+          ? [btn("🗑", () => {
+              const n = have(k);
+              if (n === 1 || confirm(t("dropConfirm", n, `${ITEMS[k].icon} ${itemName(k)}`))) game?.drop(k, n);
+            }, false, "drop")]
+          : [];
+        parts.push(itemLine(k, extra, drop));
       }
     }
     parts.push(btn(`🏪 ${t("market")}`, () => openSheet("market"), false, "bigBtn"));

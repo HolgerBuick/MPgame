@@ -83,7 +83,7 @@ export const CRAFTS: Partial<Record<ItemId, Inventory>> = {
 export const PLANE_SPEED = 12;
 
 // ---- Carrying: the backpack is small, a tractor's trailer and a plane carry more; storehouses keep the rest ----
-export const BAG_SIZE = 40;
+export const BAG_SIZE = 50;
 export const TRAILER_SIZE = 60;
 export const PLANE_CARGO = 40;
 export const STORE_SIZE = 500;
@@ -151,7 +151,7 @@ export const BUILDS: Record<BuildId, { tile: number; cost: Inventory; on?: numbe
   path: { tile: TILE.PATH, cost: { stone: 1 } },
   floor: { tile: TILE.FLOOR, cost: { wood: 1 } },
   scarecrow: { tile: TILE.SCARECROW, cost: { wood: 2, wheat: 2 } },
-  store: { tile: TILE.STORE, cost: { wood: 20, stone: 10 } },
+  store: { tile: TILE.STORE, cost: { wood: 12, stone: 6 } },
   bridge: { tile: TILE.BRIDGE, cost: { wood: 2, stone: 1 }, on: [TILE.WATER] },
 };
 const BUILD_BY_TILE = new Map(Object.values(BUILDS).map((b) => [b.tile, b]));
@@ -328,7 +328,9 @@ export type ClientMsg =
   | { t: "implement"; action: string | null }
   // storehouse at tile index i: n > 0 puts n of item in, n < 0 takes them out; n = 0 just asks what is inside
   | { t: "store"; i: number; item?: ItemId; n?: number }
-  | { t: "fly"; on: boolean };
+  | { t: "fly"; on: boolean }
+  // throw away n of an item (a way out when the backpack is full)
+  | { t: "drop"; item: ItemId; n: number };
 
 export interface CropState extends Crop {
   i: number; // tile index (y * WORLD_W + x)

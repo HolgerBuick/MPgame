@@ -31,8 +31,8 @@ Everything is done by tapping, there is no tool to pick:
   Saplings grow into trees in 5 min. For tests the server takes `GROW_SCALE` (e.g. 0.1 = ten times faster).
 - **Market 🏪:** a stall in the middle of the home island; selling, buying and the workshop only work standing next to
   it (tap it: the figure walks there and the market opens). Old saves get a stall near the start.
-- **Backpack 🎒 and storehouses 🏚:** the backpack holds 40 things (`BAG_SIZE`; coins and vehicles take no room), a
-  tractor's trailer 60 more, a plane 40 more. A storehouse (20 wood + 10 stone) keeps up to 500; only its builder can
+- **Backpack 🎒 and storehouses 🏚:** the backpack holds 50 things (`BAG_SIZE`; coins and vehicles take no room; 🗑 throws things away), a
+  tractor's trailer 60 more, a plane 40 more. A storehouse (12 wood + 6 stone) keeps up to 500; only its builder can
   open it, and only an empty one can be taken down. So goods have to be carried: walk, drive, or fly.
 - **Building:** fence, gate, stone path, wooden floor, scarecrow cost materials directly; tapping something built offers
   "take down" (materials back). Only the builder can change what they built (`builtBy` in the save).

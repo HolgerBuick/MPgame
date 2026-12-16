@@ -121,6 +121,8 @@ export class World {
       this.store(c, msg.i, msg.item, msg.n);
     } else if (msg.t === "fly") {
       this.fly(c, !!msg.on);
+    } else if (msg.t === "drop") {
+      this.drop(c, msg.item, msg.n);
     } else if (msg.t === "craft") {
       this.craft(c, msg.item);
     } else if (msg.t === "sell" || msg.t === "buy") {
@@ -222,6 +224,15 @@ export class World {
     if (!Object.keys(box).length) delete this.data.stores[idx];
     this.dirty = true;
     this.send(c.ws, { t: "storage", i: idx, items: { ...box } });
+  }
+
+  /** Throws things away (only things that take room: not coins, not vehicles). */
+  private drop(c: Conn, item: unknown, n: unknown) {
+    if (!isItem(item) || !takesRoom(item)) return;
+    const m = Math.min(Math.floor(Number(n)) || 0, this.count(c, item));
+    if (m < 1) return;
+    this.take(c, { [item]: m });
+    this.sendInv(c);
   }
 
   // ---- flying ----

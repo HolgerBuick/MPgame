@@ -23,6 +23,8 @@ export interface GameHandle {
   sell(item: ItemId, n: number): void;
   buy(item: ItemId, n: number): void;
   craft(item: ItemId): void;
+  /** Throw away n of an item. */
+  drop(item: ItemId, n: number): void;
   /** Height (screen px) covered by menus at the bottom: the figure is kept in view above them. */
   setBottomInset(px: number): void;
   /** Make the camera follow the figure again. */
@@ -616,7 +618,8 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       flash = { x, y, until: performance.now() + 300, ok };
       if (opt && !queued.has(i) && lastInv && !canAfford(lastInv, opt.cost)) { cb.onToast(t("cantAfford")); return; }
       if (ok) send({ t: "goto", x, y, action: armed });
-      else if (me.target.tractor && canWalk(i)) walk(x, y, null); // on the tractor: drive there, working on the way
+      // not possible there: just go there (on the tractor working on the way), unless that would drop waiting work
+      else if (canWalk(i) && (me.target.tractor || queued.size === 0)) walk(x, y, null);
       else if (performance.now() - lastNotHere > 1500) { lastNotHere = performance.now(); cb.onToast(t(othersBuilt(i) ? "notYours" : "notHere")); }
       return;
     }
@@ -628,6 +631,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       const left = Math.max(1, Math.ceil((CROPS[crop.type].growMs - (serverNow() - crop.at)) / 1000));
       cb.onToast(t("growing", cropName(crop.type), left >= 90 ? `${Math.round(left / 60)} min` : `${left} s`));
       deselect();
+      if (canWalk(i)) walk(x, y, null); // fields can be walked on (also out of the middle of a big field)
       return;
     }
     if (selected && selected.x === x && selected.y === y) { deselect(); return; } // tap again: close
@@ -714,6 +718,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     sell(item, n) { send({ t: "sell", item, n }); },
     buy(item, n) { send({ t: "buy", item, n }); },
     craft(item) { send({ t: "craft", item }); },
+    drop(item, n) { send({ t: "drop", item, n }); },
     recenter() { lastTapAt = -1e9; setFollow(true); },
     fly(on) { send({ t: "fly", on }); },
     flying: () => !!players.get(you)?.target.flying,
