@@ -5,6 +5,12 @@ import { TILE, TILES, WORLD_W, WORLD_H } from "@mpgame/shared";
 import { cropSound, invSound, movedSound, rideSound, tileSound } from "../client/src/soundRules";
 import { DAY_MS, darkness, dayTime, tintAt } from "../client/src/daytime";
 import { FRAME_COUNT, groundFrame, objectFrame, tileHash } from "../client/src/tiles";
+import { GOALS as GOAL_REWARDS } from "@mpgame/shared";
+import { GOALS } from "../client/src/i18n";
+
+test("goal texts match the goals the server rewards", () => {
+  assert.deepEqual(GOALS.map((g) => g.stat), GOAL_REWARDS.map((g) => g.stat));
+});
 
 test("sounds: every change near me has the right one", () => {
   assert.equal(tileSound(TILE.TREE, TILE.GRASS, null, false, false), "chop");

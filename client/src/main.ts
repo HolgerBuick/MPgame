@@ -1,7 +1,7 @@
 import {
   CRAFTS, CROPS, ITEMS, ITEM_IDS, PLANE_CARGO, TRAILER_SIZE, TILE, WORLD_H, WORLD_W, EMOTES, canAfford, capacityOf, loadOf, takesRoom,
   VEHICLES, VEHICLE_ROOM, STORE_SIZE,
-  ANIMALS, ANIMAL_KINDS, RECIPES, RECIPE_IDS, isRaining, levelOf,
+  ANIMALS, ANIMAL_KINDS, RECIPES, RECIPE_IDS, isRaining, levelOf, GOALS as GOAL_REWARDS, goalKey, DAILY_GIFTS,
   type ActionOption, type Inventory, type ItemId, type Notice, type Order, type Stats, type VehicleKind,
 } from "@mpgame/shared";
 import { ApiError, api, type AdminUser, type AdminWorld, type Me } from "./api";
@@ -42,6 +42,8 @@ let storeAt = -1;
 let storeItems: Inventory = {};
 /** the market orders of this world */
 let orders: Order[] = [];
+/** the open tab of the market sheet */
+let marketTab: "sell" | "buy" | "animals" | "vehicles" = "sell";
 
 type Screen = "login" | "lobby" | "game" | "password" | "admin";
 function setScreen(s: Screen) {
@@ -95,16 +97,22 @@ function play(code: string) {
   inv = {};
   stats = {};
   world = { name: "", code };
-  goalIndex = -1;
-  renderChips();
+  goalPending = false;
+  renderChips(true);
   game = startGame($("game"), api.token, code, {
     onWorld: (name, c) => { world = { name, code: c }; if (sheet === "menu") renderSheet(); },
     onTileIcons: (icons) => (tileIcons = icons),
     onSelect: showActions,
     onInv: (items, st) => {
-      const before = levelOf(stats).level, after = levelOf(st).level;
-      if (Object.keys(stats).length && after > before) { toast(t("levelUp", after)); sound("levelUp"); }
-      inv = items; stats = st; renderChips(); renderGoal(); renderSheet(); renderActions(); renderMode(); },
+      const first = !Object.keys(stats).length && !Object.keys(inv).length;
+      if (!first) { flyGains(inv, items); xpFloat(levelOf(st).xp - levelOf(stats).xp); }
+      inv = items; stats = st; renderChips(first); renderGoal(); renderSheet(); renderActions(); renderMode(); renderReady(); },
+    onReward: (r) => {
+      if (r.why === "level") celebrate({ icon: "⭐", title: t("levelTitle", r.level ?? 1), sub: t("levelSub"), gives: r.gives, sound: "levelUp" });
+      else if (r.why === "goal") { goalPending = false; celebrate({ icon: "🎯", title: t("goalTitle"), sub: "", gives: r.gives, sound: "fanfare" }); }
+      else if (r.why === "daily") dailyOpened(r.streak ?? 1, r.gives);
+    },
+    onDaily: (d) => showDaily(d.streak),
     onToast: toast,
     onQueue: (n) => { waiting = n; renderMode(); },
     onFollow: (following) => show("centerBtn", !following),
@@ -169,12 +177,15 @@ $("flyBtn").onclick = () => {
 };
 
 // ---- Toasts ----
-let toastTimer = 0;
+/** Short messages above the bottom bar: a few at once, each fades after a while (the same one isn't repeated). */
 function toast(text: string) {
-  $("toast").textContent = text;
-  show("toast", true);
-  clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => show("toast", false), 3500);
+  const box = $("toasts");
+  for (const old of Array.from(box.children)) if (old.textContent === text) old.remove();
+  const d = el("div", "toast");
+  d.textContent = text;
+  box.append(d);
+  while (box.children.length > 3) box.firstElementChild!.remove();
+  setTimeout(() => { d.style.opacity = "0"; setTimeout(() => d.remove(), 400); }, 3500);
 }
 
 // ---- Small helpers for amounts ----
@@ -190,31 +201,187 @@ const duration = (ms: number) => (ms >= 90_000 ? `${Math.round(ms / 60_000)} min
 const seedCrop = (k: ItemId) => Object.values(CROPS).find((c) => c.seed === k);
 
 // ---- Top bar: coins, wood, stone (tap = backpack) ----
-function renderChips() {
-  $("cLevel").textContent = `⭐${levelOf(stats).level}`;
-  $("cCoins").textContent = `🪙 ${have("coins")}`;
-  $("cWood").textContent = `🪵 ${have("wood")}`;
-  $("cStone").textContent = `🪨 ${have("stone")}`;
+function renderChips(instant = false) {
+  const lv = levelOf(stats);
+  $("cLevel").textContent = `⭐${lv.level}`;
+  $("xpFill").style.width = `${Math.round(100 * (lv.xp - lv.from) / Math.max(1, lv.to - lv.from))}%`;
+  countTo("cCoins", "🪙", have("coins"), instant);
+  countTo("cWood", "🪵", have("wood"), instant);
+  countTo("cStone", "🪨", have("stone"), instant);
   const load = loadOf(inv), cap = capacityOf(rideNow());
   $("cLoad").textContent = `🎒 ${load}/${cap}`;
   $("cLoad").classList.toggle("full", load >= cap);
   renderFly();
 }
 
-// ---- Goals ----
-let goalIndex = -1;
-function renderGoal() {
-  const next = GOALS.findIndex((g) => !(stats[g.stat] > 0));
-  if (goalIndex !== -1 && next !== goalIndex) toast(next === -1 ? t("allDone") : t("goalDone"));
-  goalIndex = next;
-  if (next === -1) { show("goal", false); return; }
-  show("goal", true);
-  $("goalTitle").textContent = `🎯 ${t("goal", next + 1, GOALS.length)}: ${GOALS[next].title}`;
-  $("goalHow").textContent = GOALS[next].how;
+/** The numbers in the top bar count up (or down) to their new value, and pop when they grow. */
+const shown: Record<string, number> = {};
+const counting: Record<string, number> = {};
+function countTo(id: string, icon: string, value: number, instant: boolean) {
+  const from = shown[id] ?? value;
+  shown[id] = value;
+  cancelAnimationFrame(counting[id]);
+  if (instant || from === value) { $(id).textContent = `${icon} ${value}`; return; }
+  const start = performance.now(), dur = Math.min(900, 250 + Math.abs(value - from) * 20);
+  const stepFn = (now: number) => {
+    const k = Math.min(1, (now - start) / dur), v = Math.round(from + (value - from) * (1 - Math.pow(1 - k, 3)));
+    $(id).textContent = `${icon} ${v}`;
+    if (k < 1) counting[id] = requestAnimationFrame(stepFn);
+  };
+  counting[id] = requestAnimationFrame(stepFn);
 }
-// Tap the goal to fold its explanation away (or back).
+function popChip(id: string) {
+  const e = $(id);
+  e.classList.remove("pop");
+  void e.offsetWidth; // restart the animation
+  e.classList.add("pop");
+}
+/** What I just got flies from my figure into the top bar (coins, wood, stone to their counters, the rest into the backpack). */
+function flyGains(before: Inventory, after: Inventory) {
+  const from = game?.meOnScreen();
+  if (!from) return;
+  let k = 0;
+  for (const id of ITEM_IDS) {
+    const d = (after[id] ?? 0) - (before[id] ?? 0);
+    if (d <= 0 || ITEMS[id].kind === "tool") continue;
+    const target = id === "coins" ? "cCoins" : id === "wood" ? "cWood" : id === "stone" ? "cStone" : "cLoad";
+    const to = $(target).getBoundingClientRect();
+    for (let n = 0; n < Math.min(d, id === "coins" ? 8 : 4) && k < 14; n++, k++) {
+      const f = el("span", "flyer", ITEMS[id].icon);
+      $("fx").append(f);
+      const sx = from.x + (Math.random() - 0.5) * 30, sy = from.y + (Math.random() - 0.5) * 20;
+      const mx = (sx + to.left) / 2 + (Math.random() - 0.5) * 120, my = Math.min(sy, to.top) - 40 - Math.random() * 60;
+      const ex = to.left + to.width / 2 - 11, ey = to.top + to.height / 2 - 13;
+      const anim = f.animate([
+        { transform: `translate(${sx - 11}px, ${sy - 13}px) scale(0.6)`, opacity: 0 },
+        { transform: `translate(${sx - 11}px, ${sy - 33}px) scale(1.3)`, opacity: 1, offset: 0.18 },
+        { transform: `translate(${mx}px, ${my}px) scale(1.1)`, opacity: 1, offset: 0.55 },
+        { transform: `translate(${ex}px, ${ey}px) scale(0.7)`, opacity: 0.9 },
+      ], { duration: 750 + Math.random() * 200, delay: k * 55, easing: "ease-in", fill: "backwards" });
+      anim.onfinish = () => { f.remove(); popChip(target); };
+    }
+  }
+}
+/** "+3 ✨" rising from the level star when experience comes in. */
+function xpFloat(xp: number) {
+  if (xp <= 0) return;
+  const r = $("cLevel").getBoundingClientRect();
+  const f = el("span", "xpFloat", `+${xp} ✨`);
+  f.style.left = `${r.left}px`;
+  f.style.top = `${r.bottom + 2}px`;
+  $("fx").append(f);
+  setTimeout(() => f.remove(), 1200);
+}
+
+// ---- The celebration card (a level, a goal reward, the daily gift); more than one wait their turn ----
+type Party = { icon: string; title: string; sub: string; gives?: Inventory; sound?: Parameters<typeof sound>[0]; days?: number; button?: string; onButton?: () => void };
+const parties: Party[] = [];
+function celebrate(p: Party) {
+  parties.push(p);
+  if (parties.length === 1) showParty();
+}
+function showParty() {
+  const p = parties[0];
+  if (!p) { show("celebrate", false); return; }
+  show("celebrate", true);
+  $("celIcon").textContent = p.icon;
+  $("celTitle").textContent = p.title;
+  $("celSub").textContent = p.sub;
+  show("celSub", !!p.sub);
+  $("celGives").replaceChildren(...(Object.entries(p.gives ?? {}) as [ItemId, number][]).map(([k, n], i) => {
+    const s = el("span", "", `+${n} ${ITEMS[k].icon}`);
+    s.style.animationDelay = `${0.25 + i * 0.12}s`;
+    return s;
+  }));
+  show("celDays", p.days !== undefined);
+  if (p.days !== undefined) {
+    const day = ((p.days - 1) % DAILY_GIFTS.length) + 1, opened = !p.onButton;
+    $("celDays").replaceChildren(...DAILY_GIFTS.map((g, i) => {
+      const d = el("div", i + 1 < day || (opened && i + 1 === day) ? "done" : i + 1 === day ? "today" : "",
+        `${t("dailyDay", i + 1)}<b>${g.gold ? "🥇" : "🪙"}</b>${g.coins}`);
+      return d;
+    }));
+  }
+  $("celBtn").textContent = p.button ?? t("great");
+  if (p.sound) sound(p.sound);
+  if (p.gives) { confetti(); setTimeout(() => sound("claim"), 350); }
+}
+$("celBtn").onclick = () => {
+  const p = parties[0];
+  if (p?.onButton) { p.onButton(); return; } // (the card changes when the answer comes)
+  parties.shift();
+  showParty();
+};
+function confetti() {
+  const colors = ["#ffd34d", "#ff6b6b", "#4dd2ff", "#7cff6b", "#ff8cf0", "#ffffff"];
+  for (let i = 0; i < 70; i++) {
+    const c = el("span", "confetti");
+    c.style.left = `${Math.random() * 100}vw`;
+    c.style.background = colors[i % colors.length];
+    c.style.setProperty("--dx", `${(Math.random() - 0.5) * 160}px`);
+    c.style.setProperty("--r", `${(Math.random() - 0.5) * 1440}deg`);
+    c.style.animationDuration = `${1.6 + Math.random() * 1.6}s`;
+    c.style.animationDelay = `${Math.random() * 0.4}s`;
+    $("fx").append(c);
+    setTimeout(() => c.remove(), 3800);
+  }
+}
+// ---- The daily gift: shown when I come in, opened with a tap ----
+function showDaily(streak: number) {
+  celebrate({ icon: "🎁", title: t("dailyTitle"), sub: t("dailyHint"), days: streak, button: t("dailyOpen"), sound: "pop",
+    onButton: () => { $<HTMLButtonElement>("celBtn").disabled = true; game?.claimDaily(); } });
+}
+function dailyOpened(streak: number, gives: Inventory) {
+  $<HTMLButtonElement>("celBtn").disabled = false;
+  const p = parties[0];
+  const card = { icon: "🎉", title: t("dailyGot", streak), sub: "", days: streak, gives, sound: "gift" as const };
+  if (p?.days !== undefined && p.onButton) { parties[0] = card; showParty(); } else celebrate(card);
+}
+
+// ---- Goals: one at a time; a finished one glows green until its reward is collected ----
+let goalPending = false;
+function currentGoal() { return GOAL_REWARDS.findIndex((g) => !stats[goalKey(g.stat)]); }
+function renderGoal() {
+  const k = currentGoal();
+  if (k === -1 || !GOALS[k]) { show("goal", false); return; }
+  show("goal", true);
+  const done = stats[GOAL_REWARDS[k].stat] > 0, reward = list(GOAL_REWARDS[k].reward);
+  const was = $("goal").classList.contains("claim");
+  $("goal").classList.toggle("claim", done);
+  if (done) {
+    if (!was) sound("pop");
+    $("goalTitle").textContent = t("goalClaim", GOALS[k].title, reward);
+    $("goalHow").textContent = "";
+  } else {
+    $("goalTitle").innerHTML = `🎯 ${t("goal", k + 1, GOALS.length)}: ${GOALS[k].title} <span class="gr">· 🎁 ${reward}</span>`;
+    $("goalHow").textContent = GOALS[k].how;
+  }
+}
+// Tap the goal: collect its reward when done, otherwise fold its explanation away (or back).
 $("goal").classList.toggle("small", localStorage.getItem("goalSmall") === "1");
-$("goal").onclick = () => localStorage.setItem("goalSmall", $("goal").classList.toggle("small") ? "1" : "0");
+$("goal").onclick = () => {
+  const k = currentGoal();
+  if (k >= 0 && stats[GOAL_REWARDS[k].stat] > 0) {
+    if (!goalPending) { goalPending = true; game?.claimGoal(k); setTimeout(() => (goalPending = false), 3000); }
+    return;
+  }
+  localStorage.setItem("goalSmall", $("goal").classList.toggle("small") ? "1" : "0");
+};
+
+// ---- "✨ Ready": ripe crops and my full animals nearby; a tap collects the nearest ----
+function renderReady() {
+  const r = game?.ready(14);
+  if (!r || (!r.crops && !r.animals) || rideNow().flying) { show("readyBtn", false); return; }
+  show("readyBtn", true);
+  $("readyBtn").innerHTML = `${t("readyLine")}: ${[r.crops ? `🌾 ${r.crops}` : "", r.animals ? `🐾 ${r.animals}` : ""].filter(Boolean).join(" · ")}<small>${t("readyHint")}</small>`;
+}
+$("readyBtn").onclick = () => {
+  const n = game?.ready(14).nearest;
+  if (!n) return;
+  if (n.animal !== undefined) game?.animal(n.animal, "collect");
+  else game?.act(n.x, n.y, "harvest");
+};
+setInterval(() => { if (game) renderReady(); }, 1000);
 
 // ---- Action bar: what can be done on the tapped tile ----
 function actionIcon(o: ActionOption): string {
@@ -484,8 +651,19 @@ function renderSheet() {
     const here = !!game?.nearMarket();
     const mi = game?.nearestMarket() ?? -1;
     placeHead(parts, here, mi % WORLD_W, Math.floor(mi / WORLD_W));
+    // tabs, so the market isn't one long list; a badge says where something can be done right now
+    const deliverable = orders.filter((o) => have(o.item) >= o.n).length;
+    const sellCount = ITEM_IDS.filter((k) => ITEMS[k].sell && takesRoom(k) && have(k) > 0).length;
+    const tabs = el("div", "mtabs");
+    for (const [id, label, badge] of [["sell", `🪙 ${t("tabSell")}`, deliverable ? "📜" : sellCount ? String(sellCount) : ""], ["buy", `🌱 ${t("tabBuy")}`, ""],
+      ["animals", `🐾 ${t("tabAnimals")}`, ""], ["vehicles", `🚜 ${t("tabVehicles")}`, ""]] as const) {
+      const b = el("button", marketTab === id ? "on" : "", `${label}${badge ? `<i>${badge}</i>` : ""}`);
+      b.onclick = () => { marketTab = id; renderSheet(); };
+      tabs.append(b);
+    }
+    parts.push(tabs);
     // the orders everyone in this world can deliver (they pay more than selling)
-    if (orders.length) {
+    if (marketTab === "sell" && orders.length) {
       parts.push(el("h4", "", `📜 ${t("orders")}`), el("p", "", t("ordersHint")));
       for (const o of orders) {
         const row = itemLine(o.item, t("orderLine", o.reward, have(o.item), o.n), [btn(t("deliver"), () => game?.deliver(o.id), !here || have(o.item) < o.n, "deliver")], o.n);
@@ -493,6 +671,7 @@ function renderSheet() {
         parts.push(row);
       }
     }
+    if (marketTab === "sell") {
     parts.push(el("h4", "", t("sellFromBag")));
     const sellable = ITEM_IDS.filter((k) => ITEMS[k].sell && takesRoom(k) && have(k) > 0);
     if (!sellable.length) parts.push(el("p", "", t("nothingToSell")));
@@ -511,6 +690,8 @@ function renderSheet() {
         btn(`${t("all")} +${price * have(k)} 🪙`, () => game?.sell(k, have(k)), !here),
       ]));
     }
+    }
+    if (marketTab === "buy") {
     parts.push(el("h4", "", t("buy")));
     for (const k of ITEM_IDS.filter((x) => ITEMS[x].buy && ITEMS[x].kind !== "tool")) {
       const price = ITEMS[k].buy!;
@@ -521,7 +702,9 @@ function renderSheet() {
         btn("+5", () => game?.buy(k, 5), !here || have("coins") < price * 5),
       ]));
     }
+    }
     // animals: they follow me home
+    if (marketTab === "animals") {
     parts.push(el("h4", "", `🐾 ${t("animalsTitle")}`), el("p", "", t("animalsHint")));
     for (const k of ANIMAL_KINDS) {
       const d = ANIMALS[k], mine = game?.myAnimals().filter((a) => a.kind === k).length ?? 0;
@@ -530,7 +713,9 @@ function renderSheet() {
         el("span", "n", mine ? `×${mine}` : ""), btn(`${d.buy} 🪙`, () => game?.buyAnimal(k), !here || have("coins") < d.buy));
       parts.push(row);
     }
+    }
     // vehicles: buy with coins, or build them in the workshop from materials; sell them back
+    if (marketTab === "vehicles") {
     parts.push(el("h4", "", `${t("vehicles")} · 🔧 ${t("workshop")}`), el("p", "", t("vehiclesHint")));
     for (const k of [...VEHICLES, "rod"] as const) {
       const price = ITEMS[k].buy!, cost = CRAFTS[k] ?? {};
@@ -543,6 +728,7 @@ function renderSheet() {
         btn(`${price} 🪙`, () => game?.buy(k, 1), !here || have("coins") < price),
         btn(t("build"), () => game?.craft(k), !here || !can),
       ]));
+    }
     }
   } else if (sheet === "store") {
     const stores = game?.myStores() ?? [];
@@ -583,9 +769,16 @@ function renderSheet() {
     $("sheetTitle").textContent = `☰ ${world.name || t("menu")}`;
     const lv = levelOf(stats);
     parts.push(el("h4", "", `⭐ ${t("level", lv.level)}`), el("div", "xpBar", `<i style="width:${Math.round(100 * (lv.xp - lv.from) / (lv.to - lv.from))}%"></i><span>${t("xpLine", lv.xp, lv.to)}</span>`));
+    if ((stats.dailyStreak ?? 0) >= 2) parts.push(el("p", "", t("streak", stats.dailyStreak)));
     parts.push(el("p", "", t("invite")), el("div", "code", world.code || "…"));
     parts.push(btn(`${isMuted() ? "🔇" : "🔊"} ${t("sound")}: ${isMuted() ? t("off") : t("on")}`, () => { setMuted(!isMuted()); renderSheet(); }, false, "bigBtn"));
-    parts.push(el("h4", "", t("help")), el("div", "", t("helpText")));
+    // help: one fold-out section per topic, instead of a long wall of text
+    parts.push(el("h4", "", t("help")));
+    for (const part of t("helpText").split("<br><br>")) {
+      const m = /^<b>(.*?)<\/b>(.*)$/s.exec(part);
+      const d = el("details", "help", `<summary>${m ? m[1] : "…"}</summary><div>${(m ? m[2] : part).replace(/^\s*(–|<br>)\s*/, "")}</div>`);
+      parts.push(d);
+    }
     parts.push(btn(t("leave"), () => { leave(); void showLobby(); }, false, "bigBtn red"));
     parts.push(el("p", "", `${t("version")}: ${built.toLocaleString(lang)}`));
   }

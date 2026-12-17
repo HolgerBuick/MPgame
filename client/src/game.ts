@@ -78,6 +78,12 @@ export interface GameHandle {
   myAnimals(): Animal[];
   /** Server time (ms), for ripeness and readiness. */
   now(): number;
+  /** Where my figure is on the screen (CSS pixels), for things flying into the top bar. */
+  meOnScreen(): { x: number; y: number } | null;
+  claimGoal(k: number): void;
+  claimDaily(): void;
+  /** Ripe crops and my animals with something to collect, within `range` tiles; the nearest of them. */
+  ready(range: number): { crops: number; animals: number; nearest: { x: number; y: number; animal?: number } | null };
   /** Everything the map needs: tiles, players, my vehicles and storehouses. */
   mapInfo(): { tiles: number[]; me: { x: number; y: number } | null; players: { id: string; name: string; x: number; y: number; flying: boolean }[]; vehicles: ParkedVehicle[]; stores: number[]; animals: Animal[] };
 }
@@ -124,6 +130,10 @@ interface Callbacks {
   onMoved(items: Inventory, into: VehicleKind | "store" | "bag" | "gone"): void;
   /** The market orders changed (done: someone just delivered one). */
   onOrders(list: Order[], done?: { who: string; name: string; order: Order }): void;
+  /** Something nice for me (a level, a goal, the daily gift, a lucky find). */
+  onReward(r: Extract<ServerMsg, { t: "reward" }>): void;
+  /** Today's daily gift is waiting. */
+  onDaily(d: Extract<ServerMsg, { t: "daily" }>): void;
 }
 
 export function startGame(parent: HTMLElement, token: string, code: string, cb: Callbacks): GameHandle {
@@ -145,6 +155,11 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   let ride: Ride = { flying: false, tractor: false, trailer: false };
   /** when things were last moved for me (that sound replaces the backpack's) */
   let movedAt = -1e9;
+  /** gathering streak: how many in a row, and when the last one came */
+  let combo = 0, comboAt = -1e9;
+  let comboText: Phaser.GameObjects.Text | null = null;
+  /** ripe crops (tile indices), for the twinkling stars */
+  let ripe: number[] = [];
   let engineLoad = 0;
   /** vehicles nobody sits in, and what draws them */
   let parked: ParkedVehicle[] = [];
@@ -208,6 +223,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     keys!: Record<string, Phaser.Input.Keyboard.Key>;
     overlay!: Phaser.GameObjects.Graphics;
     cropsG!: Phaser.GameObjects.Graphics;
+    sparkG: Phaser.GameObjects.Graphics | null = null;
     ambient: Ambient | null = null;
 
     create() {
@@ -341,6 +357,11 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         cb.onWorld(m.world.name, m.world.code);
         lastInv = m.inv;
         cb.onInv(m.inv, m.stats);
+      } else if (m.t === "reward") {
+        if (m.why === "lucky") this.luckyBurst(m.gives);
+        cb.onReward(m);
+      } else if (m.t === "daily") {
+        cb.onDaily(m);
       } else if (m.t === "inv") {
         if (lastInv) this.showGain(lastInv, m.items);
         lastInv = m.items;
@@ -601,6 +622,41 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       return !!me && Math.abs((i % WORLD_W) - me.x) < 12 && Math.abs(Math.floor(i / WORLD_W) - me.y) < 12;
     }
 
+    /** A lucky find: stars burst out of the figure, and what was found rises in gold. */
+    luckyBurst(gives: Inventory) {
+      const me = players.get(you);
+      if (!me) return;
+      play("lucky");
+      const x = me.sprite.x, y = me.sprite.y - T * 0.6;
+      for (let k = 0; k < 14; k++) {
+        const a = (k / 14) * Math.PI * 2, r = T * (1.2 + Math.random() * 0.8);
+        const s = this.add.text(x, y, k % 3 ? "✨" : "⭐", { fontSize: `${12 + Math.random() * 10}px` }).setOrigin(0.5).setDepth(7);
+        this.tweens.add({ targets: s, x: x + Math.cos(a) * r, y: y + Math.sin(a) * r * 0.8, alpha: 0, scale: 0.4, duration: 900 + Math.random() * 300, ease: "Cubic.easeOut", onComplete: () => s.destroy() });
+      }
+      const label = (Object.entries(gives) as [ItemId, number][]).map(([k, n]) => `+${n} ${ITEMS[k].icon}`).join(" ");
+      const txt = this.add.text(x, y - T * 0.6, `${t("lucky")} ${label}`, {
+        fontSize: "17px", fontStyle: "bold", color: "#ffe066", stroke: "#5a3a00", strokeThickness: 5,
+      }).setOrigin(0.5).setDepth(7).setScale(0.3);
+      this.tweens.add({ targets: txt, scale: 1, duration: 300, ease: "Back.easeOut" });
+      this.tweens.add({ targets: txt, y: txt.y - T * 1.6, alpha: 0, delay: 1400, duration: 900, onComplete: () => txt.destroy() });
+    }
+
+    /** "×5" next to the figure while gathering quickly, one thing after another. */
+    showCombo(n: number) {
+      const me = players.get(you);
+      if (!me || n < 3) return;
+      const big = n % 10 === 0;
+      const color = n >= 20 ? "#ff6bd6" : n >= 10 ? "#ffb02e" : n >= 5 ? "#ffe066" : "#ffffff";
+      comboText?.destroy();
+      const txt = this.add.text(me.sprite.x + T * 0.9, me.sprite.y - T * 1.2, big ? `${t("combo")} ×${n}!` : `×${n}`, {
+        fontSize: big ? "22px" : `${Math.min(24, 14 + n)}px`, fontStyle: "bold", color, stroke: "#000", strokeThickness: 4,
+      }).setOrigin(0, 0.5).setDepth(7).setScale(1.6).setAngle(-8);
+      comboText = txt;
+      this.tweens.add({ targets: txt, scale: 1, duration: 220, ease: "Back.easeOut" });
+      this.tweens.add({ targets: txt, alpha: 0, y: txt.y - T * 0.6, delay: 900, duration: 500, onComplete: () => { txt.destroy(); if (comboText === txt) comboText = null; } });
+      if (big) play("fanfare");
+    }
+
     /** "+2 🪵 +1 🌳" rising from the figure when the backpack changes. */
     showGain(before: Inventory, after: Inventory) {
       const me = players.get(you);
@@ -612,11 +668,32 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       }
       if (!parts.length) return;
       const gained = parts.some((p) => p.startsWith("+"));
-      if (performance.now() > movedAt + 600) { const s = invSound(before, after); if (s) play(s); } // a move has its own sound
+      // gathering quickly, one thing after another: a combo, each sound a little higher
+      const tNow = performance.now(), byMove = tNow < movedAt + 600; // a move has its own sound
+      const gathered = !byMove && (Object.keys(ITEMS) as ItemId[]).some((k) => k !== "coins" && (after[k] ?? 0) > (before[k] ?? 0));
+      if (gathered) { combo = tNow - comboAt < 3000 ? combo + 1 : 1; comboAt = tNow; this.showCombo(combo); }
+      if (!byMove) { const s = invSound(before, after); if (s) play(s, gathered ? 1 + Math.min(combo - 1, 12) * 0.05 : 1); }
       const txt = this.add.text(me.sprite.x, me.sprite.y - T * 1.7, parts.join("  "), {
         fontSize: "16px", color: gained ? "#fff" : "#ffd0d0", stroke: "#000", strokeThickness: 4,
       }).setOrigin(0.5).setDepth(6);
       this.tweens.add({ targets: txt, y: txt.y - T * 1.4, alpha: 0, delay: 700, duration: 1100, onComplete: () => txt.destroy() });
+    }
+
+    /** Ripe crops twinkle: a four-pointed star that grows and shrinks, each at its own pace. */
+    twinkle(now: number) {
+      const g = this.sparkG ??= this.add.graphics().setDepth(1.05);
+      g.clear();
+      const v = this.cameras.main.worldView;
+      for (const i of ripe) {
+        const px = (i % WORLD_W) * T, py = Math.floor(i / WORLD_W) * T;
+        if (px < v.x - T || py < v.y - T || px > v.right || py > v.bottom) continue;
+        const ph = (i * 0.618) % 1, k = 0.5 + 0.5 * Math.sin(now / 260 + ph * 6.28);
+        const cx = px + 26 - 4 * ph, cy = py + 6 + 3 * ph, r = 2 + 4 * k;
+        g.fillStyle(0xffffff, 0.55 + 0.45 * k);
+        g.fillTriangle(cx - r, cy, cx + r, cy, cx, cy - r * 0.28).fillTriangle(cx - r, cy, cx + r, cy, cx, cy + r * 0.28);
+        g.fillTriangle(cx, cy - r, cx, cy + r, cx - r * 0.28, cy).fillTriangle(cx, cy - r, cx, cy + r, cx + r * 0.28, cy);
+        g.fillStyle(0xfff3a0, 0.9).fillCircle(cx, cy, 1.4);
+      }
     }
 
     drawCrops() {
@@ -635,6 +712,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         for (const c of cracks.slice(0, Math.min(4, hits + 1))) g.beginPath().moveTo(px + c[0], py + c[1]).lineTo(px + c[2], py + c[3]).lineTo(px + c[4], py + c[5]).strokePath();
       }
       const now = serverNow();
+      ripe = [];
       for (const [i, c] of crops) {
         const def = CROPS[c.type];
         if (!def) continue;
@@ -665,8 +743,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
           g.fillStyle(0xe8771e).fillEllipse(cx, py + 19, 24, 18);
           g.fillStyle(0xc65f12).fillRect(cx - 1, py + 11, 2, 16).fillRect(cx - 7, py + 13, 2, 12).fillRect(cx + 5, py + 13, 2, 12);
         }
-        // a little sparkle: ready to harvest
-        g.fillStyle(0xffffff, 0.9).fillCircle(px + 27, py + 5, 2);
+        ripe.push(i); // ready to harvest: it twinkles (twinkle(), every frame)
       }
     }
 
@@ -675,6 +752,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       if (now >= nextCropDraw) { this.drawCrops(); nextCropDraw = now + 500; }
       const me = players.get(you);
       this.drawAnimals(this.game.loop.delta / 1000);
+      this.twinkle(now);
       this.ambient?.update(this.cameras.main, [...players.values()].map((p) => ({ x: p.sprite.x, y: p.sprite.y })));
 
       // Camera limits: the map plus a sea border; when zoomed out further than the map, keep the map centred.
@@ -1119,6 +1197,33 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     cook(i, recipe) { send({ t: "cook", i, recipe }); },
     myAnimals: () => [...animals.values()].map((e) => e.a).filter((a) => a.owner === you),
     now: () => serverNow(),
+    meOnScreen() {
+      const me = players.get(you), c = scene?.cameras.main;
+      if (!me || !c) return null;
+      return { x: (me.sprite.x - c.worldView.x) * c.zoom, y: (me.sprite.y - T * 0.6 - c.worldView.y) * c.zoom };
+    },
+    claimGoal(k) { send({ t: "claimGoal", k }); },
+    claimDaily() { send({ t: "claimDaily" }); },
+    ready(range) {
+      const me = players.get(you)?.target;
+      const out = { crops: 0, animals: 0, nearest: null as { x: number; y: number; animal?: number } | null };
+      if (!me) return out;
+      let best = Infinity;
+      const consider = (x: number, y: number, animal?: number) => { const d = Math.hypot(x + 0.5 - me.x, y + 0.5 - me.y); if (d < best) { best = d; out.nearest = { x, y, animal }; } };
+      const now = serverNow();
+      for (const [i, c] of crops) {
+        const def = CROPS[c.type];
+        if (!def?.yields || now - c.at < def.growMs) continue;
+        const x = i % WORLD_W, y = Math.floor(i / WORLD_W);
+        if (Math.hypot(x + 0.5 - me.x, y + 0.5 - me.y) > range) continue;
+        consider(x, y); out.crops++;
+      }
+      for (const e of animals.values()) {
+        if (e.a.owner !== you || e.a.readyAt === null || now < e.a.readyAt) continue;
+        consider(Math.floor(e.a.x), Math.floor(e.a.y), e.a.id); out.animals++;
+      }
+      return out;
+    },
     emote(e) { send({ t: "emote", e }); },
     mapInfo() {
       const me = players.get(you)?.target;

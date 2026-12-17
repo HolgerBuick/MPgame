@@ -312,6 +312,61 @@ export function levelOf(stats: Record<string, number>) {
   return { level, xp, from: xpForLevel(level), to: xpForLevel(level + 1) };
 }
 
+// ---- Rewards: something nice for doing things ----
+/** Coins for reaching a level. */
+export const levelReward = (level: number): Inventory => ({ coins: 15 * level, ...(level % 5 === 0 ? { gold: 1 } : {}) });
+
+/** The step-by-step goals (texts in the client's i18n, same order) and what finishing each one brings. */
+export const GOALS: { stat: string; reward: Inventory }[] = [
+  { stat: "chop", reward: { coins: 10 } },
+  { stat: "mine", reward: { coins: 10 } },
+  { stat: "till", reward: { coins: 10, seeds: 2 } },
+  { stat: "sow:wheat", reward: { coins: 10 } },
+  { stat: "harvest", reward: { coins: 15, carrotSeeds: 2 } },
+  { stat: "sell", reward: { coins: 20 } },
+  { stat: "buy:carrotSeeds", reward: { coins: 15 } },
+  { stat: "build:fence", reward: { coins: 15, wood: 5 } },
+  { stat: "build:gate", reward: { coins: 20 } },
+  { stat: "plantTree", reward: { coins: 20 } },
+  { stat: "mineOre", reward: { coins: 25 } },
+  { stat: "order", reward: { coins: 30 } },
+  { stat: "fish", reward: { coins: 25 } },
+  { stat: "buy:chicken", reward: { coins: 30, wheat: 5 } },
+  { stat: "collect", reward: { coins: 30 } },
+  { stat: "build:kitchen", reward: { coins: 40 } },
+  { stat: "cook", reward: { coins: 40, pumpkinSeeds: 1 } },
+  { stat: "tractor", reward: { coins: 60 } },
+  { stat: "build:store", reward: { coins: 50 } },
+  { stat: "store", reward: { coins: 30 } },
+  { stat: "build:bridge", reward: { coins: 60 } },
+  { stat: "mineGold", reward: { coins: 80 } },
+  { stat: "plane", reward: { coins: 200, gold: 2 } },
+];
+/** Stats key that marks a goal's reward as collected. */
+export const goalKey = (stat: string) => `goal:${stat}`;
+
+/** The daily gift: one a day, a bit more for every day in a row (the 7th is special, then it starts again). */
+export const DAILY_GIFTS: Inventory[] = [
+  { coins: 20, seeds: 3 }, { coins: 30, carrotSeeds: 2 }, { coins: 40, wheat: 5 }, { coins: 50, iron: 2 },
+  { coins: 60, pumpkinSeeds: 2 }, { coins: 80, iron: 3 }, { coins: 150, gold: 2 },
+];
+export const dailyGift = (streak: number): Inventory => DAILY_GIFTS[(Math.max(1, streak) - 1) % DAILY_GIFTS.length];
+/** The day number for the daily gift (days start at midnight central European time). */
+export const dayNumber = (now: number) => Math.floor((now + 3_600_000) / 86_400_000);
+
+/** Lucky finds: now and then gathering brings a little extra. */
+export const LUCKY_ACTIONS = new Set(["chop", "mine", "mineOre", "mineGold", "harvest", "fish", "collect"]);
+export const LUCKY_CHANCE = 0.06;
+const LUCKY: [number, Inventory][] = [
+  [40, { coins: 15 }], [15, { coins: 40 }], [15, { iron: 1 }], [15, { carrotSeeds: 2 }], [8, { pumpkinSeeds: 1 }], [7, { gold: 1 }],
+];
+export function rollLucky(rand: () => number): Inventory | null {
+  if (rand() >= LUCKY_CHANCE) return null;
+  let r = rand() * LUCKY.reduce((s, [w]) => s + w, 0);
+  for (const [w, gives] of LUCKY) if ((r -= w) < 0) return gives;
+  return LUCKY[0][1];
+}
+
 // ---- Fishing ----
 /** What a cast brings (by chance), tried in order: the first whose chance hits. Nothing at all otherwise. */
 export const FISHING: { chance: number; gives: Inventory }[] = [
@@ -498,7 +553,11 @@ export type ClientMsg =
   /** my animal: feed it, collect its product, let it follow me, make it stay here, or sell it (walks there first) */
   | { t: "animal"; id: number; do: "feed" | "collect" | "follow" | "stay" | "sell" }
   /** cook a recipe in my kitchen at tile index i (walks there first) */
-  | { t: "cook"; i: number; recipe: RecipeId };
+  | { t: "cook"; i: number; recipe: RecipeId }
+  /** collect the reward of a finished goal (index into GOALS) */
+  | { t: "claimGoal"; k: number }
+  /** open today's daily gift */
+  | { t: "claimDaily" };
 
 export interface CropState extends Crop {
   i: number; // tile index (y * WORLD_W + x)
@@ -549,6 +608,10 @@ export type ServerMsg =
   | { t: "animals"; list: Animal[] }
   /** something was cooked at tile index i (for the smoke and the sound) */
   | { t: "cooked"; i: number; recipe: RecipeId }
+  /** something nice for me: a level reached, a goal or the daily gift collected, a lucky find */
+  | { t: "reward"; why: "level" | "goal" | "daily" | "lucky"; gives: Inventory; level?: number; streak?: number }
+  /** today's daily gift is waiting (streak: the how-manyth day in a row it will be) */
+  | { t: "daily"; streak: number; gives: Inventory }
   /** a player shows an emote */
   | { t: "emote"; id: string; e: string }
   | { t: "error"; message: string };

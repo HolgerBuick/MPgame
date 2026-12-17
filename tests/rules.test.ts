@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  ANIMALS, ANIMAL_KINDS, BAG_SIZE, BUILDS, CRAFTS, RECIPES, RECIPE_IDS, WEATHER_SLOT_MS, isRaining, levelOf, xpForLevel, xpOf, EMOTES, FISHING, ITEMS, ORDER_COUNT, ORDER_ITEMS, PLANE_CARGO, TILE, TRAILER_SIZE, WORLD_W, WORLD_H,
+  ANIMALS, ANIMAL_KINDS, DAILY_GIFTS, GOALS, LUCKY_CHANCE, dailyGift, dayNumber, levelReward, rollLucky, BAG_SIZE, BUILDS, CRAFTS, RECIPES, RECIPE_IDS, WEATHER_SLOT_MS, isRaining, levelOf, xpForLevel, xpOf, EMOTES, FISHING, ITEMS, ORDER_COUNT, ORDER_ITEMS, PLANE_CARGO, TILE, TRAILER_SIZE, WORLD_W, WORLD_H,
   actionsAt, canAfford, capacityOf, findPath, fits, loadOf, makeOrder, planRoute, rollCatch, takesRoom, type ItemId,
 } from "@mpgame/shared";
 
@@ -112,6 +112,28 @@ test("levels: more doing, higher level, each step a bit longer", () => {
   let lv = 1;
   for (let k = 0; k < 500; k += 7) { const l = levelOf({ harvest: k, fish: k }); assert.ok(l.level >= lv && l.xp >= l.from && l.xp < l.to); lv = l.level; }
   assert.ok(lv >= 10);
+});
+
+test("rewards: goals, levels and daily gifts give known things, more later on", () => {
+  assert.equal(new Set(GOALS.map((g) => g.stat)).size, GOALS.length, "each goal once");
+  for (const g of GOALS) for (const k of Object.keys(g.reward)) assert.ok(k in ITEMS, `${g.stat}: ${k}`);
+  assert.ok(GOALS.at(-1)!.reward.coins! > GOALS[0].reward.coins!, "later goals pay more");
+  for (let l = 2; l < 30; l++) assert.ok(levelReward(l + 1).coins! > levelReward(l).coins!);
+  assert.ok(levelReward(5).gold && !levelReward(4).gold, "every 5th level brings gold");
+  assert.deepEqual(dailyGift(1), DAILY_GIFTS[0]);
+  assert.deepEqual(dailyGift(8), DAILY_GIFTS[0], "after a week it starts again");
+  assert.ok(dailyGift(7).gold, "day 7 is special");
+  for (let d = 2; d <= 7; d++) assert.ok(dailyGift(d).coins! > dailyGift(d - 1).coins!);
+  assert.equal(dayNumber(Date.UTC(2026, 0, 1, 22, 59)), dayNumber(Date.UTC(2026, 0, 1, 0, 0)), "still the same day in Germany");
+  assert.equal(dayNumber(Date.UTC(2026, 0, 1, 23, 1)), dayNumber(Date.UTC(2026, 0, 1, 0, 0)) + 1, "midnight in Germany: next day");
+});
+
+test("lucky finds: rare, and always something real", () => {
+  let found = 0, s = 7;
+  const rand = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  for (let k = 0; k < 20000; k++) { const f = rollLucky(rand); if (f) { found++; for (const i of Object.keys(f)) assert.ok(i in ITEMS); } }
+  assert.ok(Math.abs(found / 20000 - LUCKY_CHANCE) < 0.01, `${found / 200}%`);
+  assert.equal(rollLucky(() => 0.99), null);
 });
 
 test("orders: known items, rewards beat selling, no two alike", () => {

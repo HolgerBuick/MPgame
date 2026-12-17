@@ -5,7 +5,7 @@ export type Sfx =
   | "chop" | "mine" | "harvest" | "coins" | "build" | "remove" | "fail" | "ram" | "crash" | "alert" | "plane" | "pickup"
   | "takeoff" | "landing" | "launch" | "boom"
   | "load" | "unload" | "store" | "toss" | "sow" | "till" | "getOn" | "getOff" | "hitch" | "buy"
-  | "splash" | "pop" | "fanfare" | "cluck" | "baa" | "moo" | "cook" | "levelUp";
+  | "splash" | "pop" | "fanfare" | "cluck" | "baa" | "moo" | "cook" | "levelUp" | "lucky" | "gift" | "claim";
 
 let ctx: AudioContext | null = null;
 let muted = localStorage.getItem("muted") === "1";
@@ -35,6 +35,7 @@ export function setMuted(m: boolean) {
 /** A short tone: frequency slides from f1 to f2. */
 function tone(a: AudioContext, at: number, f1: number, f2: number, dur: number, type: OscillatorType, vol: number) {
   const o = a.createOscillator(), g = a.createGain();
+  f1 *= rate; f2 *= rate;
   o.type = type;
   o.frequency.setValueAtTime(f1, at);
   o.frequency.exponentialRampToValueAtTime(Math.max(1, f2), at + dur);
@@ -63,8 +64,14 @@ function noise(a: AudioContext, at: number, dur: number, freq: number, vol: numb
 }
 
 let lastPlayed: Partial<Record<Sfx, number>> = {};
+/** Pitch of the sound being made (a combo plays the same sound higher and higher). */
+let rate = 1;
 
-export function play(s: Sfx) {
+export function play(s: Sfx, pitch = 1) {
+  rate = pitch;
+  try { playAt(s); } finally { rate = 1; }
+}
+function playAt(s: Sfx) {
   (window as unknown as { __sfx?: string[] }).__sfx?.push(s); // for automated UI tests
   const a = audio();
   if (!a) return;
@@ -120,6 +127,12 @@ export function play(s: Sfx) {
     case "cook": noise(a, now, 0.5, 4000, 0.5, 0.4); tone(a, now + 0.5, 1568, 1568, 0.35, "sine", 0.15); break;
     // a rising run of notes
     case "levelUp": [523, 659, 784, 1047, 1319].forEach((f, k) => tone(a, now + k * 0.08, f, f, k === 4 ? 0.45 : 0.1, "triangle", 0.18)); break;
+    // a lucky find: glittering bells
+    case "lucky": [1568, 2093, 1760, 2349, 2637].forEach((f, k) => tone(a, now + k * 0.06, f, f * 1.01, 0.25, "sine", 0.1)); break;
+    // a present opens: a whoosh up and a bright chord
+    case "gift": noise(a, now, 0.35, 2500, 0.5, 0.5); [784, 988, 1175, 1568].forEach((f) => tone(a, now + 0.3, f, f, 0.6, "triangle", 0.08)); break;
+    // a reward collected: coins pouring in
+    case "claim": for (let k = 0; k < 8; k++) tone(a, now + k * 0.05, 1400 + (k % 3) * 260, 2000 + (k % 3) * 260, 0.08, "triangle", 0.09); break;
     case "fanfare": [523, 659, 784, 1047].forEach((f, k) => tone(a, now + k * 0.11, f, f, k === 3 ? 0.3 : 0.12, "triangle", 0.18)); break;
   }
 }

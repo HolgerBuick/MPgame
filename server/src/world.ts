@@ -4,7 +4,8 @@ import {
   TICK_RATE, TILE, WORLD_H, WORLD_W, actionsAt, canAfford, inReach, isBuilt, isItem, isSolid, planRoute, findPath,
   HEAL_EVERY_MS, HOME, PLANE_SPEED, PLANE_HP, ROCKET_RANGE, ROCKET_HIT, FLAK_RANGE, FLAK_EVERY_MS, FLAK_HIT, capacityOf, VEHICLES, VEHICLE_ROOM, type ParkedVehicle, type VehicleKind, RAM_EVERY_MS, RAM_HP, STORE_SIZE, fits, loadOf, takesRoom,
   type FailReason, type Notice, type ActionOption, type Order, EMOTES, FISH_REST_MS, ORDER_COUNT, makeOrder, rollCatch,
-  ANIMALS, ANIMAL_KINDS, ANIMAL_ROAM, MAX_ANIMALS, RECIPES, isRaining, levelOf, type Animal, type AnimalKind, type RecipeId,
+  ANIMALS, ANIMAL_KINDS, ANIMAL_ROAM, MAX_ANIMALS, RECIPES, isRaining, levelOf, type Animal,
+  GOALS, goalKey, dailyGift, dayNumber, LUCKY_ACTIONS, rollLucky, levelReward, type AnimalKind, type RecipeId,
   type ClientMsg, type Crop, type CropState, type Inventory, type ItemId, type PlayerState, type ServerMsg, type Stats, type Tile,
 } from "@mpgame/shared";
 import type { SavedWorld } from "./store.js";
@@ -100,7 +101,10 @@ export class World {
     this.send(ws, { t: "vehicles", list: this.vehicleList() });
     this.send(ws, { t: "orders", list: this.orders() });
     this.send(ws, { t: "animals", list: this.animals() });
-    this.conns.get(user.id)!.level = levelOf(this.stats(user.id)).level;
+    const st = this.stats(user.id), c = this.conns.get(user.id)!;
+    c.level = levelOf(st).level;
+    st.lvlPaid ??= c.level; // level rewards count from now on (no flood for old saves)
+    this.offerDaily(c);
     if (!this.timer) this.timer = setInterval(() => this.step(1 / TICK_RATE), 1000 / TICK_RATE);
     return true;
   }
@@ -171,6 +175,10 @@ export class World {
       this.animalCmd(c, Number(msg.id), msg.do);
     } else if (msg.t === "cook") {
       this.cook(c, msg.i, msg.recipe);
+    } else if (msg.t === "claimGoal") {
+      this.claimGoal(c, Number(msg.k));
+    } else if (msg.t === "claimDaily") {
+      this.claimDaily(c);
     } else if (msg.t === "sell" || msg.t === "buy") {
       this.trade(c, msg.t, msg.item, msg.n);
     }
@@ -198,8 +206,65 @@ export class World {
   }
   private sendInv(c: Conn) {
     this.dirty = true;
-    c.level = levelOf(this.stats(c.user.id)).level;
+    const st = this.stats(c.user.id);
+    c.level = levelOf(st).level;
+    // a new level: coins (and every 5th a gold nugget), once per level
+    while ((st.lvlPaid ?? 1) < c.level) {
+      st.lvlPaid = (st.lvlPaid ?? 1) + 1;
+      const gives = levelReward(st.lvlPaid);
+      this.grant(c, gives);
+      this.send(c.ws, { t: "reward", why: "level", level: st.lvlPaid, gives });
+    }
     this.send(c.ws, { t: "inv", items: { ...this.inventory(c.user.id) }, stats: { ...this.stats(c.user.id) } });
+  }
+
+  // ---- rewards ----
+  /** Give a reward: things that don't fit in the backpack come as coins instead. */
+  private grant(c: Conn, items: Inventory): Inventory {
+    const given: Inventory = {};
+    for (const [k, n] of Object.entries(items) as [ItemId, number][]) {
+      if (k === "coins" || this.fits(c, { [k]: n })) { this.give(c, { [k]: n }); given[k] = (given[k] ?? 0) + n; }
+      else { const v = n * (ITEMS[k].buy ?? ITEMS[k].sell ?? 5); this.give(c, { coins: v }); given.coins = (given.coins ?? 0) + v; }
+    }
+    return given;
+  }
+  /** Gathering: now and then a lucky find on top. */
+  private lucky(c: Conn, action: string) {
+    if (!LUCKY_ACTIONS.has(action)) return;
+    const found = rollLucky(Math.random);
+    if (!found) return;
+    this.add(c, "lucky");
+    this.send(c.ws, { t: "reward", why: "lucky", gives: this.grant(c, found) });
+  }
+  /** A finished goal's reward (each once). */
+  private claimGoal(c: Conn, k: number) {
+    const g = GOALS[k];
+    if (!g) return;
+    const st = this.stats(c.user.id);
+    if (!(st[g.stat] > 0) || st[goalKey(g.stat)]) return;
+    st[goalKey(g.stat)] = 1;
+    this.send(c.ws, { t: "reward", why: "goal", gives: this.grant(c, g.reward) });
+    this.sendInv(c);
+  }
+  /** Today's gift and how many days in a row it would be (null: already opened today). */
+  private daily(c: Conn) {
+    const st = this.stats(c.user.id), today = dayNumber(Date.now());
+    if (st.dailyDay === today) return null;
+    const streak = st.dailyDay === today - 1 ? (st.dailyStreak ?? 0) + 1 : 1;
+    return { today, streak, gives: dailyGift(streak) };
+  }
+  private offerDaily(c: Conn) {
+    const d = this.daily(c);
+    if (d) this.send(c.ws, { t: "daily", streak: d.streak, gives: d.gives });
+  }
+  private claimDaily(c: Conn) {
+    const d = this.daily(c);
+    if (!d) return;
+    const st = this.stats(c.user.id);
+    st.dailyDay = d.today;
+    st.dailyStreak = d.streak;
+    this.send(c.ws, { t: "reward", why: "daily", streak: d.streak, gives: this.grant(c, d.gives) });
+    this.sendInv(c);
   }
 
   /** Market: sell items for coins, or buy seeds with coins. */
@@ -271,6 +336,7 @@ export class World {
       this.give(c, caught);
       if (caught.fish || caught.bigFish) this.add(c, "fish");
       this.spill(c, caught);
+      this.lucky(c, "fish");
     }
     this.broadcast({ t: "splash", id: c.user.id, x, y, caught });
     this.sendInv(c);
@@ -334,6 +400,7 @@ export class World {
       this.give(c, gives);
       this.spill(c, gives);
       this.add(c, "collect");
+      this.lucky(c, "collect");
       this.add(c, `collect:${a.kind}`);
       a.readyAt = null;
       if (canAfford(this.inventory(c.user.id), def.feed)) { // feed it again straight away
@@ -992,6 +1059,7 @@ export class World {
     this.give(c, opt.gives);
     this.add(c, opt.id);
     this.spill(c, opt.gives);
+    this.lucky(c, opt.id);
     if (opt.tile !== undefined) this.setTile(i, opt.tile, isBuilt(opt.tile) ? c.user.id : null);
     if (opt.crop !== undefined) this.setCrop(i, opt.crop ? { type: opt.crop, at: Date.now() } : null);
     // Tractor: sowing and harvesting is done on every matching tile around the figure at once.

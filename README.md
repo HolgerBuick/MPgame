@@ -12,7 +12,7 @@ npm run dev:client     # client on http://localhost:5173 (proxies to :3000)
 
 Or one process: `npm run build && npm start`, then open http://localhost:3000.
 
-Tests: `npm test` (rules, fishing, orders, animals, recipes, weather, levels, path-finding, sounds, time of day, tile pictures; `node:test` + `tsx`,
+Tests: `npm test` (rules, fishing, orders, animals, recipes, weather, levels, rewards, path-finding, sounds, time of day, tile pictures; `node:test` + `tsx`,
 in `tests/`). `npm run typecheck` checks all three packages.
 
 Open two browser tabs, log in with different names, create a world in one, and join with its code in the other.
@@ -100,6 +100,16 @@ Everything is done by tapping, there is no tool to pick:
   quarter of them rainy. Rain darkens the light, draws streaks and ripples, and fish bite more often.
 - **Levels ⭐:** experience comes from what you do (`XP` table and `levelOf` in shared; storing things gives none). The
   level shows next to the name and in the top bar; ☰ shows the progress to the next one.
+- **Rewards 🎁:** every goal (`GOALS` in shared, texts in `i18n.ts` in the same order) has a reward: the goal
+  banner turns green when it is done, a tap collects it. Every level brings coins (every 5th also gold,
+  `levelReward`). A daily gift waits once a day (`DAILY_GIFTS`, bigger for every day in a row, the 7th brings gold).
+  Gathering now and then brings a ✨ lucky find (`rollLucky`). The server sends `reward` / `daily`; the client shows a
+  celebration card with confetti. Things that don't fit in the backpack come as coins.
+- **Feel:** what you get flies from the figure into the top bar, whose numbers count up; experience shows as a thin
+  bar under the top bar and "+3 ✨"; gathering quickly one thing after another makes a combo (sounds rise in pitch);
+  ripe crops twinkle. „✨ Ready“ (top left) counts ripe crops and full animals nearby and collects the nearest on a tap.
+- **Clarity:** the market has tabs (sell with orders · buy · animals · vehicles), the help in ☰ folds out by topic,
+  and up to three short messages stack above the bottom bar.
 - **Sell everything 💰:** one button in the market sells all produce and food at once.
 - **Map 🗺 and emotes:** the "Karte" button shows the whole world (`client/src/minimap.ts`) with players, markets,
   my storehouses and vehicles; tap to walk or fly there. 😊 (top right) shows a speech bubble over the figure for
