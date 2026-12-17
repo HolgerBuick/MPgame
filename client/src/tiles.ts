@@ -39,6 +39,8 @@ const F = {
   flak: take(1),
 };
 const FRAMES = next;
+/** How many pictures the "tiles" texture holds. */
+export const FRAME_COUNT = FRAMES;
 const ROWS = Math.ceil(FRAMES / COLS);
 
 /** Where frame f sits in the "tiles" texture (top-left pixel of the tile itself). */

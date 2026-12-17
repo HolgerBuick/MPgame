@@ -59,6 +59,15 @@
     #goal { pointer-events: auto; background: #1d3557eb; border-radius: 10px; padding: 7px 10px; font-size: 14px; max-width: 440px; cursor: pointer; }
     #goalHow { font-size: 13px; opacity: 0.9; margin-top: 3px; line-height: 1.35; }
     #goal.small #goalHow { display: none; }
+    #side { align-self: flex-end; display: flex; gap: 6px; align-items: flex-start; }
+    #side button { pointer-events: auto; border: 0; background: #000b; color: #fff; border-radius: 22px; width: 44px; height: 44px; font-size: 22px; }
+    #emotes { pointer-events: auto; display: grid; grid-template-columns: repeat(4, 40px); gap: 4px; background: #000b; border-radius: 14px; padding: 6px; }
+    #emotes button { width: 40px; height: 40px; font-size: 22px; background: transparent; border-radius: 10px; }
+    #emotes button:active { background: #fff3; }
+    #mapCanvas { width: 100%; border-radius: 8px; display: block; cursor: crosshair; image-rendering: pixelated; }
+    .line.order { background: #2a3a24; border-radius: 8px; padding: 6px; border-bottom: 0; margin-bottom: 4px; }
+    .line button.deliver { background: #3fae5a; }
+    .line button.deliver:disabled { background: #2b3444; }
 
     #bottom { position: fixed; left: 0; right: 0; bottom: 0; padding: 8px; padding-bottom: max(8px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
     #bottom > * { pointer-events: auto; width: 100%; max-width: 520px; }
@@ -190,6 +199,7 @@
       <button id="centerBtn" class="hidden" data-i18n-title="centerTitle">📍</button>
     </div>
     <div id="goal" class="hidden"><div id="goalTitle"></div><div id="goalHow"></div></div>
+    <div id="side"><div id="emotes" class="hidden"></div><button id="emoteBtn" data-i18n-title="emotes">😊</button></div>
   </div>
   <div id="bottom" class="hidden">
     <div id="toast" class="hidden"></div>
@@ -210,6 +220,7 @@
       <button id="bagBtn">🎒 <span data-i18n="backpack"></span></button>
       <button id="marketBtn">🏪 <span data-i18n="market"></span></button>
       <button id="storeBtn">🏚 <span data-i18n="storeNav"></span></button>
+      <button id="mapBtn">🗺 <span data-i18n="map"></span></button>
     </nav>
   </div>
   <script type="module" src="/src/main.ts"></script>

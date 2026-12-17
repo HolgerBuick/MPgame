@@ -3,7 +3,7 @@ import {
   AREA_ACTIONS, CRAFTS, DRIVE_UNDER, CROPS, INTEREST_RADIUS, ITEMS, TRACTOR_SPEED, MAX_PLAYERS_PER_WORLD, MAX_STACK, PLAYER_SPEED, START_ITEMS,
   TICK_RATE, TILE, WORLD_H, WORLD_W, actionsAt, canAfford, inReach, isBuilt, isItem, isSolid, planRoute, findPath,
   HEAL_EVERY_MS, HOME, PLANE_SPEED, PLANE_HP, ROCKET_RANGE, ROCKET_HIT, FLAK_RANGE, FLAK_EVERY_MS, FLAK_HIT, capacityOf, VEHICLES, VEHICLE_ROOM, type ParkedVehicle, type VehicleKind, RAM_EVERY_MS, RAM_HP, STORE_SIZE, fits, loadOf, takesRoom,
-  type FailReason, type Notice, type ActionOption,
+  type FailReason, type Notice, type ActionOption, type Order, EMOTES, FISH_REST_MS, ORDER_COUNT, makeOrder, rollCatch,
   type ClientMsg, type Crop, type CropState, type Inventory, type ItemId, type PlayerState, type ServerMsg, type Stats, type Tile,
 } from "@mpgame/shared";
 import type { SavedWorld } from "./store.js";
@@ -32,6 +32,8 @@ interface Conn {
   hitched: boolean;
   /** last time this tractor rammed something */
   ramAt: number;
+  /** last emote (so nobody can flood the others with bubbles) */
+  emoteAt?: number;
 }
 
 const HALF = 0.3; // player collision half-size in tiles
@@ -43,6 +45,8 @@ export class World {
   dirty = false;
   private tick = 0;
   private timer: NodeJS.Timeout | null = null;
+  /** water tiles fished lately: tile index -> when (nothing bites there for a while) */
+  private fished = new Map<number, number>();
 
   constructor(public data: SavedWorld, private onEmpty: (w: World) => void) {}
 
@@ -86,6 +90,7 @@ export class World {
     delete this.data.notices[user.id]; // told now
     this.checkVehicles(this.conns.get(user.id)!);
     this.send(ws, { t: "vehicles", list: this.vehicleList() });
+    this.send(ws, { t: "orders", list: this.orders() });
     if (!this.timer) this.timer = setInterval(() => this.step(1 / TICK_RATE), 1000 / TICK_RATE);
     return true;
   }
@@ -144,6 +149,12 @@ export class World {
       this.shoot(c, msg.at);
     } else if (msg.t === "craft") {
       this.craft(c, msg.item);
+    } else if (msg.t === "deliver") {
+      this.deliver(c, msg.id);
+    } else if (msg.t === "emote") {
+      if (!(EMOTES as readonly string[]).includes(msg.e) || Date.now() - (c.emoteAt ?? 0) < 800) return;
+      c.emoteAt = Date.now();
+      this.broadcast({ t: "emote", id: c.user.id, e: msg.e });
     } else if (msg.t === "sell" || msg.t === "buy") {
       this.trade(c, msg.t, msg.item, msg.n);
     }
@@ -199,6 +210,54 @@ export class World {
       if (isVehicle(item)) { this.add(c, item); this.newVehicle(c, item); }
     }
     this.sendInv(c);
+  }
+
+  /** The market orders of this world (made up when missing). */
+  private orders(): Order[] {
+    const d = this.data;
+    d.orders ??= [];
+    d.nextOrder ??= 1;
+    while (d.orders.length < ORDER_COUNT) {
+      d.orders.push(makeOrder(d.nextOrder++, Math.random, d.orders.map((o) => o.item)));
+      this.dirty = true;
+    }
+    return d.orders;
+  }
+
+  /** Hand in an order at the market: the items go, the reward comes, and a new order takes its place. */
+  private deliver(c: Conn, id: unknown) {
+    const list = this.orders();
+    const k = list.findIndex((o) => o.id === id);
+    if (k < 0) return this.send(c.ws, { t: "orders", list }); // someone else was quicker
+    const o = list[k];
+    if (c.flying) return this.fail(c, "flying");
+    if (!this.nearMarket(c)) return this.fail(c, "farFromMarket");
+    if (this.count(c, o.item) < o.n) return this.fail(c, "cantAfford");
+    this.take(c, { [o.item]: o.n });
+    this.give(c, { coins: o.reward });
+    this.add(c, "order");
+    list.splice(k, 1, makeOrder(this.data.nextOrder!++, Math.random, list.map((x) => x.item)));
+    this.dirty = true;
+    this.sendInv(c);
+    this.broadcast({ t: "orders", list, done: { who: c.user.id, name: c.user.name, order: o } });
+  }
+
+  /** Casting a line from the shore: something bites (or not); a tile fished lately stays quiet for a while. */
+  private fish(c: Conn, x: number, y: number) {
+    const i = y * WORLD_W + x, now = Date.now();
+    const rested = now - (this.fished.get(i) ?? 0) >= FISH_REST_MS;
+    this.fished.set(i, now);
+    if (this.fished.size > 2000) for (const [j, at] of this.fished) if (now - at > FISH_REST_MS) this.fished.delete(j);
+    const caught = rested ? rollCatch(Math.random) : null;
+    this.add(c, "cast");
+    if (caught) {
+      this.give(c, caught);
+      if (caught.fish || caught.bigFish) this.add(c, "fish");
+      this.spill(c, caught);
+    }
+    this.broadcast({ t: "splash", id: c.user.id, x, y, caught });
+    this.sendInv(c);
+    return null;
   }
 
   /** Trading and the workshop only work standing next to a market. */
@@ -778,8 +837,10 @@ export class World {
     const owner = this.data.builtBy[i];
     if (owner && owner !== c.user.id) return "notYours"; // only the builder may change what they built
     if (!canAfford(this.inventory(c.user.id), opt.cost)) return "cantAfford";
+    if (opt.needs && !this.count(c, opt.needs)) return "needRod";
     if (!this.fits(c, opt.gives, opt.cost) && !this.spillRoom(c, loadOf(opt.gives) - loadOf(opt.cost))) return "full";
     if (opt.tile !== undefined && isSolid(opt.tile) && this.someoneOn(x, y)) return "inTheWay";
+    if (opt.id === "fish") return this.fish(c, x, y);
 
     this.take(c, opt.cost);
     this.give(c, opt.gives);
@@ -879,7 +940,7 @@ export class World {
   private reportAct(c: Conn, r: FailReason | "gone" | null) {
     if (!r || r === "gone") return; // "gone": the tile changed meanwhile, nothing to tell
     this.fail(c, r);
-    if (r === "cantAfford" || r === "full" || r === "flying") c.queue = []; // the rest would fail the same way
+    if (r === "cantAfford" || r === "full" || r === "flying" || r === "needRod") c.queue = []; // the rest would fail the same way
   }
 
   private endRoute(c: Conn, reason: "arrived" | "blocked" | "noPath" | "cancelled") {

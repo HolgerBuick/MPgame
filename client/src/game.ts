@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import {
   CROPS, ITEMS, RAM_HP, REACH, TAP_ACTIONS, TILE, TILES, WORLD_H, WORLD_W, actionsAt, canAfford, isSolid,
-  type ActionOption, type Notice, type ParkedVehicle, type VehicleKind, type ClientMsg, type Crop, type Inventory, type ItemId, type PlayerState, type ServerMsg, type Stats,
+  type ActionOption, type Notice, type Order, type ParkedVehicle, type VehicleKind, type ClientMsg, type Crop, type Inventory, type ItemId, type PlayerState, type ServerMsg, type Stats,
 } from "@mpgame/shared";
 import { Ambient } from "./ambient";
 import { SEA_COLOR, framePos, groundFrame, makeTileTexture, objectFrame } from "./tiles";
@@ -64,6 +64,12 @@ export interface GameHandle {
   store(i: number, item?: ItemId, n?: number, from?: VehicleKind): void;
   /** Standing next to tile index i. */
   near(i: number): boolean;
+  /** Hand in a market order. */
+  deliver(id: number): void;
+  /** Show a speech bubble over my figure. */
+  emote(e: string): void;
+  /** Everything the map needs: tiles, players, my vehicles and storehouses. */
+  mapInfo(): { tiles: number[]; me: { x: number; y: number } | null; players: { id: string; name: string; x: number; y: number; flying: boolean }[]; vehicles: ParkedVehicle[]; stores: number[] };
 }
 
 /** The tapped tile and what can be done there. */
@@ -102,6 +108,8 @@ interface Callbacks {
   onVehicles(): void;
   /** Things were moved for me (into a vehicle, the storehouse or the backpack). */
   onMoved(items: Inventory, into: VehicleKind | "store" | "bag" | "gone"): void;
+  /** The market orders changed (done: someone just delivered one). */
+  onOrders(list: Order[], done?: { who: string; name: string; order: Order }): void;
 }
 
 export function startGame(parent: HTMLElement, token: string, code: string, cb: Callbacks): GameHandle {
@@ -166,6 +174,8 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     plane: Phaser.GameObjects.Image; shadow: Phaser.GameObjects.Ellipse; trail: Phaser.GameObjects.Image;
     /** height in the air, 0 (on the ground) … 1 (cruising): eased, so take-off and landing can be seen */
     alt: number; heading: number;
+    /** an emote over its head, until when */
+    bubble?: Phaser.GameObjects.Container; bubbleUntil?: number;
   }>();
   let layer: Phaser.Tilemaps.TilemapLayer | null = null;
   let objLayer: Phaser.Tilemaps.TilemapLayer | null = null;
@@ -338,6 +348,13 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         movedAt = performance.now();
         play(movedSound(m.into));
         cb.onMoved(m.items, m.into);
+      } else if (m.t === "orders") {
+        cb.onOrders(m.list, m.done);
+        if (m.done?.who === you) play("fanfare");
+      } else if (m.t === "splash") {
+        this.splash(m.id, m.x, m.y, m.caught);
+      } else if (m.t === "emote") {
+        this.bubble(m.id, m.e);
       } else if (m.t === "shot") {
         this.rocket(m);
       } else if (m.t === "notice") {
@@ -389,7 +406,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
           e.target = p;
         }
         for (const [id, e] of players) {
-          if (!seen.has(id)) { e.sprite.destroy(); e.label.destroy(); e.ride.destroy(); e.plane.destroy(); e.shadow.destroy(); e.trail.destroy(); players.delete(id); }
+          if (!seen.has(id)) { e.sprite.destroy(); e.label.destroy(); e.bubble?.destroy(); e.ride.destroy(); e.plane.destroy(); e.shadow.destroy(); e.trail.destroy(); players.delete(id); }
         }
         const meNow = players.get(you)?.target;
         const rideNow: Ride = { flying: !!meNow?.flying, tractor: !!meNow?.tractor, trailer: !!meNow?.trailer };
@@ -453,6 +470,43 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
           }
         },
       });
+    }
+
+    /** Someone cast a line at tile (x, y): rings on the water, and what came out of it. */
+    splash(id: string, x: number, y: number, caught: Inventory | null) {
+      const cx = (x + 0.5) * T, cy = (y + 0.5) * T, p = players.get(id);
+      if (this.nearMe(y * WORLD_W + x)) play("splash");
+      if (p) { // the line from the figure to the float
+        const line = this.add.graphics().setDepth(2.5);
+        line.lineStyle(1, 0xffffff, 0.8).lineBetween(p.sprite.x + 6, p.sprite.y - T * 0.9, cx, cy);
+        this.tweens.add({ targets: line, alpha: 0, delay: 600, duration: 500, onComplete: () => line.destroy() });
+      }
+      for (let k = 0; k < 2; k++) {
+        const ring = this.add.ellipse(cx, cy, 8, 4).setStrokeStyle(2, 0xffffff, 0.9).setDepth(0.6);
+        this.tweens.add({ targets: ring, scaleX: 4, scaleY: 4, alpha: 0, delay: 250 + k * 250, duration: 900, onComplete: () => ring.destroy() });
+      }
+      const icon = caught ? Object.keys(caught).map((k) => ITEMS[k as ItemId].icon).join("") : "💧";
+      const fly = this.add.text(cx, cy, icon, { fontSize: caught ? "24px" : "16px" }).setOrigin(0.5).setDepth(6).setAlpha(0);
+      this.tweens.add({ targets: fly, y: cy - T * 1.2, alpha: { from: 1, to: caught ? 1 : 0 }, delay: 450, duration: 600, ease: "Back.easeOut",
+        onComplete: () => this.tweens.add({ targets: fly, alpha: 0, delay: 300, duration: 300, onComplete: () => fly.destroy() }) });
+      if (id === you && !caught) cb.onToast(t("noBite"));
+    }
+
+    /** A speech bubble with an emote over a player's head. */
+    bubble(id: string, e: string) {
+      const p = players.get(id);
+      if (!p) return;
+      if (Math.hypot(p.target.x - (players.get(you)?.target.x ?? 0), p.target.y - (players.get(you)?.target.y ?? 0)) < 16) play("pop");
+      p.bubble?.destroy();
+      const b = this.add.container(p.sprite.x, p.sprite.y - T * 1.9).setDepth(6.6);
+      const bg = this.add.graphics();
+      bg.fillStyle(0xffffff, 0.95).fillRoundedRect(-17, -15, 34, 28, 10).fillTriangle(-5, 12, 5, 12, 0, 19);
+      bg.lineStyle(1.5, 0x333333, 0.4).strokeRoundedRect(-17, -15, 34, 28, 10);
+      b.add([bg, this.add.text(0, -1, e, { fontSize: "18px" }).setOrigin(0.5)]);
+      b.setScale(0.2);
+      this.tweens.add({ targets: b, scale: 1, duration: 220, ease: "Back.easeOut" });
+      p.bubble = b;
+      p.bubbleUntil = performance.now() + 3000;
     }
 
     /** Tile index i is on screen near my figure (for sounds). */
@@ -566,7 +620,11 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       o.clear();
       if (me) { // the tiles the figure can work on right now: its own and the 8 around it
         const fx = Math.floor(me.target.x) - REACH, fy = Math.floor(me.target.y) - REACH, n = 2 * REACH + 1;
-        o.lineStyle(1, 0xffffff, 0.3).strokeRect(fx * T, fy * T, n * T, n * T);
+        // only the corners, softly: it shows the reach without boxing the figure in
+        const x0 = fx * T, y0 = fy * T, x1 = x0 + n * T, y1 = y0 + n * T, c = T * 0.35;
+        o.lineStyle(2, 0xffffff, 0.35).beginPath()
+          .moveTo(x0, y0 + c).lineTo(x0, y0).lineTo(x0 + c, y0).moveTo(x1 - c, y0).lineTo(x1, y0).lineTo(x1, y0 + c)
+          .moveTo(x1, y1 - c).lineTo(x1, y1).lineTo(x1 - c, y1).moveTo(x0 + c, y1).lineTo(x0, y1).lineTo(x0, y1 - c).strokePath();
       }
       if (selected) o.lineStyle(3, 0xffe066, 1).strokeRect(selected.x * T + 1, selected.y * T + 1, T - 2, T - 2);
       if (flash && now < flash.until) {
@@ -641,6 +699,10 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         e.shadow.setVisible(inAir).setPosition(e.sprite.x, e.sprite.y + 4).setScale(1 - 0.35 * h).setAlpha(0.6 + 0.4 * (1 - h));
         e.sprite.setVisible(!inAir);
         if (inAir) e.label.setY(e.sprite.y - T * (0.9 + 0.9 * h));
+        if (e.bubble) {
+          if (now > (e.bubbleUntil ?? 0)) { const b = e.bubble; e.bubble = undefined; this.tweens.add({ targets: b, alpha: 0, scale: 0.5, duration: 200, onComplete: () => b.destroy() }); }
+          else e.bubble.setPosition(e.label.x, e.label.y - T * 0.75);
+        }
       }
 
       // Send direction changes, at most 20 per second (a stop is always sent at once).
@@ -941,6 +1003,17 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     store(i, item, n, from) { send({ t: "store", i, item, n, from }); },
     near,
     setBottomInset(px) { bottomInset = px; },
+    deliver(id) { send({ t: "deliver", id }); },
+    emote(e) { send({ t: "emote", e }); },
+    mapInfo() {
+      const me = players.get(you)?.target;
+      const stores: number[] = [];
+      tiles.forEach((tl, i) => { if (tl === TILE.STORE && builtBy.get(i) === you) stores.push(i); });
+      return {
+        tiles, me: me ? { x: me.x, y: me.y } : null, stores, vehicles: parked.filter((v) => v.owner === you),
+        players: [...players.entries()].map(([id, p]) => ({ id, name: p.target.name, x: p.target.x, y: p.target.y, flying: !!p.target.flying })),
+      };
+    },
   };
 }
 

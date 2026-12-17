@@ -51,7 +51,7 @@ export function isSolid(tile: number): boolean {
 
 export type ItemId =
   | "coins" | "wood" | "stone" | "iron" | "seeds" | "carrotSeeds" | "pumpkinSeeds" | "sapling" | "wheat" | "carrot" | "pumpkin"
-  | "gold" | "tractor" | "plane" | "trailer" | "rocket";
+  | "gold" | "tractor" | "plane" | "trailer" | "rocket" | "rod" | "fish" | "bigFish";
 /** material: for building · seed: to sow/plant · produce: harvest, to sell · weapon: to shoot at planes */
 export type ItemKind = "money" | "material" | "seed" | "produce" | "tool" | "weapon";
 export interface ItemDef { icon: string; kind: ItemKind; sell?: number; buy?: number }
@@ -70,6 +70,9 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   plane: { icon: "✈️", kind: "tool", buy: 1500, sell: 750 },
   trailer: { icon: "🛞", kind: "tool", buy: 120, sell: 60 },
   rocket: { icon: "🚀", kind: "weapon", buy: 20 },
+  rod: { icon: "🎣", kind: "tool", buy: 25, sell: 10 },
+  fish: { icon: "🐟", kind: "produce", sell: 4 },
+  bigFish: { icon: "🐠", kind: "produce", sell: 15 },
   wheat: { icon: "🌾", kind: "produce", sell: 2 },
   carrot: { icon: "🥕", kind: "produce", sell: 6 },
   pumpkin: { icon: "🎃", kind: "produce", sell: 20 },
@@ -82,6 +85,7 @@ export const CRAFTS: Partial<Record<ItemId, Inventory>> = {
   tractor: { wood: 10, iron: 5 },
   plane: { wood: 20, iron: 20, gold: 10 },
   trailer: { wood: 8, iron: 4 },
+  rod: { wood: 3 },
 };
 /** Flying: fast, over water, fences and everything; you can't work while flying and only land where you can stand. */
 export const PLANE_SPEED = 12;
@@ -187,6 +191,8 @@ export interface ActionOption {
   gives: Inventory;
   tile?: number; // tile afterwards
   crop?: CropId | null; // crop afterwards (null = removed)
+  /** a tool that is needed (and kept), e.g. the fishing rod */
+  needs?: ItemId;
 }
 /** Actions a plain tap does straight away (no menu). */
 export const TAP_ACTIONS = new Set(["chop", "mine", "mineOre", "mineGold", "harvest"]);
@@ -221,11 +227,47 @@ export function actionsAt(
     for (const c of FIELD_CROPS) out.push({ id: `sow:${c}`, cost: { [CROPS[c].seed]: 1 }, gives: {}, crop: c });
     out.push({ id: "untill", cost: {}, gives: {}, tile: TILE.GRASS });
   }
+  // fishing from the shore: what bites is decided by the server (see FISHING); "gives" is the most it can be
+  if (tile === TILE.WATER) out.push({ id: "fish", cost: {}, gives: { fish: 1 }, needs: "rod" });
   if (tile === TILE.FENCE) out.push({ id: "build:gate", cost: { wood: 1 }, gives: {}, tile: TILE.GATE }); // fence wood is reused
   const built = BUILD_BY_TILE.get(tile);
   if (built && (tile !== TILE.STORE || opts.empty !== false)) out.push({ id: "remove", cost: {}, gives: built.cost, tile: built.on?.[0] ?? TILE.GRASS });
   return out;
 }
+
+// ---- Fishing ----
+/** What a cast brings (by chance), tried in order: the first whose chance hits. Nothing at all otherwise. */
+export const FISHING: { chance: number; gives: Inventory }[] = [
+  { chance: 0.04, gives: { coins: 15 } }, // an old purse
+  { chance: 0.1, gives: { bigFish: 1 } },
+  { chance: 0.6, gives: { fish: 1 } },
+];
+/** A water tile that was fished needs a while before something bites there again. */
+export const FISH_REST_MS = 20_000;
+export function rollCatch(rand: () => number): Inventory | null {
+  for (const f of FISHING) if (rand() < f.chance) return f.gives;
+  return null;
+}
+
+// ---- Market orders: everyone in the world sees the same three; whoever delivers first gets the reward ----
+export interface Order { id: number; item: ItemId; n: number; reward: number }
+export const ORDER_COUNT = 3;
+/** What the market may ask for, and how many (min, max). */
+export const ORDER_ITEMS: [ItemId, number, number][] = [
+  ["wood", 10, 30], ["stone", 10, 30], ["wheat", 8, 24], ["carrot", 5, 15], ["pumpkin", 2, 6],
+  ["iron", 3, 10], ["fish", 3, 8], ["gold", 1, 3], ["bigFish", 1, 2],
+];
+/** A new order: pays about twice what selling the items would bring, plus a bonus. */
+export function makeOrder(id: number, rand: () => number, avoid: ItemId[] = []): Order {
+  const pool = ORDER_ITEMS.filter(([it]) => !avoid.includes(it));
+  const [item, lo, hi] = pool[Math.floor(rand() * pool.length)] ?? ORDER_ITEMS[0];
+  const n = lo + Math.floor(rand() * (hi - lo + 1));
+  const reward = Math.round((ITEMS[item].sell ?? 1) * n * 2 + 10);
+  return { id, item, n, reward };
+}
+
+// ---- Emotes ----
+export const EMOTES = ["👋", "😊", "😂", "❤️", "👍", "😮", "😢", "🎉"] as const;
 
 // ---- Walking: path-finding on the tile grid (used by the server to walk players to a tapped spot) ----
 
@@ -366,7 +408,11 @@ export type ClientMsg =
   // throw away n of an item (a way out when the backpack is full)
   | { t: "drop"; item: ItemId; n: number }
   // fire a rocket at another player's plane
-  | { t: "shoot"; at: string };
+  | { t: "shoot"; at: string }
+  /** hand in a market order (standing at the market) */
+  | { t: "deliver"; id: number }
+  /** a speech bubble over my figure (one of EMOTES) */
+  | { t: "emote"; e: string };
 
 export interface CropState extends Crop {
   i: number; // tile index (y * WORLD_W + x)
@@ -375,7 +421,7 @@ export interface CropState extends Crop {
 /** Why an action could not be done. */
 export type FailReason =
   | "inTheWay" | "cantAfford" | "notYours" | "full" | "storeFull" | "notEmpty" | "farFromMarket" | "cantLand" | "flying"
-  | "tooFar" | "noRocket" | "vehicleFull" | "nothingToMove";
+  | "tooFar" | "noRocket" | "vehicleFull" | "nothingToMove" | "needRod";
 
 /** Something that happened to you (also while you were away). */
 export interface Notice { k: "rammed" | "broken" | "hit" | "shotDown"; who: string; tile: number; x: number; y: number; at: number }
@@ -409,4 +455,10 @@ export type ServerMsg =
   | { t: "moved"; items: Inventory; into: VehicleKind | "store" | "bag" | "gone" }
   /** a rocket (from a player or an anti-aircraft gun at x, y) flies at a plane; hit or not; down: it crashed */
   | { t: "shot"; x: number; y: number; tx: number; ty: number; at: string; hit: boolean; down: boolean }
+  /** the market orders (all of them); done: who just delivered which one */
+  | { t: "orders"; list: Order[]; done?: { who: string; name: string; order: Order } }
+  /** someone cast a line at tile (x, y); what they caught (null = nothing bit) */
+  | { t: "splash"; id: string; x: number; y: number; caught: Inventory | null }
+  /** a player shows an emote */
+  | { t: "emote"; id: string; e: string }
   | { t: "error"; message: string };

@@ -4,7 +4,8 @@
 export type Sfx =
   | "chop" | "mine" | "harvest" | "coins" | "build" | "remove" | "fail" | "ram" | "crash" | "alert" | "plane" | "pickup"
   | "takeoff" | "landing" | "launch" | "boom"
-  | "load" | "unload" | "store" | "toss" | "sow" | "till" | "getOn" | "getOff" | "hitch" | "buy";
+  | "load" | "unload" | "store" | "toss" | "sow" | "till" | "getOn" | "getOff" | "hitch" | "buy"
+  | "splash" | "pop" | "fanfare";
 
 let ctx: AudioContext | null = null;
 let muted = localStorage.getItem("muted") === "1";
@@ -106,6 +107,12 @@ export function play(s: Sfx) {
     case "hitch": tone(a, now, 1300, 900, 0.08, "square", 0.08); tone(a, now + 0.09, 900, 700, 0.12, "square", 0.06); break;
     // paying: coins dropping out
     case "buy": for (let k = 0; k < 2; k++) tone(a, now + k * 0.08, 1800 - k * 300, 1300 - k * 300, 0.09, "triangle", 0.1); break;
+    // the line whizzes out, the float plops into the water
+    case "splash": noise(a, now, 0.25, 2500, 0.7, 0.35); tone(a, now + 0.28, 900, 300, 0.12, "sine", 0.25); noise(a, now + 0.3, 0.2, 700, 1.4, 1); break;
+    // a speech bubble pops up
+    case "pop": tone(a, now, 500, 1100, 0.08, "sine", 0.2); break;
+    // an order delivered: a little tune
+    case "fanfare": [523, 659, 784, 1047].forEach((f, k) => tone(a, now + k * 0.11, f, f, k === 3 ? 0.3 : 0.12, "triangle", 0.18)); break;
   }
 }
 

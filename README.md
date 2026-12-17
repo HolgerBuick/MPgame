@@ -12,11 +12,14 @@ npm run dev:client     # client on http://localhost:5173 (proxies to :3000)
 
 Or one process: `npm run build && npm start`, then open http://localhost:3000.
 
+Tests: `npm test` (rules, fishing, orders, path-finding, sounds, time of day, tile pictures; `node:test` + `tsx`,
+in `tests/`). `npm run typecheck` checks all three packages.
+
 Open two browser tabs, log in with different names, create a world in one, and join with its code in the other.
 Controls (touch or mouse): tap a spot to walk there (the server walks the figure along a path, so network delay
 cannot make it overshoot), press on the figure and drag to steer,
-drag the landscape to look around (📍 recenters), pinch with two fingers (or mouse wheel) to zoom, out to the whole island. Tap a tile to use the selected hotbar item there; the figure
-walks into reach first. Keyboard: WASD / arrows. UI is German or English, by browser language.
+drag the landscape to look around (📍 recenters), pinch with two fingers (or mouse wheel) to zoom, out to the whole island. Tap a tile: trees, rocks and ripe crops are done at once, for anything
+else a bar shows what can be done there; the figure walks into reach first. Keyboard: WASD / arrows. UI is German or English, by browser language.
 
 ## Gameplay (the island)
 
@@ -79,6 +82,22 @@ Everything is done by tapping, there is no tool to pick:
 - **Sound 🔊:** made with the Web Audio API in `client/src/sfx.ts` (no files); can be switched off in ☰. Which event
   gets which sound is decided in one place, `client/src/soundRules.ts` (tiles, crops, backpack changes, things moved
   by the server's `moved` message — loading, unloading, storing, throwing away — and getting in/out of vehicles).
+- **Fishing 🎣:** a rod (market 25 coins, or 3 wood in the workshop) adds "Fish" to water tiles. The server rolls the
+  catch (`FISHING` in shared: mostly 🐟, sometimes 🐠, rarely an old purse, else nothing); a water tile fished lately
+  stays quiet for `FISH_REST_MS`. Everyone nearby sees the line, the rings on the water and what came out.
+- **Market orders 📜:** three orders per world (`makeOrder`, saved with the world), shown at the top of the market.
+  Whoever delivers first gets the reward (about twice the selling price); a new order takes its place and everybody
+  is told who delivered.
+- **Map 🗺 and emotes:** the "Karte" button shows the whole world (`client/src/minimap.ts`) with players, markets,
+  my storehouses and vehicles; tap to walk or fly there. 😊 (top right) shows a speech bubble over the figure for
+  everyone (`EMOTES`, rate-limited by the server).
+- **Landscape:** `client/src/tiles.ts` draws a texture atlas in code: grass variants with flowers, sand with a grassy
+  fringe, water with shallow edges and foam where it meets land, fences and walls that join their neighbours, and
+  objects with shadows on a second layer. The frame for each tile depends on its neighbours (`groundFrame`,
+  `objectFrame`).
+- **Atmosphere:** `client/src/ambient.ts` — a 24-minute day the same for everyone (`daytime.ts`), golden dusk and a
+  blue night (about a quarter of the time) with a lantern glow around every figure, drifting cloud shadows, glints on
+  the water, butterflies by day, fireflies at night and gulls over the sea.
 - Step-by-step goals at the top lead new players through all of this. ☰ has the invite code, help and "leave".
 
 All content is data in `shared/src/index.ts` (`ITEMS` with prices, `CROPS`, `BUILDS`, and `actionsAt` = the rules,
@@ -122,7 +141,7 @@ caches nothing, so updates appear at once; it only shows a "no connection" page 
 - **Scaling out:** with one server process, worlds live in that process. For many servers, add a router that assigns each world to one server (the world manager is the seam).
 - **Protocol** is JSON; move to a binary format when bandwidth matters.
 - Client does no prediction, only smoothing, so movement has a little latency.
-- No rate limiting yet.
+- Little rate limiting yet (emotes only).
 
 ## Try it from a phone with GitHub Codespaces
 

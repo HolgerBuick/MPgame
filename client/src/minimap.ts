@@ -1,0 +1,61 @@
+// The map of the whole world: every tile as a few pixels, with players, my vehicles, storehouses and markets.
+import { ITEMS, TILE, WORLD_H, WORLD_W, type ParkedVehicle } from "@mpgame/shared";
+
+/** Map colour of each tile type (by tile id). */
+const COLORS: Record<number, string> = {
+  [TILE.GRASS]: "#5fae4a", [TILE.WATER]: "#3b7fd9", [TILE.STONE]: "#9aa3ad", [TILE.SAND]: "#e6d39a", [TILE.TREE]: "#2f7a35",
+  [TILE.SOIL]: "#8a5a35", [TILE.FENCE]: "#6b4a2b", [TILE.FLOOR]: "#c99a5b", [TILE.SCARECROW]: "#d7b55a", [TILE.PATH]: "#c8c8c0",
+  [TILE.GATE]: "#6b4a2b", [TILE.ORE]: "#a0613d", [TILE.STORE]: "#c0392b", [TILE.MARKET]: "#ffffff", [TILE.WALL]: "#6f7680",
+  [TILE.GOLD]: "#f2c230", [TILE.BRIDGE]: "#a87a48", [TILE.FLAK]: "#4b5563",
+};
+
+export interface MapInfo {
+  tiles: number[];
+  me: { x: number; y: number } | null;
+  players: { id: string; name: string; x: number; y: number; flying: boolean }[];
+  vehicles: ParkedVehicle[];
+  stores: number[];
+}
+
+/** Draws the map into the canvas (its size decides the scale) and returns pixels per tile. */
+export function drawMap(canvas: HTMLCanvasElement, info: MapInfo, you: string | null) {
+  const dpr = window.devicePixelRatio || 1;
+  const cssW = canvas.clientWidth || 320;
+  const s = cssW / WORLD_W; // css pixels per tile
+  canvas.width = Math.round(cssW * dpr);
+  canvas.height = Math.round(WORLD_H * s * dpr);
+  canvas.style.height = `${WORLD_H * s}px`;
+  const g = canvas.getContext("2d")!;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.fillStyle = COLORS[TILE.WATER];
+  g.fillRect(0, 0, cssW, WORLD_H * s);
+  for (let y = 0; y < WORLD_H; y++) for (let x = 0; x < WORLD_W; x++) {
+    const tl = info.tiles[y * WORLD_W + x];
+    if (tl === TILE.WATER) continue;
+    g.fillStyle = COLORS[tl] ?? "#000";
+    g.fillRect(x * s, y * s, s + 0.5, s + 0.5);
+  }
+  const label = (txt: string, x: number, y: number, size: number) => {
+    g.font = `${size}px sans-serif`;
+    g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText(txt, x, y);
+  };
+  // markets and my storehouses as small pictures, so they can be found
+  info.tiles.forEach((tl, i) => { if (tl === TILE.MARKET) label("🏪", (i % WORLD_W + 0.5) * s, (Math.floor(i / WORLD_W) + 0.5) * s, 14); });
+  for (const i of info.stores) label("🏚", (i % WORLD_W + 0.5) * s, (Math.floor(i / WORLD_W) + 0.5) * s, 13);
+  for (const v of info.vehicles) label(ITEMS[v.kind].icon, v.x * s, v.y * s, 13);
+  // the players: others white, me yellow and a bit bigger, with names
+  for (const p of info.players) {
+    const mine = p.id === you;
+    g.beginPath();
+    g.arc(p.x * s, p.y * s, mine ? 5 : 4, 0, Math.PI * 2);
+    g.fillStyle = mine ? "#ffd34d" : "#ffffff";
+    g.fill();
+    g.lineWidth = 2; g.strokeStyle = "#000a"; g.stroke();
+    if (p.flying) label("✈️", p.x * s + 9, p.y * s - 8, 11);
+    g.font = "bold 11px sans-serif"; g.textAlign = "center"; g.textBaseline = "bottom";
+    g.lineWidth = 3; g.strokeStyle = "#000c"; g.strokeText(p.name, p.x * s, p.y * s - 6);
+    g.fillStyle = mine ? "#ffd34d" : "#fff"; g.fillText(p.name, p.x * s, p.y * s - 6);
+  }
+  return s;
+}

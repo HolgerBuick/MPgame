@@ -1,11 +1,13 @@
 import {
-  CRAFTS, CROPS, ITEMS, ITEM_IDS, PLANE_CARGO, TRAILER_SIZE, TILE, WORLD_W, canAfford, capacityOf, loadOf, takesRoom,
+  CRAFTS, CROPS, ITEMS, ITEM_IDS, PLANE_CARGO, TRAILER_SIZE, TILE, WORLD_H, WORLD_W, EMOTES, canAfford, capacityOf, loadOf, takesRoom,
   VEHICLES, VEHICLE_ROOM, STORE_SIZE,
-  type ActionOption, type Inventory, type ItemId, type Notice, type Stats, type VehicleKind,
+  type ActionOption, type Inventory, type ItemId, type Notice, type Order, type Stats, type VehicleKind,
 } from "@mpgame/shared";
 import { ApiError, api, type AdminUser, type AdminWorld, type Me } from "./api";
 import { startGame, type GameHandle, type Selection } from "./game";
 import { GOALS, actionName, itemName, lang, t, tileName, tr } from "./i18n";
+import { drawMap } from "./minimap";
+import { darkness, dayTime } from "./daytime";
 import { isMuted, play as sound, setMuted } from "./sfx";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -33,10 +35,12 @@ let tileIcons: string[] = [];
 let selection: Selection | null = null;
 /** The open bottom sheet (only one at a time; the action bar is closed while one is open). */
 let sheet: Sheet | null = null;
-type Sheet = "bag" | "market" | "menu" | "store";
+type Sheet = "bag" | "market" | "menu" | "store" | "map";
 /** The storehouse shown in the "store" sheet (tile index) and what is in it. */
 let storeAt = -1;
 let storeItems: Inventory = {};
+/** the market orders of this world */
+let orders: Order[] = [];
 
 type Screen = "login" | "lobby" | "game" | "password" | "admin";
 function setScreen(s: Screen) {
@@ -109,6 +113,11 @@ function play(code: string) {
     },
     onRide: () => { renderChips(); renderSheet(); renderActions(); },
     onVehicles: () => { if (sheet) renderSheet(); renderActions(); },
+    onOrders: (list, done) => {
+      orders = list;
+      if (done) toast(done.who === account?.id ? t("youDelivered", done.order.reward) : t("orderDone", done.name, `${done.order.n} ${ITEMS[done.order.item].icon}`, done.order.reward));
+      if (sheet === "market") renderSheet();
+    },
     onMoved: (items, into) => {
       const where = into === "store" ? "🏚" : into === "bag" ? "🎒" : into === "gone" ? "🗑" : ITEMS[into].icon;
       toast(`${list(items)} → ${where}`);
@@ -207,6 +216,7 @@ function actionIcon(o: ActionOption): string {
   const sow: Record<string, string> = { "sow:wheat": "🌾", "sow:carrot": "🥕", "sow:pumpkin": "🎃" };
   if (sow[o.id]) return sow[o.id];
   if (o.id === "plantTree") return "🌳";
+  if (o.id === "fish") return "🎣";
   if (o.id === "remove") return "🔨";
   if (o.id === "ram") return "💥";
   return o.tile !== undefined && tileIcons[o.tile] ? `<img src="${tileIcons[o.tile]}" alt="" />` : "❓";
@@ -218,6 +228,7 @@ function actionLines(o: ActionOption): string[] {
   if (crop) lines.push(`${t("grows")} ${duration(crop.growMs)}`);
   if (crop?.yields) lines.push(`→ ${list(crop.yields)}`);
   if (o.id === "remove") lines.push(`${list(o.gives)} ${t("back")}`);
+  if (o.id === "fish") lines.push("→ 🐟 / 🐠");
   return lines;
 }
 
@@ -243,12 +254,15 @@ function renderActions() {
   $<HTMLImageElement>("actionsIcon").src = tileIcons[sel.tile] ?? "";
   $("actionsTitle").textContent = tileName(sel.tile);
   $("actionList").replaceChildren(...sel.options.map((o) => {
-    const ok = canAfford(inv, o.cost);
+    const tool = !o.needs || have(o.needs) > 0;
+    const ok = canAfford(inv, o.cost) && tool;
     const b = el("button", ok ? "act" : "act no");
     const lines = actionLines(o);
-    if (!ok) lines[0] = `<span class="miss">${t("missing")}: ${list(missing(o.cost))}</span>`;
+    if (!tool) lines[0] = `<span class="miss">${t("needs")}: ${ITEMS[o.needs!].icon} ${itemName(o.needs!)}</span>`;
+    else if (!ok) lines[0] = `<span class="miss">${t("missing")}: ${list(missing(o.cost))}</span>`;
     b.innerHTML = `<span class="ic">${actionIcon(o)}</span><b>${actionName(o.id)}</b>${lines.map((l) => `<small>${l}</small>`).join("")}`;
     b.onclick = () => {
+      if (!tool) { toast(t("needRod")); return; }
       if (!ok) {
         const miss = missing(o.cost);
         const buyable = (Object.keys(miss) as ItemId[]).some((k) => ITEMS[k].buy);
@@ -377,7 +391,7 @@ function moveRows(parts: HTMLElement[], items: Inventory, allLabel: string, move
 
 function renderSheet() {
   show("sheet", !!sheet);
-  for (const [id, k] of [["bagBtn", "bag"], ["marketBtn", "market"], ["storeBtn", "store"]] as const) $(id).classList.toggle("on", sheet === k);
+  for (const [id, k] of [["bagBtn", "bag"], ["marketBtn", "market"], ["storeBtn", "store"], ["mapBtn", "map"]] as const) $(id).classList.toggle("on", sheet === k);
   if (!sheet) { updateInset(); return; }
   const parts: HTMLElement[] = [];
   const r = rideNow();
@@ -389,7 +403,7 @@ function renderSheet() {
       [t("materials"), ["coins", "wood", "stone", "iron", "gold"]],
       [t("seedsGroup"), ITEM_IDS.filter((k) => ITEMS[k].kind === "seed")],
       [t("produce"), ITEM_IDS.filter((k) => ITEMS[k].kind === "produce")],
-      [t("weapons"), ITEM_IDS.filter((k) => ITEMS[k].kind === "weapon")],
+      [t("weapons"), ["rod", ...ITEM_IDS.filter((k) => ITEMS[k].kind === "weapon")]],
     ];
     for (const [title, ids] of groups) {
       parts.push(el("h4", "", title));
@@ -398,6 +412,7 @@ function renderSheet() {
         const extra = crop?.yields ? `${t("grows")} ${duration(crop.growMs)} → ${list(crop.yields)}`
           : crop ? `${t("grows")} ${duration(crop.growMs)}`
           : k === "rocket" ? t("rocketInfo")
+          : k === "rod" ? t("rodInfo")
           : k === "gold" ? `${t("goldInfo")} · ${t("sell")}: ${ITEMS[k].sell} 🪙`
           : k === "iron" ? `${t("ironInfo")} · ${t("sell")}: ${ITEMS[k].sell} 🪙`
           : ITEMS[k].sell ? `${t("sell")}: ${ITEMS[k].sell} 🪙 ${t("each")}` : "";
@@ -428,6 +443,15 @@ function renderSheet() {
     const here = !!game?.nearMarket();
     const mi = game?.nearestMarket() ?? -1;
     placeHead(parts, here, mi % WORLD_W, Math.floor(mi / WORLD_W));
+    // the orders everyone in this world can deliver (they pay more than selling)
+    if (orders.length) {
+      parts.push(el("h4", "", `📜 ${t("orders")}`), el("p", "", t("ordersHint")));
+      for (const o of orders) {
+        const row = itemLine(o.item, t("orderLine", o.reward, have(o.item), o.n), [btn(t("deliver"), () => game?.deliver(o.id), !here || have(o.item) < o.n, "deliver")], o.n);
+        row.classList.add("order");
+        parts.push(row);
+      }
+    }
     parts.push(el("h4", "", t("sellFromBag")));
     const sellable = ITEM_IDS.filter((k) => ITEMS[k].sell && takesRoom(k) && have(k) > 0);
     if (!sellable.length) parts.push(el("p", "", t("nothingToSell")));
@@ -450,7 +474,7 @@ function renderSheet() {
     }
     // vehicles: buy with coins, or build them in the workshop from materials; sell them back
     parts.push(el("h4", "", `${t("vehicles")} · 🔧 ${t("workshop")}`), el("p", "", t("vehiclesHint")));
-    for (const k of VEHICLES) {
+    for (const k of [...VEHICLES, "rod"] as const) {
       const price = ITEMS[k].buy!, cost = CRAFTS[k] ?? {};
       if (have(k)) {
         parts.push(itemLine(k, `${t("owned")} · ${vehicleInfo(k)}`, [btn(t("sellFor", ITEMS[k].sell!), () => game?.sell(k, 1), !here)]));
@@ -484,6 +508,19 @@ function renderSheet() {
         moveRows(parts, v.cargo, t("all"), (k, n) => game?.store(storeAt, k, n, v.kind), here, () => STORE_SIZE - loadOf(storeItems));
       }
     }
+  } else if (sheet === "map") {
+    $("sheetTitle").textContent = `🗺 ${t("map")} · ${world.name}`;
+    parts.push(el("p", "", t(r.flying ? "mapFly" : "mapHint")));
+    const canvas = document.createElement("canvas");
+    canvas.id = "mapCanvas";
+    canvas.onclick = (e) => {
+      const box = canvas.getBoundingClientRect(), s = box.width / WORLD_W;
+      const x = Math.floor((e.clientX - box.left) / s), y = Math.floor((e.clientY - box.top) / s);
+      if (x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H) return;
+      game?.walkTo(x, y);
+      closeSheet();
+    };
+    parts.push(canvas);
   } else {
     $("sheetTitle").textContent = `☰ ${world.name || t("menu")}`;
     parts.push(el("p", "", t("invite")), el("div", "code", world.code || "…"));
@@ -493,9 +530,33 @@ function renderSheet() {
     parts.push(el("p", "", `${t("version")}: ${built.toLocaleString(lang)}`));
   }
   $("sheetBody").replaceChildren(...parts);
+  if (sheet === "map") redrawMap();
   updateInset();
 }
-function vehicleInfo(k: VehicleKind) {
+function redrawMap() {
+  const c = document.getElementById("mapCanvas") as HTMLCanvasElement | null;
+  if (c && game) drawMap(c, game.mapInfo(), account?.id ?? null);
+}
+setInterval(() => { if (sheet === "map") redrawMap(); }, 500); // players move
+
+// ---- Emotes: a speech bubble over my figure ----
+$("emotes").replaceChildren(...EMOTES.map((e) => {
+  const b = el("button", "", e);
+  b.onclick = () => { game?.emote(e); show("emotes", false); };
+  return b;
+}));
+$("emoteBtn").onclick = () => show("emotes", $("emotes").classList.contains("hidden"));
+
+// ---- Morning and nightfall are told once ----
+let wasDark: boolean | null = null;
+setInterval(() => {
+  if (!game) { wasDark = null; return; }
+  const dark = darkness(dayTime(Date.now())) > 0.5;
+  if (wasDark !== null && dark !== wasDark) toast(t(dark ? "evening" : "morning"));
+  wasDark = dark;
+}, 5000);
+function vehicleInfo(k: VehicleKind | "rod") {
+  if (k === "rod") return t("rodInfo");
   return k === "plane" ? t("planeInfo", PLANE_CARGO) : k === "trailer" ? t("trailerInfo", TRAILER_SIZE) : t("tractorInfo");
 }
 
@@ -515,6 +576,7 @@ $("chips").onclick = () => openSheet("bag");
 $("bagBtn").onclick = () => openSheet("bag");
 $("marketBtn").onclick = () => openSheet("market");
 $("storeBtn").onclick = () => openSheet("store");
+$("mapBtn").onclick = () => openSheet("map");
 $("sheetClose").onclick = closeSheet;
 $("centerBtn").onclick = () => game?.recenter();
 
