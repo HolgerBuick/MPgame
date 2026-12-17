@@ -3,7 +3,8 @@ import {
   CROPS, ITEMS, RAM_HP, REACH, TAP_ACTIONS, TILE, TILES, WORLD_H, WORLD_W, actionsAt, canAfford, isSolid,
   type ActionOption, type Notice, type ParkedVehicle, type VehicleKind, type ClientMsg, type Crop, type Inventory, type ItemId, type PlayerState, type ServerMsg, type Stats,
 } from "@mpgame/shared";
-import { makeTileTexture } from "./tiles";
+import { Ambient } from "./ambient";
+import { SEA_COLOR, framePos, groundFrame, makeTileTexture, objectFrame } from "./tiles";
 import { FIGURE_SCALE, figureTexture, frameName, planeTexture, trailerTexture, type Facing } from "./figure";
 import { cropName, t } from "./i18n";
 import { engineLevel, engineOn, play } from "./sfx";
@@ -167,6 +168,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     alt: number; heading: number;
   }>();
   let layer: Phaser.Tilemaps.TilemapLayer | null = null;
+  let objLayer: Phaser.Tilemaps.TilemapLayer | null = null;
   let scene: MainScene | null = null;
   let closed = false;
 
@@ -177,6 +179,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     keys!: Record<string, Phaser.Input.Keyboard.Key>;
     overlay!: Phaser.GameObjects.Graphics;
     cropsG!: Phaser.GameObjects.Graphics;
+    ambient: Ambient | null = null;
 
     create() {
       // for automated UI tests: where a world point is on screen
@@ -185,7 +188,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       scene = this;
       makeTileTexture(this, T);
       cb.onTileIcons(tileIcons(this));
-      this.cameras.main.setBackgroundColor(0x2f6fd6); // open sea around the island (same as water tiles)
+      this.cameras.main.setBackgroundColor(SEA_COLOR); // open sea around the island (same as water tiles)
       this.keys = this.input.keyboard!.addKeys("W,A,S,D,UP,DOWN,LEFT,RIGHT") as Record<string, Phaser.Input.Keyboard.Key>;
       this.cropsG = this.add.graphics().setDepth(1);
       this.overlay = this.add.graphics().setDepth(5);
@@ -293,10 +296,18 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         damage.clear();
         for (const [i, h] of Object.entries(m.damage ?? {})) damage.set(Number(i), h);
         for (const n of m.notices ?? []) cb.onNotice(n, true);
-        const rows: number[][] = [];
-        for (let y = 0; y < WORLD_H; y++) rows.push(tiles.slice(y * WORLD_W, (y + 1) * WORLD_W));
-        const map = this.make.tilemap({ data: rows, tileWidth: T, tileHeight: T });
-        layer = map.createLayer(0, map.addTilesetImage("tiles", "tiles", T, T, 1, 2)!, 0, 0)!.setDepth(0);
+        // two layers: the ground (with shores and fringes) and what stands on it (trees, fences, buildings)
+        const ground: number[][] = [], objects: number[][] = [];
+        for (let y = 0; y < WORLD_H; y++) {
+          ground.push([]); objects.push([]);
+          for (let x = 0; x < WORLD_W; x++) { ground[y].push(groundFrame(tiles, x, y)); objects[y].push(objectFrame(tiles, x, y)); }
+        }
+        for (const l of [layer, objLayer]) l?.tilemap.destroy();
+        const gmap = this.make.tilemap({ data: ground, tileWidth: T, tileHeight: T });
+        layer = gmap.createLayer(0, gmap.addTilesetImage("tiles", "tiles", T, T, 1, 2)!, 0, 0)!.setDepth(0);
+        const omap = this.make.tilemap({ data: objects, tileWidth: T, tileHeight: T });
+        objLayer = omap.createLayer(0, omap.addTilesetImage("tiles", "tiles", T, T, 1, 2)!, 0, 0)!.setDepth(0.5);
+        if (!this.ambient) this.ambient = new Ambient(this, T, WORLD_W, WORLD_H, (x, y) => tiles[y * WORLD_W + x], serverNow);
         cb.onWorld(m.world.name, m.world.code);
         lastInv = m.inv;
         cb.onInv(m.inv, m.stats);
@@ -348,7 +359,14 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         }
         tiles[i] = m.tile;
         if (m.by) builtBy.set(m.y * WORLD_W + m.x, m.by); else builtBy.delete(m.y * WORLD_W + m.x);
-        layer?.putTileAt(m.tile, m.x, m.y);
+        // the tile and its neighbours (shores, fringes and fences depend on them)
+        for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const x = m.x + dx, y = m.y + dy;
+          if (x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H) continue;
+          layer?.putTileAt(groundFrame(tiles, x, y), x, y);
+          const o = objectFrame(tiles, x, y);
+          if (o >= 0) objLayer?.putTileAt(o, x, y); else objLayer?.removeTileAt(x, y);
+        }
         if (selected && selected.x === m.x && selected.y === m.y) select(m.x, m.y); // keep the action bar up to date
       } else if (m.t === "state") {
         const seen = new Set<string>();
@@ -516,6 +534,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       const now = performance.now();
       if (now >= nextCropDraw) { this.drawCrops(); nextCropDraw = now + 500; }
       const me = players.get(you);
+      this.ambient?.update(this.cameras.main, [...players.values()].map((p) => ({ x: p.sprite.x, y: p.sprite.y })));
 
       // Camera limits: the map plus a sea border; when zoomed out further than the map, keep the map centred.
       const cam = this.cameras.main;
@@ -847,7 +866,8 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     const ctx = c.getContext("2d")!;
     return TILES.map((tl) => {
       ctx.clearRect(0, 0, T, T);
-      ctx.drawImage(src, tl.id * (T + 2) + 1, 1, T, T, 0, 0, T, T);
+      const p = framePos(tl.id, T);
+      ctx.drawImage(src, p.x, p.y, T, T, 0, 0, T, T);
       return c.toDataURL();
     });
   }
