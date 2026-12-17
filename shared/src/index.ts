@@ -405,8 +405,8 @@ export type ServerMsg =
   | { t: "storage"; i: number; items: Inventory }
   /** where the vehicles stand that nobody sits in (all of them, sent whenever one moves) */
   | { t: "vehicles"; list: ParkedVehicle[] }
-  /** things moved for me: into a vehicle (the backpack was full), the storehouse, or the backpack */
-  | { t: "moved"; items: Inventory; into: VehicleKind | "store" | "bag" }
+  /** things moved for me: into a vehicle (the backpack was full), the storehouse, the backpack, or thrown away */
+  | { t: "moved"; items: Inventory; into: VehicleKind | "store" | "bag" | "gone" }
   /** a rocket (from a player or an anti-aircraft gun at x, y) flies at a plane; hit or not; down: it crashed */
   | { t: "shot"; x: number; y: number; tx: number; ty: number; at: string; hit: boolean; down: boolean }
   | { t: "error"; message: string };

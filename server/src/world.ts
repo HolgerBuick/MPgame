@@ -231,12 +231,14 @@ export class World {
           if (!cargo[item]) delete cargo[item];
           box[item] = (box[item] ?? 0) + m;
           this.add(c, "store", m);
+          this.moved(c, { [item]: m }, "store");
         } else {
           const m = Math.min(-count, box[item] ?? 0, VEHICLE_ROOM[from as VehicleKind] - loadOf(cargo));
           if (m < 1) return this.fail(c, "vehicleFull");
           box[item] = (box[item] ?? 0) - m;
           if (!box[item]) delete box[item];
           cargo[item] = (cargo[item] ?? 0) + m;
+          this.moved(c, { [item]: m }, from as VehicleKind);
         }
         this.sendVehicles();
       } else if (count > 0) {
@@ -245,6 +247,7 @@ export class World {
         this.take(c, { [item]: count });
         box[item] = (box[item] ?? 0) + count;
         this.add(c, "store", count);
+        this.moved(c, { [item]: count }, "store");
       } else {
         const m = Math.min(-count, box[item] ?? 0);
         if (!m) return;
@@ -252,6 +255,7 @@ export class World {
         box[item] = (box[item] ?? 0) - m;
         if (!box[item]) delete box[item];
         this.give(c, { [item]: m });
+        this.moved(c, { [item]: m }, "bag");
       }
       this.sendInv(c);
     }
@@ -266,7 +270,12 @@ export class World {
     const m = Math.min(Math.floor(Number(n)) || 0, this.count(c, item));
     if (m < 1) return;
     this.take(c, { [item]: m });
+    this.moved(c, { [item]: m }, "gone");
     this.sendInv(c);
+  }
+  /** Tells the player that things were moved for them (the client shows it and plays a sound). */
+  private moved(c: Conn, items: Inventory, into: VehicleKind | "store" | "bag" | "gone") {
+    this.send(c.ws, { t: "moved", items, into });
   }
 
   // ---- flying ----
@@ -464,7 +473,7 @@ export class World {
         moved[it] = m;
         over -= m;
       }
-      if (Object.keys(moved).length) this.send(c.ws, { t: "moved", items: moved, into: k });
+      if (Object.keys(moved).length) this.moved(c, moved, k);
       if (!Object.keys(cargo).length) delete v.cargo;
       if (over <= 0) break;
     }
@@ -493,7 +502,7 @@ export class World {
     }
     if (!Object.keys(cargo).length) delete v.cargo;
     if (!Object.keys(moved).length) return this.fail(c, dir === "in" ? (loadOf(inv) ? "vehicleFull" : "nothingToMove") : (loadOf(cargo) ? "full" : "nothingToMove"));
-    this.send(c.ws, { t: "moved", items: moved, into: dir === "in" ? kind : "bag" });
+    this.moved(c, moved, dir === "in" ? kind : "bag");
     this.sendVehicles();
     this.sendInv(c);
   }
@@ -525,7 +534,7 @@ export class World {
     const n = loadOf(moved);
     if (!n) return this.fail(c, loadOf(box) >= STORE_SIZE ? "storeFull" : "nothingToMove");
     this.add(c, "store", n);
-    this.send(c.ws, { t: "moved", items: moved, into: "store" });
+    this.moved(c, moved, "store");
     this.send(c.ws, { t: "storage", i: idx, items: { ...box } });
     this.sendVehicles();
     this.sendInv(c);
@@ -545,12 +554,14 @@ export class World {
       if (m < 1) return this.fail(c, this.count(c, item) < 1 ? "cantAfford" : "vehicleFull");
       this.take(c, { [item]: m });
       cargo[item] = (cargo[item] ?? 0) + m;
+      this.moved(c, { [item]: m }, kind);
     } else {
       const m = Math.min(-count, cargo[item] ?? 0, this.cap(c) - loadOf(this.inventory(c.user.id)));
       if (m < 1) return this.fail(c, "full");
       cargo[item] = (cargo[item] ?? 0) - m;
       if (!cargo[item]) delete cargo[item];
       this.give(c, { [item]: m });
+      this.moved(c, { [item]: m }, "bag");
     }
     if (!Object.keys(cargo).length) delete v.cargo;
     this.sendVehicles();

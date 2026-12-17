@@ -110,7 +110,7 @@ function play(code: string) {
     onRide: () => { renderChips(); renderSheet(); renderActions(); },
     onVehicles: () => { if (sheet) renderSheet(); renderActions(); },
     onMoved: (items, into) => {
-      const where = into === "store" ? "🏚" : into === "bag" ? "🎒" : ITEMS[into].icon;
+      const where = into === "store" ? "🏚" : into === "bag" ? "🎒" : into === "gone" ? "🗑" : ITEMS[into].icon;
       toast(`${list(items)} → ${where}`);
     },
   });

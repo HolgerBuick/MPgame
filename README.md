@@ -76,7 +76,9 @@ Everything is done by tapping, there is no tool to pick:
   free tile and the cargo that no longer fits falls out. Damage heals one hit a minute.
 - **Figure:** a farmer with a straw hat, drawn in code (`client/src/figure.ts`): front, back and both sides with
   4 walking frames each; shirt, trousers, skin and hair colours come from the player id, so everyone looks different.
-- **Sound 🔊:** made with the Web Audio API in `client/src/sfx.ts` (no files); can be switched off in ☰.
+- **Sound 🔊:** made with the Web Audio API in `client/src/sfx.ts` (no files); can be switched off in ☰. Which event
+  gets which sound is decided in one place, `client/src/soundRules.ts` (tiles, crops, backpack changes, things moved
+  by the server's `moved` message — loading, unloading, storing, throwing away — and getting in/out of vehicles).
 - Step-by-step goals at the top lead new players through all of this. ☰ has the invite code, help and "leave".
 
 All content is data in `shared/src/index.ts` (`ITEMS` with prices, `CROPS`, `BUILDS`, and `actionsAt` = the rules,

@@ -6,7 +6,8 @@ import {
 import { makeTileTexture } from "./tiles";
 import { FIGURE_SCALE, figureTexture, frameName, planeTexture, trailerTexture, type Facing } from "./figure";
 import { cropName, t } from "./i18n";
-import { engineLevel, engineOn, play, type Sfx } from "./sfx";
+import { engineLevel, engineOn, play } from "./sfx";
+import { cropSound, invSound, movedSound, rideSound, tileSound, type Ride } from "./soundRules";
 
 const T = 32; // pixels per tile on screen
 /** The figure's feet are a little below the middle of its tile. */
@@ -99,7 +100,7 @@ interface Callbacks {
   /** Where my vehicles stand changed (or what is loaded in them). */
   onVehicles(): void;
   /** Things were moved for me (into a vehicle, the storehouse or the backpack). */
-  onMoved(items: Inventory, into: VehicleKind | "store" | "bag"): void;
+  onMoved(items: Inventory, into: VehicleKind | "store" | "bag" | "gone"): void;
 }
 
 export function startGame(parent: HTMLElement, token: string, code: string, cb: Callbacks): GameHandle {
@@ -117,8 +118,10 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   const crops = new Map<number, Crop>();
   /** wooden buildings hit by a tractor: tile index -> hits */
   const damage = new Map<number, number>();
-  let wasFlying = false;
-  let rideKey = "";
+  /** what I sit in (to notice getting in and out) */
+  let ride: Ride = { flying: false, tractor: false, trailer: false };
+  /** when things were last moved for me (that sound replaces the backpack's) */
+  let movedAt = -1e9;
   let engineLoad = 0;
   /** vehicles nobody sits in, and what draws them */
   let parked: ParkedVehicle[] = [];
@@ -302,6 +305,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         lastInv = m.items;
         cb.onInv(m.items, m.stats);
       } else if (m.t === "crop") {
+        if (this.nearMe(m.i)) { const s = cropSound(crops.has(m.i), !!m.crop); if (s) play(s); }
         if (m.crop) crops.set(m.i, m.crop); else crops.delete(m.i);
         nextCropDraw = 0;
         if (selected && selected.y * WORLD_W + selected.x === m.i) select(selected.x, selected.y);
@@ -320,6 +324,8 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         }
         cb.onVehicles();
       } else if (m.t === "moved") {
+        movedAt = performance.now();
+        play(movedSound(m.into));
         cb.onMoved(m.items, m.into);
       } else if (m.t === "shot") {
         this.rocket(m);
@@ -337,9 +343,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       } else if (m.t === "tile") {
         const i = m.y * WORLD_W + m.x, before = tiles[i];
         if (this.nearMe(i)) { // sounds for what happens around me
-          const s: Sfx | null = RAM_HP[before] && m.tile === TILE.GRASS && damage.has(i) ? "crash"
-            : before === TILE.TREE ? "chop" : before === TILE.STONE || before === TILE.ORE || before === TILE.GOLD ? "mine"
-            : m.by ? "build" : TILES[before] && !isSolid(m.tile) && builtBy.has(i) ? "remove" : null;
+          const s = tileSound(before, m.tile, m.by, builtBy.has(i), damage.has(i));
           if (s) play(s);
         }
         tiles[i] = m.tile;
@@ -370,13 +374,12 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
           if (!seen.has(id)) { e.sprite.destroy(); e.label.destroy(); e.ride.destroy(); e.plane.destroy(); e.shadow.destroy(); e.trail.destroy(); players.delete(id); }
         }
         const meNow = players.get(you)?.target;
-        if (meNow && !!meNow.flying !== wasFlying) {
-          wasFlying = !!meNow.flying;
-          if (wasFlying) { deselect(); play("takeoff"); } else if (performance.now() > crashedAt + 2000) play("landing");
-        }
-        const key = meNow ? `${!!meNow.flying}${!!meNow.tractor}${!!meNow.trailer}` : "";
-        if (meNow && key !== rideKey) {
-          rideKey = key;
+        const rideNow: Ride = { flying: !!meNow?.flying, tractor: !!meNow?.tractor, trailer: !!meNow?.trailer };
+        if (meNow && (rideNow.flying !== ride.flying || rideNow.tractor !== ride.tractor || rideNow.trailer !== ride.trailer)) {
+          const s = rideSound(ride, rideNow, performance.now() < crashedAt + 2000);
+          if (s) play(s);
+          if (rideNow.flying && !ride.flying) deselect();
+          ride = rideNow;
           engineOn(meNow.flying ? "plane" : meNow.tractor ? "tractor" : null);
           cb.onRide();
         }
@@ -451,10 +454,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       }
       if (!parts.length) return;
       const gained = parts.some((p) => p.startsWith("+"));
-      const produce = (Object.keys(ITEMS) as ItemId[]).some((k) => ITEMS[k].kind === "produce" && (after[k] ?? 0) > (before[k] ?? 0));
-      if ((after.coins ?? 0) > (before.coins ?? 0)) play("coins");
-      else if (produce) play("harvest");
-      else if (gained) play("pickup");
+      if (performance.now() > movedAt + 600) { const s = invSound(before, after); if (s) play(s); } // a move has its own sound
       const txt = this.add.text(me.sprite.x, me.sprite.y - T * 1.7, parts.join("  "), {
         fontSize: "16px", color: gained ? "#fff" : "#ffd0d0", stroke: "#000", strokeThickness: 4,
       }).setOrigin(0.5).setDepth(6);
