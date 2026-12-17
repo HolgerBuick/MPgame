@@ -4,7 +4,7 @@
 //   – butterflies over the meadows by day, fireflies at night, gulls over the sea
 //   – at night a warm lantern glow around every figure
 import Phaser from "phaser";
-import { TILE } from "@mpgame/shared";
+import { TILE, isRaining } from "@mpgame/shared";
 import { darkness, dayTime, tintAt } from "./daytime";
 export { darkness, dayTime } from "./daytime";
 
@@ -21,11 +21,16 @@ export class Ambient {
   private flyers: Flyer[] = [];
   private clouds: Cloud[] = [];
   private last = 0;
+  /** how hard it rains, 0…1 (eased, so rain comes and goes softly) */
+  private rain = 0;
+  private drops: Phaser.GameObjects.Graphics;
+  private ripples: { x: number; y: number; born: number }[] = [];
 
   constructor(private scene: Phaser.Scene, private T: number, private w: number, private h: number,
     private tileAt: (x: number, y: number) => number, private clock: () => number) {
     this.fx = scene.add.graphics().setDepth(0.45); // on the ground and water, under trees and figures
     this.air = scene.add.graphics().setDepth(6.5); // butterflies and gulls, above figures
+    this.drops = scene.add.graphics().setDepth(8.9);
     this.tint = scene.add.rectangle(0, 0, 10, 10, 0xffffff).setOrigin(0).setDepth(9).setBlendMode(Phaser.BlendModes.MULTIPLY);
     if (!scene.textures.exists("glow")) {
       const c = scene.textures.createCanvas("glow", 128, 128)!;
@@ -50,6 +55,33 @@ export class Ambient {
     }
   }
 
+  /** Rain: slanted streaks over the view and rings on the water. */
+  private drawRain(view: Phaser.Geom.Rectangle, now: number) {
+    const g = this.drops;
+    g.clear();
+    if (this.rain <= 0) return;
+    const n = Math.round(Math.min(220, (view.width * view.height) / 3000) * this.rain);
+    const fall = 900, len = 14; // pixels per second, streak length
+    g.lineStyle(1.2, 0xdfe9f5, 0.55);
+    for (let k = 0; k < n; k++) {
+      // each drop has a fixed place in a repeating sheet that slides down: no objects to keep
+      const seedX = (k * 7919) % 1000 / 1000, seedY = (k * 104729) % 1000 / 1000, speed = 0.8 + ((k * 31) % 10) / 25;
+      const y = view.y + ((seedY * view.height + (now / 1000) * fall * speed) % (view.height + 40)) - 20;
+      const x = view.x + ((seedX * view.width + (y - view.y) * 0.25) % view.width);
+      g.lineBetween(x, y, x - len * 0.25, y - len);
+    }
+    // rings where drops hit the water
+    if (Math.random() < this.rain * 0.9) {
+      const T = this.T, x = view.x + Math.random() * view.width, y = view.y + Math.random() * view.height;
+      if (this.tileAt(Math.floor(x / T), Math.floor(y / T)) === TILE.WATER) this.ripples.push({ x, y, born: now });
+    }
+    this.ripples = this.ripples.filter((r) => now - r.born < 700);
+    for (const r of this.ripples) {
+      const k = (now - r.born) / 700;
+      g.lineStyle(1, 0xffffff, 0.5 * (1 - k)).strokeEllipse(r.x, r.y, 3 + k * 12, 1.5 + k * 6);
+    }
+  }
+
   /** Called every frame. `lights`: world positions (pixels) that glow at night. */
   update(cam: Phaser.Cameras.Scene2D.Camera, lights: { x: number; y: number }[]) {
     const now = performance.now();
@@ -60,8 +92,17 @@ export class Ambient {
     const t = fixed ?? dayTime(this.clock()), dark = darkness(t);
 
     // day and night: the whole view is multiplied with a colour
-    this.tint.setPosition(view.x - 4, view.y - 4).setSize(view.width + 8, view.height + 8).setFillStyle(tintAt(t));
-    this.tint.setVisible(dark > 0);
+    const forced = (window as unknown as { __rain?: boolean }).__rain; // test hook
+    const raining = forced ?? isRaining(this.clock());
+    this.rain += ((raining ? 1 : 0) - this.rain) * Math.min(1, dt * 0.5);
+    if (this.rain < 0.01) this.rain = raining ? 0.01 : 0;
+    // rain makes the light grey and a little darker: multiply both colours
+    const day = tintAt(t), wet = this.rain * 0.28;
+    const ch = (c: number, sh: number) => Math.round(((c >> sh) & 255) * (1 - wet * (sh === 0 ? 0.6 : 1)));
+    const col = (ch(day, 16) << 16) | (ch(day, 8) << 8) | ch(day, 0);
+    this.tint.setPosition(view.x - 4, view.y - 4).setSize(view.width + 8, view.height + 8).setFillStyle(col);
+    this.tint.setVisible(dark > 0 || this.rain > 0);
+    this.drawRain(view, now);
     let n = 0;
     if (dark > 0.2) {
       for (const l of lights) {
@@ -109,7 +150,7 @@ export class Ambient {
         if (dark > 0.5 || Math.random() < 0.7) continue; // fewer gulls, none at night
         const a = Math.random() * Math.PI * 2;
         this.flyers.push({ x: (x + 0.5) * T, y: (y + 0.5) * T, vx: Math.cos(a) * 40, vy: Math.sin(a) * 40, phase: Math.random() * 6, color: 0xffffff, until: life, kind: "gull" });
-      } else if (tile === TILE.GRASS || tile === TILE.SOIL) {
+      } else if ((tile === TILE.GRASS || tile === TILE.SOIL) && this.rain < 0.3) {
         const night = dark > 0.5;
         const colors = [0xffe14d, 0xff8fc8, 0xffffff, 0x9ad0ff, 0xffa64d];
         this.flyers.push({

@@ -1,9 +1,10 @@
 import Phaser from "phaser";
 import {
   CROPS, ITEMS, RAM_HP, REACH, TAP_ACTIONS, TILE, TILES, WORLD_H, WORLD_W, actionsAt, canAfford, isSolid,
-  type ActionOption, type Notice, type Order, type ParkedVehicle, type VehicleKind, type ClientMsg, type Crop, type Inventory, type ItemId, type PlayerState, type ServerMsg, type Stats,
+  type ActionOption, type Notice, type Order, type Animal, type AnimalKind, type RecipeId, ANIMALS, type ParkedVehicle, type VehicleKind, type ClientMsg, type Crop, type Inventory, type ItemId, type PlayerState, type ServerMsg, type Stats,
 } from "@mpgame/shared";
 import { Ambient } from "./ambient";
+import { animalTexture } from "./animals";
 import { SEA_COLOR, framePos, groundFrame, makeTileTexture, objectFrame } from "./tiles";
 import { FIGURE_SCALE, figureTexture, frameName, planeTexture, trailerTexture, type Facing } from "./figure";
 import { cropName, t } from "./i18n";
@@ -68,8 +69,17 @@ export interface GameHandle {
   deliver(id: number): void;
   /** Show a speech bubble over my figure. */
   emote(e: string): void;
+  /** My animal: feed, collect, follow me, stay, sell. */
+  animal(id: number, what: "feed" | "collect" | "follow" | "stay" | "sell"): void;
+  buyAnimal(kind: AnimalKind): void;
+  /** Cook in my kitchen at tile index i (walks there first). */
+  cook(i: number, recipe: RecipeId): void;
+  /** My animals. */
+  myAnimals(): Animal[];
+  /** Server time (ms), for ripeness and readiness. */
+  now(): number;
   /** Everything the map needs: tiles, players, my vehicles and storehouses. */
-  mapInfo(): { tiles: number[]; me: { x: number; y: number } | null; players: { id: string; name: string; x: number; y: number; flying: boolean }[]; vehicles: ParkedVehicle[]; stores: number[] };
+  mapInfo(): { tiles: number[]; me: { x: number; y: number } | null; players: { id: string; name: string; x: number; y: number; flying: boolean }[]; vehicles: ParkedVehicle[]; stores: number[]; animals: Animal[] };
 }
 
 /** The tapped tile and what can be done there. */
@@ -83,6 +93,10 @@ export interface Selection {
   vehicle?: ParkedVehicle;
   /** one of my storehouses was tapped (tile index): store everything, or open it */
   store?: number;
+  /** one of my animals was tapped: feed, collect, follow, stay, sell */
+  animal?: Animal;
+  /** my kitchen was tapped (tile index): cook */
+  kitchen?: number;
 }
 
 interface Callbacks {
@@ -136,6 +150,9 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   let parked: ParkedVehicle[] = [];
   let parkedObjs: Phaser.GameObjects.GameObject[] = [];
   let crashedAt = -1e9;
+  /** the animals of the world, with what draws them */
+  type AnimalView = { a: Animal; sprite: Phaser.GameObjects.Sprite; badge: Phaser.GameObjects.Text; badgeText: string; walkT: number; left: boolean };
+  const animals = new Map<number, AnimalView>();
   let timeOffset = 0; // server time minus local time
   let flash: { x: number; y: number; until: number; ok: boolean } | null = null;
   let nextCropDraw = 0;
@@ -182,6 +199,8 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   let scene: MainScene | null = null;
   let closed = false;
 
+  (window as unknown as { __animals: unknown }).__animals = () => [...animals.values()].map((e) => ({ id: e.a.id, kind: e.a.kind, x: e.sprite.x / T, y: e.sprite.y / T })); // test hook
+  const this_pet = (e: { a: Animal; sprite: Phaser.GameObjects.Sprite }) => scene?.pet(e);
   const send = (m: ClientMsg) => ws?.readyState === WebSocket.OPEN && ws.send(JSON.stringify(m));
   const serverNow = () => Date.now() + timeOffset;
 
@@ -273,8 +292,9 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
           if (press.painting && following) { const me = players.get(you); if (me) this.cameras.main.startFollow(me.sprite, true, 0.15, 0.15); }
           const wasTap = !press.panning && !press.painting && performance.now() - press.t < 600;
           const tile = press.tile; // not where the finger is lifted: the map may have moved meanwhile
+          const at = this.cameras.main.getWorldPoint(press.x, press.y);
           press = null;
-          if (wasTap) { lastTapAt = performance.now(); onTap(tile.x, tile.y); }
+          if (wasTap) { lastTapAt = performance.now(); onTap(tile.x, tile.y, at.x / T, at.y / T); }
         }
       };
       this.input.on("pointerup", release);
@@ -351,6 +371,10 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       } else if (m.t === "orders") {
         cb.onOrders(m.list, m.done);
         if (m.done?.who === you) play("fanfare");
+      } else if (m.t === "animals") {
+        this.setAnimals(m.list);
+      } else if (m.t === "cooked") {
+        this.cooked(m.i);
       } else if (m.t === "splash") {
         this.splash(m.id, m.x, m.y, m.caught);
       } else if (m.t === "emote") {
@@ -403,6 +427,8 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
             players.set(p.id, e);
             if (mine) this.cameras.main.startFollow(sprite, true, 0.15, 0.15);
           }
+          const label = p.level ? `${p.name} ⭐${p.level}` : p.name;
+          if (e.label.text !== label) e.label.setText(label);
           e.target = p;
         }
         for (const [id, e] of players) {
@@ -490,6 +516,66 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       this.tweens.add({ targets: fly, y: cy - T * 1.2, alpha: { from: 1, to: caught ? 1 : 0 }, delay: 450, duration: 600, ease: "Back.easeOut",
         onComplete: () => this.tweens.add({ targets: fly, alpha: 0, delay: 300, duration: 300, onComplete: () => fly.destroy() }) });
       if (id === you && !caught) cb.onToast(t("noBite"));
+    }
+
+    /** The animals changed: new ones appear, sold ones go, the others walk to where they are now. */
+    setAnimals(list: Animal[]) {
+      const seen = new Set<number>();
+      for (const a of list) {
+        seen.add(a.id);
+        let e = animals.get(a.id);
+        if (!e) {
+          const sprite = this.add.sprite(a.x * T, a.y * T, animalTexture(this, a.kind), "0")
+            .setOrigin(0.5, 0.9).setScale(a.kind === "chicken" ? 0.55 : 0.75).setDepth(1.95);
+          const badge = this.add.text(a.x * T, a.y * T - T, "", { fontSize: "16px" }).setOrigin(0.5).setDepth(3);
+          e = { a, sprite, badge, badgeText: "", walkT: 0, left: true };
+          animals.set(a.id, e);
+        }
+        e.a = a;
+      }
+      for (const [id, e] of animals) if (!seen.has(id)) { e.sprite.destroy(); e.badge.destroy(); animals.delete(id); }
+      if (selected?.animal) {
+        const a = animals.get(selected.animal.id)?.a;
+        if (a) { selected = { ...selected, animal: a }; cb.onSelect(selected); } else deselect();
+      }
+    }
+    /** Every frame: animals walk smoothly to their place; mine show what they need or have. */
+    drawAnimals(dt: number) {
+      const now = serverNow();
+      for (const e of animals.values()) {
+        const tx = e.a.x * T, ty = e.a.y * T, dx = tx - e.sprite.x, dy = ty - e.sprite.y;
+        const moving = Math.hypot(dx, dy) > 0.5;
+        if (Math.abs(dx) > 0.5) e.left = dx < 0;
+        e.sprite.x += dx * Math.min(1, dt * 6);
+        e.sprite.y += dy * Math.min(1, dt * 6);
+        e.walkT = moving ? e.walkT + dt : 0;
+        e.sprite.setFrame(moving && Math.floor(e.walkT * 6) % 2 ? "1" : "0").setFlipX(!e.left);
+        let text = "";
+        if (e.a.owner === you) {
+          if (e.a.readyAt === null) text = "🌾";
+          else if (now >= e.a.readyAt) text = ITEMS[ANIMALS[e.a.kind].product].icon;
+        }
+        if (text !== e.badgeText) { e.badgeText = text; e.badge.setText(text).setAlpha(text === "🌾" ? 0.6 : 1).setFontSize(text === "🌾" ? 12 : 18); }
+        const bob = text && text !== "🌾" ? Math.sin(performance.now() / 250) * 2 : 0;
+        e.badge.setPosition(e.sprite.x, e.sprite.y - T * (e.a.kind === "cow" ? 1.15 : 0.95) + bob);
+      }
+    }
+    /** Smoke from a chimney: something was cooked. */
+    cooked(i: number) {
+      const x = (i % WORLD_W) * T + 25, y = Math.floor(i / WORLD_W) * T + 2;
+      if (this.nearMe(i)) play("cook");
+      for (let k = 0; k < 5; k++) {
+        const puff = this.add.circle(x, y, 4, 0xeeeeee, 0.8).setDepth(6);
+        this.tweens.add({ targets: puff, y: y - 30 - k * 6, x: x + (k % 2 ? 6 : -4), scale: 2.5, alpha: 0, delay: k * 150, duration: 1300, onComplete: () => puff.destroy() });
+      }
+    }
+    /** Petting an animal: little hearts and its voice. */
+    pet(e: { a: Animal; sprite: Phaser.GameObjects.Sprite }) {
+      play(e.a.kind === "chicken" ? "cluck" : e.a.kind === "sheep" ? "baa" : "moo");
+      for (let k = 0; k < 3; k++) {
+        const h = this.add.text(e.sprite.x + (k - 1) * 8, e.sprite.y - T * 0.6, "❤️", { fontSize: "12px" }).setOrigin(0.5).setDepth(6);
+        this.tweens.add({ targets: h, y: h.y - T, alpha: 0, delay: k * 120, duration: 900, onComplete: () => h.destroy() });
+      }
     }
 
     /** A speech bubble with an emote over a player's head. */
@@ -588,6 +674,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       const now = performance.now();
       if (now >= nextCropDraw) { this.drawCrops(); nextCropDraw = now + 500; }
       const me = players.get(you);
+      this.drawAnimals(this.game.loop.delta / 1000);
       this.ambient?.update(this.cameras.main, [...players.values()].map((p) => ({ x: p.sprite.x, y: p.sprite.y })));
 
       // Camera limits: the map plus a sea border; when zoomed out further than the map, keep the map centred.
@@ -810,7 +897,8 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
    * Tap on tile (x, y). Trees, rocks and ripe crops: walk there and do it straight away.
    * Anything else: walk there and show what can be done on that tile in the action bar.
    */
-  function onTap(x: number, y: number) {
+  /** (fx, fy): exactly where the finger was, in tiles (for things that stand between tiles, like animals). */
+  function onTap(x: number, y: number, fx = x + 0.5, fy = y + 0.5) {
     const me = players.get(you);
     if (!me || x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H) return;
     const i = y * WORLD_W + x;
@@ -827,6 +915,28 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       if (tiles[i] === TILE.MARKET) cb.onOpen("market", i);
       else if (tiles[i] === TILE.STORE && builtBy.get(i) === you) selectStore(x, y); // lands beside it: then "store everything"
       else deselect();
+      return;
+    }
+    // an animal: mine gets its buttons (feed, collect…), anyone's can be petted
+    if (!armed) {
+      let best: AnimalView | null = null, bestD = 0.75;
+      for (const e of animals.values()) {
+        // the animal's body: a little above where it stands (its feet)
+        const d = Math.hypot(e.sprite.x / T - fx, e.sprite.y / T - (e.a.kind === "chicken" ? 0.25 : 0.4) - fy);
+        if (d < bestD) { best = e; bestD = d; }
+      }
+      if (best) {
+        flash = { x, y, until: performance.now() + 300, ok: true };
+        this_pet(best);
+        if (best.a.owner === you) { selected = { x, y, tile: tiles[i], options: [], animal: best.a }; cb.onSelect(selected); }
+        return;
+      }
+    }
+    // my kitchen: the recipes
+    if (!armed && tiles[i] === TILE.KITCHEN && builtBy.get(i) === you) {
+      flash = { x, y, until: performance.now() + 300, ok: true };
+      selected = { x, y, tile: tiles[i], options: optionsAt(i), kitchen: i };
+      cb.onSelect(selected);
       return;
     }
     // one of my vehicles: go there and open it (its load; get in)
@@ -1004,6 +1114,11 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     near,
     setBottomInset(px) { bottomInset = px; },
     deliver(id) { send({ t: "deliver", id }); },
+    animal(id, what) { send({ t: "animal", id, do: what }); },
+    buyAnimal(kind) { send({ t: "buyAnimal", kind }); },
+    cook(i, recipe) { send({ t: "cook", i, recipe }); },
+    myAnimals: () => [...animals.values()].map((e) => e.a).filter((a) => a.owner === you),
+    now: () => serverNow(),
     emote(e) { send({ t: "emote", e }); },
     mapInfo() {
       const me = players.get(you)?.target;
@@ -1011,6 +1126,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       tiles.forEach((tl, i) => { if (tl === TILE.STORE && builtBy.get(i) === you) stores.push(i); });
       return {
         tiles, me: me ? { x: me.x, y: me.y } : null, stores, vehicles: parked.filter((v) => v.owner === you),
+        animals: [...animals.values()].map((e) => e.a).filter((a) => a.owner === you),
         players: [...players.entries()].map(([id, p]) => ({ id, name: p.target.name, x: p.target.x, y: p.target.y, flying: !!p.target.flying })),
       };
     },

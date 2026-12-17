@@ -67,11 +67,15 @@
     #hud { position: fixed; top: 0; left: 0; right: 0; padding: 8px; padding-top: max(8px, env(safe-area-inset-top)); display: flex; flex-direction: column; gap: 6px; align-items: flex-start; pointer-events: none; }
     #top { display: flex; gap: 6px; align-items: stretch; width: 100%; }
     #top button { pointer-events: auto; background: #000b; color: #fff; border: 0; border-radius: 10px; font-size: 16px; min-height: 40px; padding: 0 12px; }
-    #chips { display: flex; gap: 12px; align-items: center; }
+    #chips { display: flex; gap: 9px; align-items: center; }
     #centerBtn { margin-left: auto; }
     #flyBtn { margin-left: auto; font-size: 15px; white-space: nowrap; }
     #flyBtn + #centerBtn { margin-left: 0; }
     #cLoad.full { color: #ff8a80; font-weight: bold; }
+    #cLevel { color: #ffd34d; font-weight: 700; }
+    .xpBar { position: relative; height: 22px; background: #1f2631; border-radius: 11px; overflow: hidden; margin: 4px 0 10px; }
+    .xpBar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #f2b632, #ffd34d); }
+    .xpBar span { position: relative; display: block; text-align: center; font-size: 12.5px; line-height: 22px; color: #fff; text-shadow: 0 1px 2px #000; }
     .note { background: #2d3b2a; border-radius: 8px; padding: 8px 10px; }
     .note.warn { background: #4a3520; }
     #goal { pointer-events: auto; background: #1d3557eb; border-radius: 10px; padding: 7px 10px; font-size: 14px; max-width: 440px; cursor: pointer; }
@@ -214,7 +218,7 @@
   <div id="hud" class="hidden">
     <div id="top">
       <button id="menuBtn" data-i18n-title="menu">☰</button>
-      <button id="chips" data-i18n-title="backpack"><span id="cCoins">🪙 0</span><span id="cWood">🪵 0</span><span id="cStone">🪨 0</span><span id="cLoad">🎒 0/40</span></button>
+      <button id="chips" data-i18n-title="backpack"><span id="cLevel">⭐1</span><span id="cCoins">🪙 0</span><span id="cWood">🪵 0</span><span id="cStone">🪨 0</span><span id="cLoad">🎒 0/40</span></button>
       <button id="flyBtn" class="hidden"></button>
       <button id="centerBtn" class="hidden" data-i18n-title="centerTitle">📍</button>
     </div>

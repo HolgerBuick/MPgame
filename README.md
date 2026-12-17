@@ -12,7 +12,7 @@ npm run dev:client     # client on http://localhost:5173 (proxies to :3000)
 
 Or one process: `npm run build && npm start`, then open http://localhost:3000.
 
-Tests: `npm test` (rules, fishing, orders, path-finding, sounds, time of day, tile pictures; `node:test` + `tsx`,
+Tests: `npm test` (rules, fishing, orders, animals, recipes, weather, levels, path-finding, sounds, time of day, tile pictures; `node:test` + `tsx`,
 in `tests/`). `npm run typecheck` checks all three packages.
 
 Open two browser tabs, log in with different names, create a world in one, and join with its code in the other.
@@ -88,6 +88,19 @@ Everything is done by tapping, there is no tool to pick:
 - **Market orders 📜:** three orders per world (`makeOrder`, saved with the world), shown at the top of the market.
   Whoever delivers first gets the reward (about twice the selling price); a new order takes its place and everybody
   is told who delivered.
+- **Animals 🐔🐑🐄:** bought at the market (`ANIMALS` in shared: price, product, how often, what they eat). A new
+  animal follows its owner; "stay here" makes it graze within `ANIMAL_ROAM` tiles of that spot (fences keep it in).
+  Fed with wheat it gives eggs, wool or milk after a while; collecting feeds it again if there is wheat in the
+  backpack. Tapping an animal pets it (hearts and a sound) and, if it's mine, opens its bar; a badge shows when it is
+  hungry or ready. Animals are saved with the world and move on the server (`stepAnimals`); others can't use them.
+  Drawn in code in `client/src/animals.ts`.
+- **Kitchen 🍳:** a building (`BUILDS.kitchen`); tapping my own kitchen shows the recipes (`RECIPES`): bread, fish
+  soup, cheese and pumpkin pie, each worth clearly more than its ingredients. Smoke rises when someone cooks.
+- **Weather 🌧:** `isRaining(now)` in shared, the same for everyone without any messages: 5-minute slots, about a
+  quarter of them rainy. Rain darkens the light, draws streaks and ripples, and fish bite more often.
+- **Levels ⭐:** experience comes from what you do (`XP` table and `levelOf` in shared; storing things gives none). The
+  level shows next to the name and in the top bar; ☰ shows the progress to the next one.
+- **Sell everything 💰:** one button in the market sells all produce and food at once.
 - **Map 🗺 and emotes:** the "Karte" button shows the whole world (`client/src/minimap.ts`) with players, markets,
   my storehouses and vehicles; tap to walk or fly there. 😊 (top right) shows a speech bubble over the figure for
   everyone (`EMOTES`, rate-limited by the server).
@@ -100,7 +113,7 @@ Everything is done by tapping, there is no tool to pick:
   the water, butterflies by day, fireflies at night and gulls over the sea.
 - Step-by-step goals at the top lead new players through all of this. ☰ has the invite code, help and "leave".
 
-All content is data in `shared/src/index.ts` (`ITEMS` with prices, `CROPS`, `BUILDS`, and `actionsAt` = the rules,
+All content is data in `shared/src/index.ts` (`ITEMS` with prices, `CROPS`, `BUILDS`, `ANIMALS`, `RECIPES`, and `actionsAt` = the rules,
 used by both server and client). Tile graphics: `client/src/tiles.ts`. Texts and goals: `client/src/i18n.ts`.
 Old saves are converted on load (`server/src/manager.ts`, `migrate`).
 

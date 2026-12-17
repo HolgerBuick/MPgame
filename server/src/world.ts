@@ -4,6 +4,7 @@ import {
   TICK_RATE, TILE, WORLD_H, WORLD_W, actionsAt, canAfford, inReach, isBuilt, isItem, isSolid, planRoute, findPath,
   HEAL_EVERY_MS, HOME, PLANE_SPEED, PLANE_HP, ROCKET_RANGE, ROCKET_HIT, FLAK_RANGE, FLAK_EVERY_MS, FLAK_HIT, capacityOf, VEHICLES, VEHICLE_ROOM, type ParkedVehicle, type VehicleKind, RAM_EVERY_MS, RAM_HP, STORE_SIZE, fits, loadOf, takesRoom,
   type FailReason, type Notice, type ActionOption, type Order, EMOTES, FISH_REST_MS, ORDER_COUNT, makeOrder, rollCatch,
+  ANIMALS, ANIMAL_KINDS, ANIMAL_ROAM, MAX_ANIMALS, RECIPES, isRaining, levelOf, type Animal, type AnimalKind, type RecipeId,
   type ClientMsg, type Crop, type CropState, type Inventory, type ItemId, type PlayerState, type ServerMsg, type Stats, type Tile,
 } from "@mpgame/shared";
 import type { SavedWorld } from "./store.js";
@@ -34,6 +35,8 @@ interface Conn {
   ramAt: number;
   /** last emote (so nobody can flood the others with bubbles) */
   emoteAt?: number;
+  /** experience level (shown over the figure) */
+  level?: number;
 }
 
 const HALF = 0.3; // player collision half-size in tiles
@@ -47,6 +50,11 @@ export class World {
   private timer: NodeJS.Timeout | null = null;
   /** water tiles fished lately: tile index -> when (nothing bites there for a while) */
   private fished = new Map<number, number>();
+  /** where each staying animal is walking to, and how long it stands still (not saved) */
+  private roam = new Map<number, { x: number; y: number; until: number }>();
+  /** animals that keep still while their owner walks up to them: id -> until when */
+  private held = new Map<number, number>();
+  private animalsMoved = false;
 
   constructor(public data: SavedWorld, private onEmpty: (w: World) => void) {}
 
@@ -91,6 +99,8 @@ export class World {
     this.checkVehicles(this.conns.get(user.id)!);
     this.send(ws, { t: "vehicles", list: this.vehicleList() });
     this.send(ws, { t: "orders", list: this.orders() });
+    this.send(ws, { t: "animals", list: this.animals() });
+    this.conns.get(user.id)!.level = levelOf(this.stats(user.id)).level;
     if (!this.timer) this.timer = setInterval(() => this.step(1 / TICK_RATE), 1000 / TICK_RATE);
     return true;
   }
@@ -155,6 +165,12 @@ export class World {
       if (!(EMOTES as readonly string[]).includes(msg.e) || Date.now() - (c.emoteAt ?? 0) < 800) return;
       c.emoteAt = Date.now();
       this.broadcast({ t: "emote", id: c.user.id, e: msg.e });
+    } else if (msg.t === "buyAnimal") {
+      this.buyAnimal(c, msg.kind);
+    } else if (msg.t === "animal") {
+      this.animalCmd(c, Number(msg.id), msg.do);
+    } else if (msg.t === "cook") {
+      this.cook(c, msg.i, msg.recipe);
     } else if (msg.t === "sell" || msg.t === "buy") {
       this.trade(c, msg.t, msg.item, msg.n);
     }
@@ -182,6 +198,7 @@ export class World {
   }
   private sendInv(c: Conn) {
     this.dirty = true;
+    c.level = levelOf(this.stats(c.user.id)).level;
     this.send(c.ws, { t: "inv", items: { ...this.inventory(c.user.id) }, stats: { ...this.stats(c.user.id) } });
   }
 
@@ -248,7 +265,7 @@ export class World {
     const rested = now - (this.fished.get(i) ?? 0) >= FISH_REST_MS;
     this.fished.set(i, now);
     if (this.fished.size > 2000) for (const [j, at] of this.fished) if (now - at > FISH_REST_MS) this.fished.delete(j);
-    const caught = rested ? rollCatch(Math.random) : null;
+    const caught = rested ? rollCatch(Math.random, isRaining(now) ? 0.2 : 0) : null; // fish bite better in the rain
     this.add(c, "cast");
     if (caught) {
       this.give(c, caught);
@@ -258,6 +275,135 @@ export class World {
     this.broadcast({ t: "splash", id: c.user.id, x, y, caught });
     this.sendInv(c);
     return null;
+  }
+
+  // ---- animals ----
+  private animals(): Animal[] { return (this.data.animals ??= []); }
+  private sendAnimals() { this.dirty = true; this.animalsMoved = false; this.broadcast({ t: "animals", list: this.animals() }); }
+
+  /** Buy an animal at the market: it walks behind me until I tell it to stay. */
+  private buyAnimal(c: Conn, kind: unknown) {
+    if (typeof kind !== "string" || !(ANIMAL_KINDS as string[]).includes(kind)) return;
+    const k = kind as AnimalKind, def = ANIMALS[k];
+    if (c.flying) return this.fail(c, "flying");
+    if (!this.nearMarket(c)) return this.fail(c, "farFromMarket");
+    if (this.animals().filter((a) => a.owner === c.user.id).length >= MAX_ANIMALS) return this.fail(c, "tooManyAnimals");
+    if (this.count(c, "coins") < def.buy) return this.fail(c, "cantAfford");
+    this.take(c, { coins: def.buy });
+    this.add(c, `buy:${k}`);
+    const id = (this.data.nextAnimal ??= 1);
+    this.data.nextAnimal++;
+    this.animals().push({ id, owner: c.user.id, kind: k, x: round(c.x + 0.7), y: round(c.y + 0.7), readyAt: null, follow: true });
+    this.sendInv(c);
+    this.sendAnimals();
+  }
+
+  /** My animal: feed, collect, follow me, stay here, or sell. Feeding and collecting walk there first. */
+  private animalCmd(c: Conn, id: number, what: unknown, retry = true) {
+    const a = this.animals().find((x) => x.id === id && x.owner === c.user.id);
+    if (!a) return;
+    const def = ANIMALS[a.kind];
+    if (what === "follow") { a.follow = true; delete a.hx; delete a.hy; return this.sendAnimals(); }
+    if (what === "stay") { a.follow = false; a.hx = Math.floor(a.x); a.hy = Math.floor(a.y); this.roam.delete(a.id); return this.sendAnimals(); }
+    if (what === "sell") {
+      this.data.animals = this.animals().filter((x) => x !== a);
+      this.give(c, { coins: def.sell });
+      this.add(c, "sell");
+      this.sendInv(c);
+      return this.sendAnimals();
+    }
+    if (what !== "feed" && what !== "collect") return;
+    const ax = Math.floor(a.x), ay = Math.floor(a.y);
+    if (!inReach(c.x, c.y, ax, ay) || c.flying) {
+      if (!retry) return this.fail(c, "tooFar");
+      this.held.set(a.id, Date.now() + 20_000); // it waits for me
+      return this.goNear(c, ax, ay, () => this.animalCmd(c, id, what, false)); // next to it is close enough
+    }
+    this.held.delete(a.id);
+    const now = Date.now();
+    if (what === "feed") {
+      if (a.readyAt !== null) return; // already fed
+      if (!canAfford(this.inventory(c.user.id), def.feed)) return this.fail(c, "needFeed");
+      this.take(c, def.feed);
+      a.readyAt = now + def.everyMs;
+      this.add(c, "feed");
+    } else {
+      if (a.readyAt === null || now < a.readyAt) return this.fail(c, "notReady");
+      const gives = { [def.product]: 1 } as Inventory;
+      if (!this.fits(c, gives) && !this.spillRoom(c, 1)) return this.fail(c, "full");
+      this.give(c, gives);
+      this.spill(c, gives);
+      this.add(c, "collect");
+      this.add(c, `collect:${a.kind}`);
+      a.readyAt = null;
+      if (canAfford(this.inventory(c.user.id), def.feed)) { // feed it again straight away
+        this.take(c, def.feed);
+        a.readyAt = now + def.everyMs;
+        this.add(c, "feed");
+      }
+    }
+    this.sendInv(c);
+    this.sendAnimals();
+  }
+
+  /** Animals walk: behind their owner, or slowly around the spot where they stay (never through fences). */
+  private stepAnimals(dt: number) {
+    const now = Date.now();
+    const free = (x: number, y: number) => x >= 0 && y >= 0 && x < WORLD_W && y < WORLD_H && !isSolid(this.data.tiles[y * WORLD_W + x]);
+    for (const a of this.animals()) {
+      if (a.follow) {
+        const o = this.conns.get(a.owner);
+        if (!o) continue;
+        const d = Math.hypot(o.x - a.x, o.y - a.y);
+        if (d > 25) { a.x = round(o.x + 0.8); a.y = round(o.y + 0.8); this.animalsMoved = true; continue; } // left far behind (a flight)
+        if (d <= 1.2) continue;
+        const v = Math.min(d - 1.2, Math.max(3, this.speed(o)) * (d > 3 ? 1.3 : 1) * dt);
+        a.x = round(a.x + ((o.x - a.x) / d) * v);
+        a.y = round(a.y + ((o.y - a.y) / d) * v);
+        this.animalsMoved = true;
+        continue;
+      }
+      if ((this.held.get(a.id) ?? 0) > now) continue;
+      let r = this.roam.get(a.id);
+      if (!r || (Math.abs(r.x - a.x) < 0.01 && Math.abs(r.y - a.y) < 0.01)) {
+        if (r && now < r.until) continue; // stands still a moment, grazing
+        // the next step: a free tile next to it, not too far from home
+        const cx = Math.floor(a.x), cy = Math.floor(a.y), hx = a.hx ?? cx, hy = a.hy ?? cy;
+        const options: [number, number][] = [];
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = cx + dx, ny = cy + dy;
+          if (free(nx, ny) && Math.abs(nx - hx) <= ANIMAL_ROAM && Math.abs(ny - hy) <= ANIMAL_ROAM) options.push([nx, ny]);
+        }
+        const pick = options[Math.floor(Math.random() * options.length)];
+        const pause = now + 1500 + Math.random() * 5000;
+        r = pick ? { x: pick[0] + 0.3 + Math.random() * 0.4, y: pick[1] + 0.3 + Math.random() * 0.4, until: pause } : { x: a.x, y: a.y, until: pause };
+        this.roam.set(a.id, r);
+      }
+      const d = Math.hypot(r.x - a.x, r.y - a.y), v = Math.min(d, 0.9 * dt);
+      if (d > 0) { a.x = round(a.x + ((r.x - a.x) / d) * v); a.y = round(a.y + ((r.y - a.y) / d) * v); this.animalsMoved = true; }
+    }
+    if (this.animalsMoved && this.tick % 10 === 0) this.sendAnimals();
+  }
+
+  // ---- cooking in my kitchen ----
+  private cook(c: Conn, i: unknown, recipe: unknown) {
+    const idx = Number(i);
+    if (!Number.isInteger(idx) || idx < 0 || idx >= WORLD_W * WORLD_H || this.data.tiles[idx] !== TILE.KITCHEN) return;
+    if (typeof recipe !== "string" || !Object.hasOwn(RECIPES, recipe)) return;
+    if (this.data.builtBy[idx] !== c.user.id) return this.fail(c, "notYours");
+    const kx = idx % WORLD_W, ky = Math.floor(idx / WORLD_W);
+    if (!inReach(c.x, c.y, kx, ky)) return this.goNear(c, kx, ky, () => this.cook(c, idx, recipe));
+    if (c.flying) return this.fail(c, "flying");
+    const r = RECIPES[recipe as RecipeId];
+    if (!canAfford(this.inventory(c.user.id), r.cost)) return this.fail(c, "cantAfford");
+    if (!this.fits(c, r.gives, r.cost) && !this.spillRoom(c, loadOf(r.gives) - loadOf(r.cost))) return this.fail(c, "full");
+    this.take(c, r.cost);
+    this.give(c, r.gives);
+    this.spill(c, r.gives);
+    this.add(c, "cook");
+    this.add(c, `cook:${recipe}`);
+    this.sendInv(c);
+    this.broadcast({ t: "cooked", i: idx, recipe: recipe as RecipeId });
   }
 
   /** Trading and the workshop only work standing next to a market. */
@@ -499,7 +645,7 @@ export class World {
     c.queue = [];
     this.sendQueue(c);
     const path = planRoute(this.data.tiles, { x: Math.floor(c.x), y: Math.floor(c.y) }, x, y, !onto, (i) => this.passable(c.user.id, i));
-    if (!path) return this.endRoute(c, "noPath");
+        if (!path) return this.endRoute(c, "noPath");
     c.route = { path: [{ x: Math.floor(c.x), y: Math.floor(c.y) }, ...path], idx: 0, act: false, then };
     c.dx = c.dy = 0;
   }
@@ -1018,6 +1164,7 @@ export class World {
     this.tick++;
     if (this.tick % TICK_RATE === 0) { this.growTrees(); this.heal(); }
     if (this.tick % 5 === 0) this.flak();
+    this.stepAnimals(dt);
     for (const c of this.conns.values()) {
       if (c.route) this.walkRoute(c, dt);
       else {
@@ -1040,6 +1187,7 @@ export class World {
     // Area of interest: each client only gets players near them.
     const all: PlayerState[] = [...this.conns.values()].map((c) => ({
       id: c.user.id, name: c.user.name, x: round(c.x), y: round(c.y), ...(c.driving ? { tractor: true } : {}), ...(c.driving && c.hitched ? { trailer: true } : {}), ...(c.flying ? { flying: true } : {}),
+      ...(c.level && c.level > 1 ? { level: c.level } : {}),
     }));
     for (const c of this.conns.values()) {
       const near = all.filter((p) => Math.hypot(p.x - c.x, p.y - c.y) <= INTEREST_RADIUS);

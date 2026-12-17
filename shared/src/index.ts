@@ -36,11 +36,12 @@ export const TILES = [
   { id: 15, name: "Gold ore", solid: true },
   { id: 16, name: "Bridge", solid: false }, // built over water, everybody may cross
   { id: 17, name: "Anti-aircraft", solid: true }, // shoots at other players' planes nearby
+  { id: 18, name: "Kitchen", solid: true }, // its builder cooks food in it
 ] as const;
 
 export const TILE = {
   GRASS: 0, WATER: 1, STONE: 2, SAND: 3, TREE: 4, SOIL: 5, FENCE: 6, FLOOR: 7, SCARECROW: 8, PATH: 9, GATE: 10, ORE: 11,
-  STORE: 12, MARKET: 13, WALL: 14, GOLD: 15, BRIDGE: 16, FLAK: 17,
+  STORE: 12, MARKET: 13, WALL: 14, GOLD: 15, BRIDGE: 16, FLAK: 17, KITCHEN: 18,
 } as const;
 
 export function isSolid(tile: number): boolean {
@@ -51,9 +52,10 @@ export function isSolid(tile: number): boolean {
 
 export type ItemId =
   | "coins" | "wood" | "stone" | "iron" | "seeds" | "carrotSeeds" | "pumpkinSeeds" | "sapling" | "wheat" | "carrot" | "pumpkin"
-  | "gold" | "tractor" | "plane" | "trailer" | "rocket" | "rod" | "fish" | "bigFish";
-/** material: for building · seed: to sow/plant · produce: harvest, to sell · weapon: to shoot at planes */
-export type ItemKind = "money" | "material" | "seed" | "produce" | "tool" | "weapon";
+  | "gold" | "tractor" | "plane" | "trailer" | "rocket" | "rod" | "fish" | "bigFish"
+  | "egg" | "wool" | "milk" | "bread" | "soup" | "cheese" | "cake";
+/** material: for building · seed: to sow/plant · produce: harvest, to sell · food: cooked · weapon: to shoot at planes */
+export type ItemKind = "money" | "material" | "seed" | "produce" | "food" | "tool" | "weapon";
 export interface ItemDef { icon: string; kind: ItemKind; sell?: number; buy?: number }
 
 export const ITEMS: Record<ItemId, ItemDef> = {
@@ -73,6 +75,13 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   rod: { icon: "🎣", kind: "tool", buy: 25, sell: 10 },
   fish: { icon: "🐟", kind: "produce", sell: 4 },
   bigFish: { icon: "🐠", kind: "produce", sell: 15 },
+  egg: { icon: "🥚", kind: "produce", sell: 5 },
+  wool: { icon: "🧶", kind: "produce", sell: 12 },
+  milk: { icon: "🥛", kind: "produce", sell: 14 },
+  bread: { icon: "🍞", kind: "food", sell: 10 },
+  soup: { icon: "🍲", kind: "food", sell: 26 },
+  cheese: { icon: "🧀", kind: "food", sell: 36 },
+  cake: { icon: "🥧", kind: "food", sell: 70 },
   wheat: { icon: "🌾", kind: "produce", sell: 2 },
   carrot: { icon: "🥕", kind: "produce", sell: 6 },
   pumpkin: { icon: "🎃", kind: "produce", sell: 20 },
@@ -159,7 +168,7 @@ export const CROPS: Record<CropId, CropDef> = {
 /** Crops sown on a field. */
 export const FIELD_CROPS: CropId[] = ["wheat", "carrot", "pumpkin"];
 
-export type BuildId = "fence" | "gate" | "floor" | "path" | "scarecrow" | "wall" | "store" | "bridge" | "flak";
+export type BuildId = "fence" | "gate" | "floor" | "path" | "scarecrow" | "wall" | "store" | "bridge" | "flak" | "kitchen";
 /**
  * Things built directly from materials, on grass or sand unless `on` says otherwise (the first `on` tile is what
  * is left after taking it down). Taking them down gives the materials back.
@@ -174,6 +183,7 @@ export const BUILDS: Record<BuildId, { tile: number; cost: Inventory; on?: numbe
   store: { tile: TILE.STORE, cost: { wood: 12, stone: 6 } },
   bridge: { tile: TILE.BRIDGE, cost: { wood: 2, stone: 1 }, on: [TILE.WATER] },
   flak: { tile: TILE.FLAK, cost: { stone: 10, iron: 5 } },
+  kitchen: { tile: TILE.KITCHEN, cost: { stone: 8, wood: 6, iron: 1 } },
 };
 const BUILD_BY_TILE = new Map(Object.values(BUILDS).map((b) => [b.tile, b]));
 /** Tiles players build (they remember who built them). */
@@ -235,6 +245,73 @@ export function actionsAt(
   return out;
 }
 
+// ---- Animals: bought at the market, they follow their owner until told to stay; fed with wheat, they give eggs, wool, milk ----
+export type AnimalKind = "chicken" | "sheep" | "cow";
+export const ANIMAL_KINDS: AnimalKind[] = ["chicken", "sheep", "cow"];
+export interface AnimalDef { icon: string; buy: number; sell: number; product: ItemId; everyMs: number; feed: Inventory }
+export const ANIMALS: Record<AnimalKind, AnimalDef> = {
+  chicken: { icon: "🐔", buy: 40, sell: 20, product: "egg", everyMs: 90_000, feed: { wheat: 1 } },
+  sheep: { icon: "🐑", buy: 100, sell: 50, product: "wool", everyMs: 180_000, feed: { wheat: 2 } },
+  cow: { icon: "🐄", buy: 160, sell: 80, product: "milk", everyMs: 240_000, feed: { wheat: 3 } },
+};
+/** How many animals one player may keep. */
+export const MAX_ANIMALS = 12;
+/** A staying animal wanders this far (tiles) around the spot where it was told to stay. */
+export const ANIMAL_ROAM = 3;
+export interface Animal {
+  id: number; owner: string; kind: AnimalKind; x: number; y: number;
+  /** when its product is ready; null = hungry (feed it to start) */
+  readyAt: number | null;
+  /** walks behind its owner (true) or stays around home */
+  follow: boolean;
+  /** where it was told to stay (it wanders around there) */
+  hx?: number; hy?: number;
+}
+
+// ---- Cooking: in your own kitchen ----
+export type RecipeId = "bread" | "soup" | "cheese" | "cake";
+export const RECIPES: Record<RecipeId, { cost: Inventory; gives: Inventory }> = {
+  bread: { cost: { wheat: 3 }, gives: { bread: 1 } },
+  soup: { cost: { fish: 2, carrot: 1 }, gives: { soup: 1 } },
+  cheese: { cost: { milk: 2 }, gives: { cheese: 1 } },
+  cake: { cost: { pumpkin: 1, egg: 2, wheat: 2 }, gives: { cake: 1 } },
+};
+export const RECIPE_IDS = Object.keys(RECIPES) as RecipeId[];
+
+// ---- Weather: the same for everyone (it follows the clock), no messages needed ----
+/** Weather changes every few minutes; about one slot in four is rainy. */
+export const WEATHER_SLOT_MS = 5 * 60_000;
+export function isRaining(now: number): boolean {
+  const slot = Math.floor(now / WEATHER_SLOT_MS);
+  let h = Math.imul(slot ^ 0x5bd1e995, 0x27d4eb2d);
+  h ^= h >>> 15;
+  h = Math.imul(h, 0x165667b1);
+  return ((h >>> 0) % 100) < 25;
+}
+
+// ---- Experience and levels: everything you do counts (from the stats every player has) ----
+/** Experience per counted action (stats keys; "build:" and "sow:" count for every kind). */
+export const XP: Record<string, number> = {
+  chop: 2, mine: 2, mineOre: 3, mineGold: 6, harvest: 3, till: 1, plantTree: 2, "sow:": 1, "build:": 2,
+  fish: 4, order: 30, cook: 6, collect: 3, feed: 1,
+};
+export function xpOf(stats: Record<string, number>): number {
+  let xp = 0;
+  for (const [k, n] of Object.entries(stats)) {
+    const per = XP[k] ?? (k.startsWith("sow:") ? XP["sow:"] : k.startsWith("build:") ? XP["build:"] : 0);
+    xp += per * n;
+  }
+  return xp;
+}
+/** Experience needed to reach a level (level 1 needs none, then 40, 120, 240, …). */
+export const xpForLevel = (level: number) => 20 * level * (level - 1);
+export function levelOf(stats: Record<string, number>) {
+  const xp = xpOf(stats);
+  let level = 1;
+  while (xp >= xpForLevel(level + 1)) level++;
+  return { level, xp, from: xpForLevel(level), to: xpForLevel(level + 1) };
+}
+
 // ---- Fishing ----
 /** What a cast brings (by chance), tried in order: the first whose chance hits. Nothing at all otherwise. */
 export const FISHING: { chance: number; gives: Inventory }[] = [
@@ -244,8 +321,9 @@ export const FISHING: { chance: number; gives: Inventory }[] = [
 ];
 /** A water tile that was fished needs a while before something bites there again. */
 export const FISH_REST_MS = 20_000;
-export function rollCatch(rand: () => number): Inventory | null {
-  for (const f of FISHING) if (rand() < f.chance) return f.gives;
+/** In the rain, fish bite more often (`bonus` is added to the chance of a plain fish). */
+export function rollCatch(rand: () => number, bonus = 0): Inventory | null {
+  for (const f of FISHING) if (rand() < f.chance + (f.gives.fish ? bonus : 0)) return f.gives;
   return null;
 }
 
@@ -256,6 +334,7 @@ export const ORDER_COUNT = 3;
 export const ORDER_ITEMS: [ItemId, number, number][] = [
   ["wood", 10, 30], ["stone", 10, 30], ["wheat", 8, 24], ["carrot", 5, 15], ["pumpkin", 2, 6],
   ["iron", 3, 10], ["fish", 3, 8], ["gold", 1, 3], ["bigFish", 1, 2],
+  ["egg", 3, 8], ["wool", 2, 5], ["milk", 2, 5], ["bread", 2, 5], ["soup", 1, 3], ["cheese", 1, 2], ["cake", 1, 1],
 ];
 /** A new order: pays about twice what selling the items would bring, plus a bonus. */
 export function makeOrder(id: number, rand: () => number, avoid: ItemId[] = []): Order {
@@ -371,6 +450,7 @@ export interface PlayerState {
   tractor?: boolean; // drives a tractor
   trailer?: boolean; // …with the trailer behind it
   flying?: boolean; // in a plane
+  level?: number; // experience level
 }
 
 export interface WorldInfo {
@@ -412,7 +492,13 @@ export type ClientMsg =
   /** hand in a market order (standing at the market) */
   | { t: "deliver"; id: number }
   /** a speech bubble over my figure (one of EMOTES) */
-  | { t: "emote"; e: string };
+  | { t: "emote"; e: string }
+  /** buy an animal at the market: it follows me */
+  | { t: "buyAnimal"; kind: AnimalKind }
+  /** my animal: feed it, collect its product, let it follow me, make it stay here, or sell it (walks there first) */
+  | { t: "animal"; id: number; do: "feed" | "collect" | "follow" | "stay" | "sell" }
+  /** cook a recipe in my kitchen at tile index i (walks there first) */
+  | { t: "cook"; i: number; recipe: RecipeId };
 
 export interface CropState extends Crop {
   i: number; // tile index (y * WORLD_W + x)
@@ -421,7 +507,7 @@ export interface CropState extends Crop {
 /** Why an action could not be done. */
 export type FailReason =
   | "inTheWay" | "cantAfford" | "notYours" | "full" | "storeFull" | "notEmpty" | "farFromMarket" | "cantLand" | "flying"
-  | "tooFar" | "noRocket" | "vehicleFull" | "nothingToMove" | "needRod";
+  | "tooFar" | "noRocket" | "vehicleFull" | "nothingToMove" | "needRod" | "tooManyAnimals" | "needFeed" | "notReady";
 
 /** Something that happened to you (also while you were away). */
 export interface Notice { k: "rammed" | "broken" | "hit" | "shotDown"; who: string; tile: number; x: number; y: number; at: number }
@@ -459,6 +545,10 @@ export type ServerMsg =
   | { t: "orders"; list: Order[]; done?: { who: string; name: string; order: Order } }
   /** someone cast a line at tile (x, y); what they caught (null = nothing bit) */
   | { t: "splash"; id: string; x: number; y: number; caught: Inventory | null }
+  /** all animals of the world (sent when one moves or changes) */
+  | { t: "animals"; list: Animal[] }
+  /** something was cooked at tile index i (for the smoke and the sound) */
+  | { t: "cooked"; i: number; recipe: RecipeId }
   /** a player shows an emote */
   | { t: "emote"; id: string; e: string }
   | { t: "error"; message: string };

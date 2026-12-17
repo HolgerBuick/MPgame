@@ -1,11 +1,12 @@
 import {
   CRAFTS, CROPS, ITEMS, ITEM_IDS, PLANE_CARGO, TRAILER_SIZE, TILE, WORLD_H, WORLD_W, EMOTES, canAfford, capacityOf, loadOf, takesRoom,
   VEHICLES, VEHICLE_ROOM, STORE_SIZE,
+  ANIMALS, ANIMAL_KINDS, RECIPES, RECIPE_IDS, isRaining, levelOf,
   type ActionOption, type Inventory, type ItemId, type Notice, type Order, type Stats, type VehicleKind,
 } from "@mpgame/shared";
 import { ApiError, api, type AdminUser, type AdminWorld, type Me } from "./api";
 import { startGame, type GameHandle, type Selection } from "./game";
-import { GOALS, actionName, itemName, lang, t, tileName, tr } from "./i18n";
+import { GOALS, actionName, animalName, itemName, lang, t, tileName, tr } from "./i18n";
 import { drawMap } from "./minimap";
 import { darkness, dayTime } from "./daytime";
 import { isMuted, play as sound, setMuted } from "./sfx";
@@ -100,7 +101,10 @@ function play(code: string) {
     onWorld: (name, c) => { world = { name, code: c }; if (sheet === "menu") renderSheet(); },
     onTileIcons: (icons) => (tileIcons = icons),
     onSelect: showActions,
-    onInv: (items, st) => { inv = items; stats = st; renderChips(); renderGoal(); renderSheet(); renderActions(); renderMode(); },
+    onInv: (items, st) => {
+      const before = levelOf(stats).level, after = levelOf(st).level;
+      if (Object.keys(stats).length && after > before) { toast(t("levelUp", after)); sound("levelUp"); }
+      inv = items; stats = st; renderChips(); renderGoal(); renderSheet(); renderActions(); renderMode(); },
     onToast: toast,
     onQueue: (n) => { waiting = n; renderMode(); },
     onFollow: (following) => show("centerBtn", !following),
@@ -187,6 +191,7 @@ const seedCrop = (k: ItemId) => Object.values(CROPS).find((c) => c.seed === k);
 
 // ---- Top bar: coins, wood, stone (tap = backpack) ----
 function renderChips() {
+  $("cLevel").textContent = `⭐${levelOf(stats).level}`;
   $("cCoins").textContent = `🪙 ${have("coins")}`;
   $("cWood").textContent = `🪵 ${have("wood")}`;
   $("cStone").textContent = `🪨 ${have("stone")}`;
@@ -249,7 +254,7 @@ function renderActions() {
   show("actions", !!sel);
   updateInset();
   if (!sel) return;
-  if (sel.vehicle || sel.store !== undefined) { renderPlaceButtons(sel); updateInset(); return; }
+  if (sel.vehicle || sel.store !== undefined || sel.animal || sel.kitchen !== undefined) { renderPlaceButtons(sel); updateInset(); return; }
   show("actionsIcon", true);
   $<HTMLImageElement>("actionsIcon").src = tileIcons[sel.tile] ?? "";
   $("actionsTitle").textContent = tileName(sel.tile);
@@ -310,6 +315,26 @@ function renderPlaceButtons(sel: Selection) {
     const what = [bag ? `🎒 ${bag}` : "", ...beside.map((v) => `${ITEMS[v.kind].icon} ${loadOf(v.cargo ?? {})}`)].filter(Boolean).join(" + ");
     buttons.push(actButton("📥", t("storeAll"), [what || t("bagEmpty")], total > 0, () => game?.storeAll(i)));
     buttons.push(actButton("📦", t("openStore"), [loadOf(storeItems) ? list(storeItems) : t("empty")], true, () => { game?.deselect(); sheet = null; openSheet("store"); }));
+  } else if (sel.animal) {
+    const a = sel.animal, def = ANIMALS[a.kind], now = game?.now() ?? Date.now();
+    const product = `${ITEMS[def.product].icon} ${itemName(def.product)}`;
+    const state = a.readyAt === null ? t("hungry") : now >= a.readyAt ? `${product}: ${t("readyNow")}` : `${product}: ${t("readyIn", duration(a.readyAt - now))}`;
+    $("actionsTitle").textContent = `${def.icon} ${animalName(a.kind)} · ${state}`;
+    const canFeed = canAfford(inv, def.feed);
+    if (a.readyAt === null) buttons.push(actButton("🌾", t("feed"), [canFeed ? list(def.feed) : `<span class="miss">${t("missing")}: ${list(missing(def.feed))}</span>`, t("everyTime", ITEMS[def.product].icon, duration(def.everyMs))], canFeed, () => game?.animal(a.id, "feed")));
+    else buttons.push(actButton(ITEMS[def.product].icon, t("collect"), [now >= a.readyAt ? `+1 ${product}` : t("readyIn", duration(a.readyAt - now))], now >= a.readyAt, () => game?.animal(a.id, "collect")));
+    if (a.follow) buttons.push(actButton("📍", t("stay"), [t("followsYou")], true, () => { game?.animal(a.id, "stay"); }));
+    else buttons.push(actButton("🐾", t("follow"), [t("staysHere")], true, () => { game?.animal(a.id, "follow"); }));
+    buttons.push(actButton("🪙", t("sellAnimal"), [`+${def.sell} 🪙`], true, () => { if (confirm(`${def.icon} ${animalName(a.kind)}: ${t("sellAnimal")} (+${def.sell} 🪙)?`)) game?.animal(a.id, "sell"); }));
+  } else if (sel.kitchen !== undefined) {
+    const i = sel.kitchen;
+    $("actionsTitle").textContent = `🍳 ${t("cookTitle")}`;
+    for (const id of RECIPE_IDS) {
+      const r = RECIPES[id], out = Object.keys(r.gives)[0] as ItemId, ok = canAfford(inv, r.cost);
+      buttons.push(actButton(ITEMS[out].icon, itemName(out), [ok ? list(r.cost) : `<span class="miss">${t("missing")}: ${list(missing(r.cost))}</span>`, `→ ${ITEMS[out].sell} 🪙`], ok, () => game?.cook(i, id)));
+    }
+    const remove = sel.options.find((o) => o.id === "remove");
+    if (remove) buttons.push(actButton("🔨", actionName("remove"), [`${list(remove.gives)} ${t("back")}`], true, () => game?.act(sel.x, sel.y, "remove")));
   }
   $("actionList").replaceChildren(...buttons);
 }
@@ -342,6 +367,7 @@ function openSheet(kind: Sheet) {
   if (sheet === kind) { closeSheet(); return; } // the same button again closes it
   game?.deselect();
   sheet = kind;
+  $("sheetBody").scrollTop = 0; // a new sheet starts at the top
   if (kind === "store") {
     const mine = game?.myStores() ?? [];
     if (!mine.includes(storeAt)) { storeAt = mine[0] ?? -1; storeItems = {}; }
@@ -403,6 +429,7 @@ function renderSheet() {
       [t("materials"), ["coins", "wood", "stone", "iron", "gold"]],
       [t("seedsGroup"), ITEM_IDS.filter((k) => ITEMS[k].kind === "seed")],
       [t("produce"), ITEM_IDS.filter((k) => ITEMS[k].kind === "produce")],
+      [t("foodGroup"), ITEM_IDS.filter((k) => ITEMS[k].kind === "food")],
       [t("weapons"), ["rod", ...ITEM_IDS.filter((k) => ITEMS[k].kind === "weapon")]],
     ];
     for (const [title, ids] of groups) {
@@ -424,6 +451,20 @@ function renderSheet() {
             }, false, "drop")]
           : [];
         parts.push(itemLine(k, extra, drop));
+      }
+    }
+    // my animals: what they do, and a way to find them
+    const pets = game?.myAnimals() ?? [];
+    if (pets.length) {
+      parts.push(el("h4", "", t("myAnimals")));
+      const now = game?.now() ?? Date.now();
+      for (const a of pets) {
+        const def = ANIMALS[a.kind], d = Math.round(game?.dist(Math.floor(a.x), Math.floor(a.y)) ?? 0);
+        const state = a.readyAt === null ? t("hungry") : now >= a.readyAt ? `${ITEMS[def.product].icon} ${t("readyNow")}` : t("readyIn", duration(a.readyAt - now));
+        const row = el("div", "line");
+        row.append(el("span", "ic", def.icon), el("span", "nm", `${animalName(a.kind)}<small>${state} · ${a.follow ? t("followsYou") : d <= 1 ? t("standsHere") : t("standsAway", d)}</small>`), el("span", "n", ""));
+        if (!a.follow && d > 1) row.append(btn(t("goThere"), () => { game?.walkTo(Math.floor(a.x), Math.floor(a.y)); closeSheet(); }));
+        parts.push(row);
       }
     }
     // my vehicles: where they stand (tap one on the map for its buttons)
@@ -455,6 +496,14 @@ function renderSheet() {
     parts.push(el("h4", "", t("sellFromBag")));
     const sellable = ITEM_IDS.filter((k) => ITEMS[k].sell && takesRoom(k) && have(k) > 0);
     if (!sellable.length) parts.push(el("p", "", t("nothingToSell")));
+    // harvest, catch and food in one go (materials and seeds stay: they are needed for building and sowing)
+    const goods = sellable.filter((k) => ITEMS[k].kind === "produce" || ITEMS[k].kind === "food");
+    const worth = goods.reduce((n, k) => n + (ITEMS[k].sell ?? 0) * have(k), 0);
+    if (goods.length > 1) {
+      const b = btn(`💰 ${t("sellAll")} +${worth} 🪙`, () => { for (const k of goods) game?.sell(k, have(k)); }, !here, "bigBtn");
+      b.title = t("sellAllHint");
+      parts.push(b);
+    }
     for (const k of sellable) {
       const price = ITEMS[k].sell!;
       parts.push(itemLine(k, `${price} 🪙 ${t("each")}`, [
@@ -471,6 +520,15 @@ function renderSheet() {
         btn("+1", () => game?.buy(k, 1), !here || have("coins") < price),
         btn("+5", () => game?.buy(k, 5), !here || have("coins") < price * 5),
       ]));
+    }
+    // animals: they follow me home
+    parts.push(el("h4", "", `🐾 ${t("animalsTitle")}`), el("p", "", t("animalsHint")));
+    for (const k of ANIMAL_KINDS) {
+      const d = ANIMALS[k], mine = game?.myAnimals().filter((a) => a.kind === k).length ?? 0;
+      const row = el("div", "line");
+      row.append(el("span", "ic", d.icon), el("span", "nm", `${animalName(k)}<small>${t("everyTime", ITEMS[d.product].icon, duration(d.everyMs))} · 🌾 ${list(d.feed)}</small>`),
+        el("span", "n", mine ? `×${mine}` : ""), btn(`${d.buy} 🪙`, () => game?.buyAnimal(k), !here || have("coins") < d.buy));
+      parts.push(row);
     }
     // vehicles: buy with coins, or build them in the workshop from materials; sell them back
     parts.push(el("h4", "", `${t("vehicles")} · 🔧 ${t("workshop")}`), el("p", "", t("vehiclesHint")));
@@ -523,6 +581,8 @@ function renderSheet() {
     parts.push(canvas);
   } else {
     $("sheetTitle").textContent = `☰ ${world.name || t("menu")}`;
+    const lv = levelOf(stats);
+    parts.push(el("h4", "", `⭐ ${t("level", lv.level)}`), el("div", "xpBar", `<i style="width:${Math.round(100 * (lv.xp - lv.from) / (lv.to - lv.from))}%"></i><span>${t("xpLine", lv.xp, lv.to)}</span>`));
     parts.push(el("p", "", t("invite")), el("div", "code", world.code || "…"));
     parts.push(btn(`${isMuted() ? "🔇" : "🔊"} ${t("sound")}: ${isMuted() ? t("off") : t("on")}`, () => { setMuted(!isMuted()); renderSheet(); }, false, "bigBtn"));
     parts.push(el("h4", "", t("help")), el("div", "", t("helpText")));
@@ -549,6 +609,14 @@ $("emoteBtn").onclick = () => show("emotes", $("emotes").classList.contains("hid
 
 // ---- Morning and nightfall are told once ----
 let wasDark: boolean | null = null;
+let wasRaining: boolean | null = null;
+setInterval(() => {
+  if (!game) { wasRaining = null; return; }
+  const rain = isRaining(game.now());
+  if (wasRaining !== null && rain !== wasRaining) toast(t(rain ? "rain" : "rainStop"));
+  wasRaining = rain;
+  if (selection?.animal) renderActions(); // the countdown
+}, 1000);
 setInterval(() => {
   if (!game) { wasDark = null; return; }
   const dark = darkness(dayTime(Date.now())) > 0.5;

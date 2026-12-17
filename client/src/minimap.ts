@@ -1,12 +1,12 @@
 // The map of the whole world: every tile as a few pixels, with players, my vehicles, storehouses and markets.
-import { ITEMS, TILE, WORLD_H, WORLD_W, type ParkedVehicle } from "@mpgame/shared";
+import { ANIMALS, ITEMS, TILE, WORLD_H, WORLD_W, type Animal, type ParkedVehicle } from "@mpgame/shared";
 
 /** Map colour of each tile type (by tile id). */
 const COLORS: Record<number, string> = {
   [TILE.GRASS]: "#5fae4a", [TILE.WATER]: "#3b7fd9", [TILE.STONE]: "#9aa3ad", [TILE.SAND]: "#e6d39a", [TILE.TREE]: "#2f7a35",
   [TILE.SOIL]: "#8a5a35", [TILE.FENCE]: "#6b4a2b", [TILE.FLOOR]: "#c99a5b", [TILE.SCARECROW]: "#d7b55a", [TILE.PATH]: "#c8c8c0",
   [TILE.GATE]: "#6b4a2b", [TILE.ORE]: "#a0613d", [TILE.STORE]: "#c0392b", [TILE.MARKET]: "#ffffff", [TILE.WALL]: "#6f7680",
-  [TILE.GOLD]: "#f2c230", [TILE.BRIDGE]: "#a87a48", [TILE.FLAK]: "#4b5563",
+  [TILE.GOLD]: "#f2c230", [TILE.BRIDGE]: "#a87a48", [TILE.FLAK]: "#4b5563", [TILE.KITCHEN]: "#d9cdb8",
 };
 
 export interface MapInfo {
@@ -15,6 +15,7 @@ export interface MapInfo {
   players: { id: string; name: string; x: number; y: number; flying: boolean }[];
   vehicles: ParkedVehicle[];
   stores: number[];
+  animals?: Animal[];
 }
 
 /** Draws the map into the canvas (its size decides the scale) and returns pixels per tile. */
@@ -44,6 +45,7 @@ export function drawMap(canvas: HTMLCanvasElement, info: MapInfo, you: string | 
   info.tiles.forEach((tl, i) => { if (tl === TILE.MARKET) label("🏪", (i % WORLD_W + 0.5) * s, (Math.floor(i / WORLD_W) + 0.5) * s, 14); });
   for (const i of info.stores) label("🏚", (i % WORLD_W + 0.5) * s, (Math.floor(i / WORLD_W) + 0.5) * s, 13);
   for (const v of info.vehicles) label(ITEMS[v.kind].icon, v.x * s, v.y * s, 13);
+  for (const a of info.animals ?? []) label(ANIMALS[a.kind].icon, a.x * s, a.y * s, 10);
   // the players: others white, me yellow and a bit bigger, with names
   for (const p of info.players) {
     const mine = p.id === you;

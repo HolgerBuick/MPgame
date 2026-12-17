@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  BAG_SIZE, CRAFTS, EMOTES, FISHING, ITEMS, ORDER_COUNT, ORDER_ITEMS, PLANE_CARGO, TILE, TRAILER_SIZE, WORLD_W, WORLD_H,
+  ANIMALS, ANIMAL_KINDS, BAG_SIZE, BUILDS, CRAFTS, RECIPES, RECIPE_IDS, WEATHER_SLOT_MS, isRaining, levelOf, xpForLevel, xpOf, EMOTES, FISHING, ITEMS, ORDER_COUNT, ORDER_ITEMS, PLANE_CARGO, TILE, TRAILER_SIZE, WORLD_W, WORLD_H,
   actionsAt, canAfford, capacityOf, findPath, fits, loadOf, makeOrder, planRoute, rollCatch, takesRoom, type ItemId,
 } from "@mpgame/shared";
 
@@ -64,6 +64,54 @@ test("fishing: chances in order, sometimes nothing", () => {
   const rand = () => ((rnd = (rnd * 16807) % 2147483647) / 2147483647);
   for (let k = 0; k < 5000; k++) { const c = rollCatch(rand); if (!c) none++; else if (c.fish) fish++; }
   assert.ok(fish > 2000 && none > 1000, `fish ${fish}, none ${none}`);
+});
+
+test("rain makes fish bite more often", () => {
+  let dry = 0, wet = 0, a = 1, b = 1;
+  const r1 = () => ((a = (a * 16807) % 2147483647) / 2147483647), r2 = () => ((b = (b * 16807) % 2147483647) / 2147483647);
+  for (let k = 0; k < 5000; k++) { if (rollCatch(r1)?.fish) dry++; if (rollCatch(r2, 0.2)?.fish) wet++; }
+  assert.ok(wet > dry * 1.2, `dry ${dry}, wet ${wet}`);
+});
+
+test("animals: pay for themselves, eat what the island grows", () => {
+  for (const k of ANIMAL_KINDS) {
+    const d = ANIMALS[k];
+    assert.ok(d.sell < d.buy, `${k} sells for less than it costs`);
+    assert.ok(ITEMS[d.product].kind === "produce", `${k} gives produce`);
+    const feedValue = Object.entries(d.feed).reduce((s, [i, n]) => s + (ITEMS[i as ItemId].sell ?? 0) * n!, 0);
+    assert.ok(ITEMS[d.product].sell! > feedValue, `${k}: the product is worth more than its feed`);
+    assert.ok(d.buy / (ITEMS[d.product].sell! - feedValue) < 25, `${k} pays for itself within 25 rounds`);
+  }
+});
+
+test("kitchen: cooking is worth more than selling the ingredients", () => {
+  assert.ok(BUILDS.kitchen, "a kitchen can be built");
+  for (const r of RECIPE_IDS) {
+    const raw = Object.entries(RECIPES[r].cost).reduce((s, [i, n]) => s + (ITEMS[i as ItemId].sell ?? 0) * n!, 0);
+    assert.equal(ITEMS[r].kind, "food");
+    assert.ok(ITEMS[r].sell! > raw, `${r}: ${ITEMS[r].sell} > ${raw}`);
+  }
+});
+
+test("weather: the same for everyone, rains now and then", () => {
+  let rain = 0;
+  const n = 2000;
+  for (let k = 0; k < n; k++) {
+    const t = (5_000_000 + k) * WEATHER_SLOT_MS;
+    assert.equal(isRaining(t), isRaining(t + WEATHER_SLOT_MS - 1), "steady within a slot");
+    if (isRaining(t)) rain++;
+  }
+  assert.ok(rain > n * 0.15 && rain < n * 0.35, `${rain / n * 100}% rainy`);
+});
+
+test("levels: more doing, higher level, each step a bit longer", () => {
+  assert.equal(levelOf({}).level, 1);
+  assert.equal(xpOf({ chop: 5, store: 1000 }), 10, "storing gives no experience");
+  let last = 0;
+  for (let n = 2; n < 30; n++) { const step = xpForLevel(n) - xpForLevel(n - 1); assert.ok(step > last); last = step; }
+  let lv = 1;
+  for (let k = 0; k < 500; k += 7) { const l = levelOf({ harvest: k, fish: k }); assert.ok(l.level >= lv && l.xp >= l.from && l.xp < l.to); lv = l.level; }
+  assert.ok(lv >= 10);
 });
 
 test("orders: known items, rewards beat selling, no two alike", () => {

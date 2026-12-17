@@ -37,6 +37,7 @@ const F = {
   market: take(1),
   bridge: take(2), // planks running north-south, east-west
   flak: take(1),
+  kitchen: take(1),
 };
 const FRAMES = next;
 /** How many pictures the "tiles" texture holds. */
@@ -98,6 +99,7 @@ export function objectFrame(tiles: ArrayLike<number>, x: number, y: number): num
     case TILE.STORE: return F.store;
     case TILE.MARKET: return F.market;
     case TILE.FLAK: return F.flak;
+    case TILE.KITCHEN: return F.kitchen;
     case TILE.BRIDGE: { const m = mask(tiles, x, y, (n) => !isWet(n) || n === TILE.BRIDGE); return F.bridge + ((m & 10) && !(m & 5) ? 1 : 0); }
     default: return -1;
   }
@@ -331,6 +333,18 @@ function drawObject(g: G, f: number, x: number, y: number, s: number) {
       g.fillStyle(0x4a5a3a).fillCircle(x + s / 2, y + s / 2 + 3, 6);
       g.fillStyle(0x2e3a25).fillRect(x + s / 2 - 2, y + 3, 4, 16).fillRect(x + s / 2 + 3, y + 5, 3, 14);
       break;
+    case F.kitchen: // a small stone cottage with a chimney and a glowing window
+      shadow(g, x + 18, y + 29, 30, 6);
+      g.fillStyle(0xd9cdb8).fillRect(x + 3, y + 13, s - 6, 16);
+      g.fillStyle(0xb9ab93);
+      for (const [bx, by] of [[5, 16], [14, 20], [22, 15], [7, 24], [20, 25]]) g.fillRect(x + bx, y + by, 5, 3);
+      g.fillStyle(0x7a4b32).fillRect(x + 22, y + 1, 5, 9); // chimney
+      g.fillStyle(0x8c3b2a).fillTriangle(x, y + 14, x + s, y + 14, x + 16, y + 3);
+      g.fillStyle(0xa94c36).fillTriangle(x + 4, y + 13, x + s - 4, y + 13, x + 16, y + 5);
+      g.fillStyle(0x5b3a24).fillRect(x + 6, y + 19, 7, 10); // door
+      g.fillStyle(0xffc95c).fillRect(x + 18, y + 18, 8, 6); // window, the fire inside
+      g.fillStyle(0x5b3a24).fillRect(x + 21, y + 18, 1, 6).fillRect(x + 18, y + 20, 8, 1);
+      break;
   }
 }
 
@@ -351,7 +365,7 @@ function drawWhole(g: G, id: number, x: number, y: number, s: number) {
   const obj: Partial<Record<number, number>> = {
     [TILE.TREE]: F.tree, [TILE.STONE]: F.stone, [TILE.ORE]: F.ore, [TILE.GOLD]: F.gold, [TILE.FENCE]: F.fence + 10,
     [TILE.WALL]: F.wall + 10, [TILE.GATE]: F.gate, [TILE.SCARECROW]: F.scarecrow, [TILE.STORE]: F.store,
-    [TILE.MARKET]: F.market, [TILE.FLAK]: F.flak, [TILE.BRIDGE]: F.bridge,
+    [TILE.MARKET]: F.market, [TILE.FLAK]: F.flak, [TILE.BRIDGE]: F.bridge, [TILE.KITCHEN]: F.kitchen,
   };
   if (obj[id] !== undefined) drawObject(g, obj[id]!, x, y, s);
 }
