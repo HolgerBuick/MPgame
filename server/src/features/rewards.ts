@@ -1,7 +1,8 @@
 // Rewards: level coins, goal rewards, the daily gift, lucky finds.
 // Functions of a running World (server/src/world.ts), split out by topic; `w` is the world.
 import {
-  ITEMS, GOALS, goalKey, dailyGift, dayNumber, nextStreak, LUCKY_ACTIONS, rollLucky, type Inventory, type ItemId,
+  ITEMS, GOALS, goalKey, dailyGift, dayNumber, nextStreak, LUCKY_ACTIONS, LUCKY_CHANCE, LUCKY_HOUR_FACTOR, rollLucky,
+  eventAt, endlessGoal, ENDLESS_KEY, type Inventory, type ItemId,
 } from "@mpgame/shared";
 import type { Conn, World } from "../world.js";
 
@@ -19,7 +20,8 @@ export function grant(w: World, c: Conn, items: Inventory): Inventory {
 /** Gathering: now and then a lucky find on top. */
 export function lucky(w: World, c: Conn, action: string) {
   if (!LUCKY_ACTIONS.has(action)) return;
-  const found = rollLucky(Math.random);
+  const luckyHour = eventAt(Date.now())?.kind === "luckyHour";
+  const found = rollLucky(Math.random, LUCKY_CHANCE * (luckyHour ? LUCKY_HOUR_FACTOR : 1));
   if (!found) return;
   w.add(c, "lucky");
   w.send(c.ws, { t: "reward", why: "lucky", gives: grant(w, c, found) });
@@ -27,9 +29,17 @@ export function lucky(w: World, c: Conn, action: string) {
 
 /** A finished goal's reward (each once). */
 export function claimGoal(w: World, c: Conn, k: number) {
+  const st = w.stats(c.user.id);
+  if (Number.isInteger(k) && k >= GOALS.length) { // the goals after the fixed ones: one after the other
+    const j = k - GOALS.length, e = endlessGoal(j);
+    if (j !== (st[ENDLESS_KEY] ?? 0) || GOALS.some((x) => !st[goalKey(x.stat)]) || !((st[e.stat] ?? 0) >= e.n)) return;
+    st[ENDLESS_KEY] = j + 1;
+    w.send(c.ws, { t: "reward", why: "goal", gives: grant(w, c, e.reward) });
+    w.sendInv(c);
+    return;
+  }
   const g = GOALS[k];
   if (!g) return;
-  const st = w.stats(c.user.id);
   if (!(st[g.stat] > 0) || st[goalKey(g.stat)]) return;
   st[goalKey(g.stat)] = 1;
   w.send(c.ws, { t: "reward", why: "goal", gives: grant(w, c, g.reward) });

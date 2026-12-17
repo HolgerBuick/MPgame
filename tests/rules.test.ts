@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import {
   ANIMALS, ANIMAL_KINDS, DAILY_GIFTS, GOALS, LUCKY_CHANCE, dailyGift, dayNumber, levelReward, rollLucky, BAG_SIZE, BUILDS, CRAFTS, RECIPES, RECIPE_IDS, WEATHER_SLOT_MS, isRaining, levelOf, xpForLevel, xpOf, EMOTES, FISHING, ITEMS, ORDER_COUNT, ORDER_ITEMS, PLANE_CARGO, TILE, TRAILER_SIZE, WORLD_W, WORLD_H,
   actionsAt, canAfford, capacityOf, findPath, fits, loadOf, makeOrder, planRoute, rollCatch, takesRoom, type ItemId,
-  CROPS, FIRST_CROP_MS, nextStreak, plantedAt,
+  CROPS, FIRST_CROP_MS, nextStreak, plantedAt, ALBUM, TASKS, TASKS_PER_DAY, pickTasks, wantedItems, sellPrice, eventAt,
+  EVENT_SLOT_MS, endlessGoal, XP,
 } from "@mpgame/shared";
 
 /** A tiny pseudo-random sequence, so tests are repeatable. */
@@ -186,4 +187,46 @@ test("the first crop of a new player is ripe quickly, later ones take their time
   assert.equal(now - plantedAt("wheat", now, false), CROPS.wheat.growMs - FIRST_CROP_MS);
   assert.equal(plantedAt("wheat", now, true), now);
   assert.equal(plantedAt("tree", now, false), now); // saplings are not a harvest
+});
+
+test("daily tasks: three different ones, the same all day, only what the level allows", () => {
+  for (let day = 20000; day < 20060; day++) {
+    for (const level of [1, 3, 8]) {
+      const a = pickTasks(day, level);
+      assert.equal(a.length, TASKS_PER_DAY);
+      assert.equal(new Set(a.map((i) => TASKS[i].stat)).size, TASKS_PER_DAY);
+      assert.ok(a.every((i) => TASKS[i].level <= level));
+      assert.deepEqual(pickTasks(day, level), a);
+    }
+  }
+  // every task follows a counter that earns experience (so it is really counted somewhere)
+  for (const t of TASKS) assert.ok(XP[t.stat] !== undefined || t.stat.startsWith("sow:") || t.stat === "sell", t.stat);
+});
+
+test("the market wants two goods a day, and pays half as much again for them", () => {
+  const now = Date.UTC(2026, 11, 17, 12);
+  const w = wantedItems(now);
+  assert.equal(w.length, 2);
+  assert.notEqual(w[0], w[1]);
+  for (const k of w) assert.equal(sellPrice(k, now), Math.ceil(ITEMS[k].sell! * 1.5));
+  assert.equal(sellPrice("rocket", now), 0); // not bought by the market
+});
+
+test("events: about one hour in three, each lasting to the end of its hour", () => {
+  let n = 0;
+  const start = Date.UTC(2026, 0, 1);
+  for (let h = 0; h < 2000; h++) {
+    const at = start + h * EVENT_SLOT_MS + 1000, e = eventAt(at);
+    if (e) { n++; assert.equal(e.until, start + (h + 1) * EVENT_SLOT_MS); }
+  }
+  assert.ok(n > 500 && n < 830, String(n));
+});
+
+test("album pages hold distinct items; endless goals grow", () => {
+  const all = ALBUM.flatMap((p) => p.items);
+  assert.equal(new Set(all).size, all.length);
+  const a = endlessGoal(0), b = endlessGoal(8);
+  assert.equal(a.stat, b.stat);
+  assert.equal(b.n, a.n * 2);
+  assert.ok((b.reward.coins ?? 0) > (a.reward.coins ?? 0) && (b.reward.gold ?? 0) >= 1);
 });

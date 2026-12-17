@@ -6,14 +6,15 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const all = ["farm", "fun", "easy", "veh", "plane", "ui", "ui2", "dop", "start"];
+const all = ["farm", "fun", "easy", "veh", "plane", "ui", "ui2", "dop", "start", "daily"];
 const pick = process.argv.slice(2);
 const run = pick.length ? all.filter((n) => pick.includes(n)) : all;
 if (!fs.existsSync(path.join(here, "../../client/dist/index.html"))) { console.error("Build the client first: npm run build"); process.exit(1); }
 const failed = [];
 for (const name of run) {
   console.log(`\n=== ${name}`);
-  const r = spawnSync(process.execPath, [path.join(here, `${name}.mjs`)], { stdio: "inherit", timeout: 300_000 });
+  // with tsx, so a scenario can import the shared rules (../../shared/src/index.ts)
+  const r = spawnSync(process.execPath, ["--import", "tsx", path.join(here, `${name}.mjs`)], { stdio: "inherit", timeout: 300_000 });
   if (r.status !== 0) failed.push(name);
 }
 console.log(failed.length ? `\nFAILED: ${failed.join(", ")}` : `\nAll ${run.length} scenarios passed.`);

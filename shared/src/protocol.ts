@@ -121,7 +121,12 @@ export type ServerMsg =
   /** something was cooked at tile index i (for the smoke and the sound) */
   | { t: "cooked"; i: number; recipe: RecipeId }
   /** something nice for me: a level reached, a goal or the daily gift collected, a lucky find */
-  | { t: "reward"; why: "level" | "goal" | "daily" | "lucky"; gives: Inventory; level?: number; streak?: number }
+  | {
+    t: "reward"; why: "level" | "goal" | "daily" | "lucky" | "task" | "tasks" | "album"; gives: Inventory; level?: number;
+    streak?: number;
+    /** why "task": which of today's tasks (index into TASKS) · why "album": the page that is full */
+    task?: number; page?: string;
+  }
   /** today's daily gift is waiting (streak: the how-manyth day in a row it will be) */
   | { t: "daily"; streak: number; gives: Inventory }
   /** a player shows an emote */

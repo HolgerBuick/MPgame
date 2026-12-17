@@ -24,6 +24,7 @@ deploy/  scripts for the live server (auto-update)
 | `animals.ts` | `ANIMALS` (price, product, feed, timing), `RECIPES` for the kitchen |
 | `progress.ts` | weather (`isRaining`), experience (`XP`, `levelOf`), rewards (`GOALS`, `DAILY_GIFTS`, `rollLucky`, `levelReward`) |
 | `market.ts` | fishing (`FISHING`, `rollCatch`), market orders (`makeOrder`), `EMOTES` |
+| `daily.ts` | what changes with the date: daily tasks, wanted goods (`sellPrice`), events (`eventAt`), the album, endless goals |
 | `path.ts` | path-finding on the tile grid (`findPath`, `planRoute`) |
 | `protocol.ts` | `ClientMsg` (client → server) and `ServerMsg` (server → client), `PlayerState`, `FailReason` |
 
@@ -44,6 +45,7 @@ function of the clock (`isRaining`, the time of day in `client/src/daytime.ts`).
 | `features/storage.ts` | storehouses, throwing away, spilling into a vehicle when the backpack is full, loading cargo |
 | `features/vehicles.ts` | tractor, trailer, plane: parking, getting in/out, driving, ramming, healing |
 | `features/combat.ts` | rockets and anti-aircraft guns |
+| `features/daily.ts` | daily tasks (picked on a new day, counted in `World.add`), the album (in `World.give`) |
 | `util.ts` | small helpers used by several of the above |
 | `worldgen.ts` | generating a new island (seeded) |
 | `store.ts` | `SavedWorld` (the save format, `SAVE_VERSION`) and the file store |
@@ -70,6 +72,7 @@ its setters (`setInv(items)`), because an imported variable can't be assigned to
 | `ui/actions.ts` | the action bar for the tapped tile/vehicle/animal/kitchen and repeat mode |
 | `ui/sheets.ts` | bottom sheets: backpack, market (tabs), storehouse, map, menu |
 | `ui/admin.ts` | the admin area |
+| `ui/today.ts` | the „📅“ line (daily tasks, the event of the hour) and the album in the menu |
 | `ui/dom.ts`, `ui/format.ts` | DOM helpers and toasts; writing amounts, times and dates |
 | `game.ts` | the Phaser scene: tilemaps, figures, vehicles, animals, input (tap, drag, pinch, swipe), camera, effects; `startGame` returns a `GameHandle` (what `main.ts` may ask/tell the game) and takes `Callbacks` (what the game tells `main.ts`) |
 | `tiles.ts`, `figure.ts`, `animals.ts` | all pictures, drawn in code (no image files) |

@@ -4,7 +4,7 @@ import {
   TICK_RATE, TILE, WORLD_H, WORLD_W, actionsAt, canAfford, inReach, isBuilt, isSolid, planRoute, findPath,
   PLANE_SPEED, capacityOf, fits, loadOf, type FailReason, type Notice, type ActionOption, EMOTES, levelOf,
   levelReward, type ClientMsg, type Crop, type CropState, type Inventory, type ItemId, type PlayerState,
-  type ServerMsg, type Stats, type Tile, plantedAt,
+  type ServerMsg, type Stats, type Tile, plantedAt, eventAt, ITEMS,
 } from "@mpgame/shared";
 import type { SavedWorld } from "./store.js";
 import type { User } from "./auth.js";
@@ -15,6 +15,7 @@ import { animalCmd, animals, buyAnimal, cook, stepAnimals } from "./features/far
 import { cargo, cargoAll, drop, spill, spillRoom, store, storeAll } from "./features/storage.js";
 import { board, checkVehicles, drive, fly, getOut, heal, leaveTractor, pushAgainst, ram, unhitch, vehicleList } from "./features/vehicles.js";
 import { flak, shoot } from "./features/combat.js";
+import { albumSeen, ensureTasks, taskProgress } from "./features/daily.js";
 
 export interface Conn {
   user: User;
@@ -99,6 +100,7 @@ export class World {
     this.conns.set(user.id, { user, ws, x: p.x, y: p.y, dx: 0, dy: 0, route: null, queue: [], implement: null, workedFrom: -1, toldFail: false, flying: false, driving: false, hitched: false, ramAt: 0,
     });
     if (!this.data.members.includes(user.id)) { this.data.members.push(user.id); this.dirty = true; }
+    ensureTasks(this, this.conns.get(user.id)!); // today's tasks, in the welcome's stats
 
     const crops: CropState[] = Object.entries(this.data.crops).map(([i, c]) => ({ i: Number(i), ...(c as Crop) }));
     this.send(ws, {
@@ -201,6 +203,7 @@ export class World {
   give(c: Conn, items: Inventory) {
     const inv = this.inventory(c.user.id);
     for (const [k, n] of Object.entries(items) as [ItemId, number][]) inv[k] = Math.min(MAX_STACK, (inv[k] ?? 0) + n);
+    albumSeen(this, c, items);
   }
   take(c: Conn, items: Inventory) {
     const inv = this.inventory(c.user.id);
@@ -212,9 +215,11 @@ export class World {
   add(c: Conn, key: string, n = 1) {
     const st = this.stats(c.user.id);
     st[key] = (st[key] ?? 0) + n;
+    taskProgress(this, c, key, n);
   }
   sendInv(c: Conn) {
     this.dirty = true;
+    ensureTasks(this, c);
     const st = this.stats(c.user.id);
     c.level = levelOf(st).level;
     // a new level: coins (and every 5th a gold nugget), once per level
@@ -321,6 +326,10 @@ export class World {
 
     this.take(c, opt.cost);
     this.give(c, opt.gives);
+    if (opt.id === "harvest" && eventAt(Date.now())?.kind === "harvestFest") { // one more of the crop today
+      const main = (Object.keys(opt.gives) as ItemId[]).find((k) => ITEMS[k].kind === "produce");
+      if (main && this.fits(c, { [main]: 1 })) this.give(c, { [main]: 1 });
+    }
     this.add(c, opt.id);
     spill(this, c, opt.gives);
     lucky(this, c, opt.id);

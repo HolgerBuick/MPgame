@@ -1,8 +1,10 @@
 // The bottom sheets: backpack, market (with tabs), storehouse, map and the ☰ menu.
 import {
   CRAFTS, ITEMS, ITEM_IDS, PLANE_CARGO, TRAILER_SIZE, WORLD_H, WORLD_W, canAfford, capacityOf, loadOf, takesRoom,
-  VEHICLES, STORE_SIZE, ANIMALS, ANIMAL_KINDS, levelOf, type Inventory, type ItemId, type VehicleKind,
+  VEHICLES, STORE_SIZE, ANIMALS, ANIMAL_KINDS, levelOf, sellPrice, wantedItems, type Inventory, type ItemId,
+  type VehicleKind,
 } from "@mpgame/shared";
+import { albumParts } from "./today";
 import { animalName, itemName, lang, t } from "../i18n";
 import { drawMap } from "../minimap";
 import { isMuted, setMuted } from "../sfx";
@@ -97,9 +99,9 @@ export function renderSheet() {
           : crop ? `${t("grows")} ${duration(crop.growMs)}`
           : k === "rocket" ? t("rocketInfo")
           : k === "rod" ? t("rodInfo")
-          : k === "gold" ? `${t("goldInfo")} · ${t("sell")}: ${ITEMS[k].sell} 🪙`
-          : k === "iron" ? `${t("ironInfo")} · ${t("sell")}: ${ITEMS[k].sell} 🪙`
-          : ITEMS[k].sell ? `${t("sell")}: ${ITEMS[k].sell} 🪙 ${t("each")}` : "";
+          : k === "gold" ? `${t("goldInfo")} · ${t("sell")}: ${sellPrice(k, Date.now())} 🪙`
+          : k === "iron" ? `${t("ironInfo")} · ${t("sell")}: ${sellPrice(k, Date.now())} 🪙`
+          : ITEMS[k].sell ? `${t("sell")}: ${sellPrice(k, Date.now())} 🪙 ${t("each")}` : "";
         // things that take room can be thrown away (a way out when the backpack is full)
         const drop = takesRoom(k) && have(k) > 0
           ? [btn("🗑", () => {
@@ -167,15 +169,17 @@ export function renderSheet() {
     if (!sellable.length) parts.push(el("p", "", t("nothingToSell")));
     // harvest, catch and food in one go (materials and seeds stay: they are needed for building and sowing)
     const goods = sellable.filter((k) => ITEMS[k].kind === "produce" || ITEMS[k].kind === "food");
-    const worth = goods.reduce((n, k) => n + (ITEMS[k].sell ?? 0) * have(k), 0);
+    const now = game?.now() ?? Date.now(), wanted = wantedItems(now);
+    const worth = goods.reduce((n, k) => n + sellPrice(k, now) * have(k), 0);
+    parts.push(el("p", "wanted", t("wantedLine", wanted.map((k) => `${ITEMS[k].icon} ${itemName(k)}`).join(", "))));
     if (goods.length > 1) {
       const b = btn(`💰 ${t("sellAll")} +${worth} 🪙`, () => { for (const k of goods) game?.sell(k, have(k)); }, !here, "bigBtn");
       b.title = t("sellAllHint");
       parts.push(b);
     }
     for (const k of sellable) {
-      const price = ITEMS[k].sell!;
-      parts.push(itemLine(k, `${price} 🪙 ${t("each")}`, [
+      const price = sellPrice(k, now);
+      parts.push(itemLine(k, `${price} 🪙 ${t("each")}${wanted.includes(k) ? ` · <b class="hot">${t("wanted")}</b>` : ""}`, [
         btn("1", () => game?.sell(k, 1), !here),
         btn(`${t("all")} +${price * have(k)} 🪙`, () => game?.sell(k, have(k)), !here),
       ]));
@@ -260,6 +264,7 @@ export function renderSheet() {
     const lv = levelOf(stats);
     parts.push(el("h4", "", `⭐ ${t("level", lv.level)}`), el("div", "xpBar", `<i style="width:${Math.round(100 * (lv.xp - lv.from) / (lv.to - lv.from))}%"></i><span>${t("xpLine", lv.xp, lv.to)}</span>`));
     if ((stats.dailyStreak ?? 0) >= 2) parts.push(el("p", "", t("streak", stats.dailyStreak)));
+    parts.push(...albumParts());
     parts.push(el("p", "", t("invite")), el("div", "code", world.code || "…"));
     parts.push(btn(`${isMuted() ? "🔇" : "🔊"} ${t("sound")}: ${isMuted() ? t("off") : t("on")}`, () => { setMuted(!isMuted()); renderSheet(); }, false, "bigBtn"));
     parts.push(btn(`🍃 ${t("calm")}: ${calm() ? t("on") : t("off")}`, () => { setCalm(!calm()); renderSheet(); }, false, "bigBtn"));

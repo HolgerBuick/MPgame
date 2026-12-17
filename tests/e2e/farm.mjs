@@ -56,7 +56,9 @@ ok("someone else's kitchen: notYours", a.fails.includes("notYours"));
 send(a, { t: "cook", i: kit.y * W + kit.x, recipe: "poison" }); await sleep(300);
 // feeding: walks there
 a.fails = [];
-send(a, { t: "animal", id, do: "feed" }); for (let k = 0; k < 150 && a.inv.wheat === 5; k++) await sleep(100);
+send(a, { t: "animal", id, do: "feed" });
+// the backpack and the animal list come in separate messages: wait for both
+for (let k = 0; k < 150 && (a.inv.wheat === 5 || !(an().readyAt > Date.now())); k++) await sleep(100);
 ok("fed (walked there)", a.inv.wheat === 4 && an().readyAt > Date.now());
 send(a, { t: "animal", id, do: "collect" }); await sleep(500);
 ok("not ready yet", a.fails.includes("notReady"));

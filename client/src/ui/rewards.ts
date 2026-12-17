@@ -1,8 +1,10 @@
 // Rewards on screen: the celebration card (level, goal, daily gift), confetti, the goal banner and the "✨ Ready"
 // button.
-import { ITEMS, GOALS as GOAL_REWARDS, goalKey, DAILY_GIFTS, xpOf, type Inventory, type ItemId } from "@mpgame/shared";
+import {
+  ITEMS, GOALS as GOAL_REWARDS, goalKey, DAILY_GIFTS, xpOf, endlessGoal, ENDLESS_KEY, type Inventory, type ItemId,
+} from "@mpgame/shared";
 import { calm } from "../motion";
-import { GOALS, t } from "../i18n";
+import { GOALS, statText, t } from "../i18n";
 import { play as sound } from "../sfx";
 import { $, el, show } from "./dom";
 import { game, goalPending, setGoalPending, stats } from "./state";
@@ -89,29 +91,39 @@ export function dailyOpened(streak: number, gives: Inventory) {
 // ---- Goals: one at a time; a finished one glows green until its reward is collected ----
 /** For the first goals an arrow in the world shows where to tap (the game finds the nearest place). */
 const HINT_GOALS = 6;
-export function currentGoal() { return GOAL_REWARDS.findIndex((g) => !stats[goalKey(g.stat)]); }
+/** The goal shown now: the first fixed one not collected, then the endless ones after them (index ≥ GOALS.length). */
+export function currentGoal() {
+  const k = GOAL_REWARDS.findIndex((g) => !stats[goalKey(g.stat)]);
+  return k >= 0 ? k : GOAL_REWARDS.length + (stats[ENDLESS_KEY] ?? 0);
+}
+/** A goal's counter, how many it needs, its reward, title and how-to text. */
+function goalInfo(k: number) {
+  if (k < GOAL_REWARDS.length) return { stat: GOAL_REWARDS[k].stat, n: 1, reward: GOAL_REWARDS[k].reward, title: GOALS[k].title, how: GOALS[k].how };
+  const e = endlessGoal(k - GOAL_REWARDS.length);
+  return { ...e, title: statText(e.stat, e.n), how: t("endlessHow", Math.min(stats[e.stat] ?? 0, e.n), e.n) };
+}
 export function renderGoal() {
-  const k = currentGoal();
-  if (k === -1 || !GOALS[k]) { show("goal", false); game?.setHint(null); return; }
+  const k = currentGoal(), g = goalInfo(k);
   show("goal", true);
-  const done = stats[GOAL_REWARDS[k].stat] > 0, reward = list(GOAL_REWARDS[k].reward);
+  const done = (stats[g.stat] ?? 0) >= g.n, reward = list(g.reward);
   game?.setHint(k < HINT_GOALS && !done ? GOAL_REWARDS[k].stat : null);
   const was = $("goal").classList.contains("claim");
   $("goal").classList.toggle("claim", done);
   if (done) {
     if (!was) sound("pop");
-    $("goalTitle").textContent = t("goalClaim", GOALS[k].title, reward);
+    $("goalTitle").textContent = t("goalClaim", g.title, reward);
     $("goalHow").textContent = "";
   } else {
-    $("goalTitle").innerHTML = `🎯 ${t("goal", k + 1, GOALS.length)}: ${GOALS[k].title} <span class="gr">· 🎁 ${reward}</span>`;
-    $("goalHow").textContent = GOALS[k].how;
+    const num = k < GOALS.length ? t("goal", k + 1, GOALS.length) : t("goal", k + 1, "∞");
+    $("goalTitle").innerHTML = `🎯 ${num}: ${g.title} <span class="gr">· 🎁 ${reward}</span>`;
+    $("goalHow").textContent = g.how;
   }
 }
 // Tap the goal: collect its reward when done, otherwise fold its explanation away (or back).
 $("goal").classList.toggle("small", localStorage.getItem("goalSmall") === "1");
 $("goal").onclick = () => {
-  const k = currentGoal();
-  if (k >= 0 && stats[GOAL_REWARDS[k].stat] > 0) {
+  const k = currentGoal(), g = goalInfo(k);
+  if ((stats[g.stat] ?? 0) >= g.n) {
     if (!goalPending) { setGoalPending(true); game?.claimGoal(k); setTimeout(() => setGoalPending(false), 3000); }
     return;
   }

@@ -2,7 +2,7 @@
 // Functions of a running World (server/src/world.ts), split out by topic; `w` is the world.
 import {
   CRAFTS, ITEMS, MAX_STACK, TILE, WORLD_H, WORLD_W, canAfford, isItem, type Order, FISH_REST_MS, ORDER_COUNT,
-  makeOrder, rollCatch, isRaining,
+  makeOrder, rollCatch, isRaining, sellPrice, eventAt, FISH_SWARM_BONUS,
 } from "@mpgame/shared";
 import type { Conn, World } from "../world.js";
 import { isVehicle } from "../util.js";
@@ -15,7 +15,7 @@ export function trade(w: World, c: Conn, kind: "sell" | "buy", item: unknown, n:
   if (!isItem(item)) return;
   const count = Math.floor(Number(n));
   if (!(count >= 1 && count <= MAX_STACK)) return;
-  const price = kind === "sell" ? ITEMS[item].sell : ITEMS[item].buy;
+  const price = kind === "sell" ? sellPrice(item, Date.now()) : ITEMS[item].buy; // some goods are wanted today
   if (!price) return;
   if (kind === "buy" && ITEMS[item].kind === "tool" && (count > 1 || w.count(c, item) > 0)) return; // one is enough
   if (c.flying) return w.fail(c, "flying");
@@ -76,7 +76,9 @@ export function fish(w: World, c: Conn, x: number, y: number) {
   const rested = now - (w.fished.get(i) ?? 0) >= FISH_REST_MS;
   w.fished.set(i, now);
   if (w.fished.size > 2000) for (const [j, at] of w.fished) if (now - at > FISH_REST_MS) w.fished.delete(j);
-  const caught = rested ? rollCatch(Math.random, isRaining(now) ? 0.2 : 0) : null; // fish bite better in the rain
+  // fish bite better in the rain, and much better when a swarm is at the shore
+  const bonus = (isRaining(now) ? 0.2 : 0) + (eventAt(now)?.kind === "fishSwarm" ? FISH_SWARM_BONUS : 0);
+  const caught = rested ? rollCatch(Math.random, bonus) : null;
   w.add(c, "cast");
   if (caught) {
     w.give(c, caught);

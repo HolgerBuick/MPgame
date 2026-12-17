@@ -2,6 +2,13 @@
 
 Neueste Änderungen oben. Technische Einzelheiten stehen in den Commit-Nachrichten.
 
+## 2026-12-17 (6) – Jeden Tag etwas Neues
+- Drei Tagesaufgaben (passend zur Stufe), jede sofort belohnt, für alle drei gibt es Gold dazu.
+- Der Markt sucht jeden Tag zwei Waren und zahlt dafür 50 % mehr.
+- Ereignisse für eine Stunde: Erntefest, Fischschwarm, Glücksstunde.
+- Sammelalbum im Menü: Alles, was man findet, bekommt seinen Platz; volle Seiten bringen Belohnungen.
+- Nach dem letzten Ziel geht es weiter – mit immer größeren Zielen.
+
 ## 2026-12-17 (5) – Gefühl und Einstieg
 - Bäume kippen beim Fällen um, Steine zerbröseln; jedes Tippen zeigt einen kleinen Ring und klickt leise.
 - Das Handy vibriert kurz beim Ernten, Kaufen, bei Stufen und Glücksfunden (aus zusammen mit dem Ton).

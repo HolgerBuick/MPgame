@@ -98,6 +98,13 @@ Everything is done by tapping, there is no tool to pick:
   into chips (`tileFx`). Phones buzz briefly for gathering, buying, levels and finds (`BUZZ` in `sfx.ts`, off with the
   sound). „🍃 Less motion“ in ☰ (or the phone's own setting) turns off confetti, falling trees and pulsing buttons
   (`client/src/motion.ts`, CSS class `calm`).
+- **Every day something new** (`shared/src/daily.ts`, server side `server/src/features/daily.ts`, shown by
+  `client/src/ui/today.ts`): three **daily tasks** picked for the player's level when the day begins (`TASKS`,
+  `pickTasks`; progress in the stats keys `task0…2`, `taskN0…2`, `taskDone0…2`), each rewarded at once, a bonus for all
+  three; the market **wants** two goods a day (+50 %, `sellPrice`); **events** for an hour, the same for everyone
+  (`eventAt`: harvest festival +1 crop, fish swarm, lucky hour); the **album** in ☰ (`ALBUM`, stats `seen:<item>`,
+  `page:<id>`; a full page pays once); after the 23 fixed goals **endless goals** (`endlessGoal`, stats `endless`).
+  The small „📅“ line under the goal shows the tasks and the event; a tap opens the details.
 - **Clarity:** the market has tabs (sell with orders · buy · animals · vehicles), the help in ☰ folds out by topic,
   and up to three short messages stack above the bottom bar.
 - **Sell everything 💰:** one button in the market sells all produce and food at once.

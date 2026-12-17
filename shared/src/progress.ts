@@ -92,8 +92,8 @@ export const LUCKY_CHANCE = 0.06;
 const LUCKY: [number, Inventory][] = [
   [40, { coins: 15 }], [15, { coins: 40 }], [15, { iron: 1 }], [15, { carrotSeeds: 2 }], [8, { pumpkinSeeds: 1 }], [7, { gold: 1 }],
 ];
-export function rollLucky(rand: () => number): Inventory | null {
-  if (rand() >= LUCKY_CHANCE) return null;
+export function rollLucky(rand: () => number, chance = LUCKY_CHANCE): Inventory | null {
+  if (rand() >= chance) return null;
   let r = rand() * LUCKY.reduce((s, [w]) => s + w, 0);
   for (const [w, gives] of LUCKY) if ((r -= w) < 0) return gives;
   return LUCKY[0][1];

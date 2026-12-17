@@ -131,6 +131,19 @@
     #goal { pointer-events: auto; background: #1d3557eb; border-radius: 10px; padding: 7px 10px; font-size: 14px; max-width: 440px; cursor: pointer; }
     #goalHow { font-size: 13px; opacity: 0.9; margin-top: 3px; line-height: 1.35; }
     #goal.small #goalHow { display: none; }
+    #today { pointer-events: auto; border: 0; text-align: left; background: #2b2141e6; color: #fff; border-radius: 10px; padding: 5px 10px; font-size: 13px; max-width: 440px; }
+    #todayMore { display: none; margin-top: 4px; line-height: 1.5; }
+    #today.open #todayMore { display: block; }
+    #todayMore span { opacity: 0.8; font-size: 12px; }
+    #todayMore .done { opacity: 0.6; }
+    #todayMore .hint, #todayMore .ev { font-size: 12px; opacity: 0.9; margin-top: 3px; }
+    .wanted { background: #4a2f12; border-radius: 8px; padding: 6px 10px; }
+    .hot { color: #ffb347; }
+    .albumPage { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-bottom: 1px solid #ffffff14; }
+    .albumPage b { min-width: 118px; font-weight: 600; }
+    .albumPage .icons { flex: 1; font-size: 20px; letter-spacing: 2px; }
+    .albumPage .unseen { opacity: 0.35; }
+    .albumPage.full { background: #24402a; border-radius: 8px; }
     #side { align-self: flex-end; display: flex; gap: 6px; align-items: flex-start; }
     #side button { pointer-events: auto; border: 0; background: #000b; color: #fff; border-radius: 22px; width: 44px; height: 44px; font-size: 22px; }
     #emotes { pointer-events: auto; display: grid; grid-template-columns: repeat(4, 40px); gap: 4px; background: #000b; border-radius: 14px; padding: 6px; }
@@ -272,6 +285,7 @@
       <button id="centerBtn" class="hidden" data-i18n-title="centerTitle">📍</button>
     </div>
     <div id="goal" class="hidden"><div id="goalTitle"></div><div id="goalHow"></div></div>
+    <button id="today" class="hidden"><div id="todayLine"></div><div id="todayMore"></div></button>
     <button id="readyBtn" class="hidden"></button>
     <div id="side"><div id="emotes" class="hidden"></div><button id="emoteBtn" data-i18n-title="emotes">😊</button></div>
   </div>

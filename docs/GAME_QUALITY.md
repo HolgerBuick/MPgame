@@ -21,8 +21,9 @@ Lager und Markt werden mit der Zeit lang, und es gibt wenig *Entscheidungen* in 
 **Aufgaben:**
 - [ ] Ernten bringt manchmal eine „Prachtfrucht“ (goldener Kürbis …) mit mehr Wert – kleine Überraschung in der
       häufigsten Handlung (`shared/src/farming.ts`, Server `act` in `world.ts`).
-- [ ] Marktpreise schwanken leicht pro Tag (gleich für alle, aus dem Datum berechnet wie das Wetter) und der Markt
+- [x] Marktpreise schwanken leicht pro Tag (gleich für alle, aus dem Datum berechnet wie das Wetter) und der Markt
       zeigt „heute gefragt: 🥕 +30 %“ – gibt eine echte Entscheidung, was man anbaut (`shared/src/market.ts`).
+      *Erledigt:* zwei Waren pro Tag bringen +50 % (`wantedItems`, `sellPrice` in `shared/src/daily.ts`).
 - [ ] Gießen oder Dünger als optionale Beschleunigung (Regen gießt von allein) – macht Wetter bedeutsam.
 
 ## 2. Sofortiges, saftiges Feedback („Game Feel“)
@@ -51,10 +52,12 @@ hat keinen eigenen Klick, das Handy vibriert nie.
 Lücke: Nach dem letzten Ziel ist Schluss; es gibt keine Tagesaufgaben und kein großes Langzeitprojekt.
 
 **Aufgaben:**
-- [ ] **Tagesaufgaben:** drei kleine Aufgaben pro Tag („Ernte 10 Weizen“, „Fange 2 Fische“, „Koche 1 Brot“), aus
+- [x] **Tagesaufgaben:** drei kleine Aufgaben pro Tag („Ernte 10 Weizen“, „Fange 2 Fische“, „Koche 1 Brot“), aus
       dem Datum gewürfelt, mit Belohnung; ersetzt nicht das Tagesgeschenk (`shared/src/progress.ts`,
       `server/src/features/rewards.ts`, Karte in `client/src/ui/rewards.ts`).
-- [ ] Ziele nach dem letzten Ziel endlos weiter („Ernte 500 …“) mit steigenden Zahlen.
+      *Erledigt:* nach Stufe ausgewählt, automatisch belohnt, Bonus für alle drei (`TASKS`, `server/src/features/daily.ts`).
+- [x] Ziele nach dem letzten Ziel endlos weiter („Ernte 500 …“) mit steigenden Zahlen.
+      *Erledigt:* `endlessGoal`.
 - [ ] Ein großes Langzeitprojekt pro Welt, z. B. ein **Leuchtturm**, zu dem alle Spieler Material beitragen; er wird
       in Stufen sichtbar höher gebaut (siehe 8. Gemeinsam spielen).
 
@@ -99,8 +102,9 @@ Die Serie fällt nach einem verpassten Tag auf 1 zurück – das kann frustriere
 **Aufgaben:**
 - [x] Serie milder: ein verpasster Tag lässt die Serie nur einen Schritt zurückgehen statt auf 1 („Gnadentag“).
       *Erledigt:* `nextStreak` in `shared/src/progress.ts`.
-- [ ] **Sammelalbum:** jede Fischart, Pflanze, Tier, Gericht wird beim ersten Mal ins Album eingetragen; volle Seiten
+- [x] **Sammelalbum:** jede Fischart, Pflanze, Tier, Gericht wird beim ersten Mal ins Album eingetragen; volle Seiten
       geben Belohnungen. Billig zu bauen, lange motivierend (Stats-Schlüssel `seen:<id>`).
+      *Erledigt:* 5 Seiten im ☰-Menü (`ALBUM`, `albumSeen`).
 - [ ] Seltene Fänge/Funde mit eigener Fanfare und einem Eintrag im Welt-Ticker („Anna hat einen Goldfisch gefangen!“).
 
 ## 7. Abwechslung und Überraschung
@@ -111,8 +115,9 @@ Jahreszeiten. Das Spiel sollte sich jede Woche ein bisschen anders anfühlen.
 **Stand:** Tag/Nacht und Regen gibt es; sonst ist jeder Tag gleich.
 
 **Aufgaben:**
-- [ ] **Kleine Ereignisse** aus dem Datum berechnet (für alle gleich): ein wandernder Händler mit seltener Ware, ein
+- [x] **Kleine Ereignisse** aus dem Datum berechnet (für alle gleich): ein wandernder Händler mit seltener Ware, ein
       Schwarm Fische am Ufer, ein Regenbogen nach Regen mit Bonus-Ernte.
+      *Erledigt (Teil):* Erntefest, Fischschwarm, Glücksstunde je eine Stunde (`eventAt`). Offen: wandernder Händler.
 - [ ] **Jahreszeiten** (eine pro Woche): andere Farben, eine Saison-Pflanze, Schnee im Winter.
 - [ ] Nachts Glühwürmchen und ein seltener Nachtfisch – ein Grund, auch abends zu spielen.
 
@@ -239,7 +244,7 @@ Jede Runde ist ein Prompt groß und für sich spielbar. Am meisten Wirkung für 
 1. ✅ **Runde 1 – Gefühl und Einstieg:** Baum wackelt/kippt, Stein bröckelt, Tipp-Ring, Vibration (2);
    geführter Start mit Pfeil, Tagesgeschenk erst nach dem ersten Ziel, schnelle erste Ernte (4);
    mildere Serie (6); „Willkommen zurück“-Karte (12); „Weniger Bewegung“ (14).
-2. **Runde 2 – Jeden Tag etwas Neues:** Tagesaufgaben (3), Marktpreise des Tages (1), kleine Ereignisse (7),
+2. ✅ **Runde 2 – Jeden Tag etwas Neues:** Tagesaufgaben (3), Marktpreise des Tages (1), kleine Ereignisse (7),
    Sammelalbum (6), endlose Ziele (3).
 3. **Runde 3 – Klang:** Musik und Umgebungsgeräusche (13).
 4. **Runde 4 – Miteinander:** Geschenke, Welt-Ticker, gemeinsames Weltprojekt (8).
