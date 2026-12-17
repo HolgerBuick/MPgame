@@ -77,5 +77,5 @@ await p.click("#marketBtn"); await sleep(300);
 await p.click("#menuBtn"); await sleep(400);
 await p.click("details.help >> nth=0"); await sleep(300);
 await p.screenshot({ path: O + "/d-menu.png" });
-console.log("errors:", errs);
+ok("no errors in the page" + (errs.length ? ": " + errs.join(" | ") : ""), errs.length === 0);
 await br.close(); await stop();

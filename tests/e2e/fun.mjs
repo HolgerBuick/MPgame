@@ -1,6 +1,6 @@
 // Fishing, market orders, emotes (protocol).
 import fs from "node:fs";
-import { sleep, ok, start, stop, api, join, send, idle, go, findAll, near, setup, editSave, dayNow, W, B, OUT } from "./lib.mjs";
+import { sleep, ok, start, stop, api, join, send, idle, go, findAll, near, reachable, setup, editSave, dayNow, W, B, OUT } from "./lib.mjs";
 const { DIR } = setup("fun");
 await start();
 const ta = (await api("POST", "/api/register", { name: "Fin" + (Date.now() % 1000), password: "1234" })).token;
@@ -11,7 +11,9 @@ ok("orders on join (3)", a.orders?.list?.length === 3);
 const o0 = a.orders.list[0];
 ok("order fields", o0.n > 0 && o0.reward > 0 && typeof o0.item === "string");
 // fishing without a rod
-const water = near(findAll(a, (t, x, y) => t === 1 && [[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy]) => ![1,16].includes(a.tiles[(y+dy)*W+x+dx]) && a.tiles[(y+dy)*W+x+dx] !== undefined && ![2,4,11,15].includes(a.tiles[(y+dy)*W+x+dx]))), 32, 48);
+// water next to a spot the figure can reach from where it stands
+const land = reachable(a, Math.floor(a.me.x), Math.floor(a.me.y));
+const water = near(findAll(a, (t, x, y) => t === 1 && [[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy]) => land.has((y+dy)*W+x+dx))), 32, 48);
 const wt = water[0];
 send(a, { t: "goto", x: wt.x, y: wt.y, action: "fish" }); await idle(a);
 ok("no rod → needRod", a.fails.includes("needRod"));

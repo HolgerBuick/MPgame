@@ -1,0 +1,118 @@
+// Rewards on screen: the celebration card (level, goal, daily gift), confetti, the goal banner and the "✨ Ready"
+// button.
+import { ITEMS, GOALS as GOAL_REWARDS, goalKey, DAILY_GIFTS, type Inventory, type ItemId } from "@mpgame/shared";
+import { GOALS, t } from "../i18n";
+import { play as sound } from "../sfx";
+import { $, el, show } from "./dom";
+import { game, goalPending, setGoalPending, stats } from "./state";
+import { rideNow } from "./hud";
+import { list } from "./format";
+
+// ---- The celebration card (a level, a goal reward, the daily gift); more than one wait their turn ----
+export type Party = { icon: string; title: string; sub: string; gives?: Inventory; sound?: Parameters<typeof sound>[0]; days?: number; button?: string; onButton?: () => void };
+export const parties: Party[] = [];
+export function celebrate(p: Party) {
+  parties.push(p);
+  if (parties.length === 1) showParty();
+}
+export function showParty() {
+  const p = parties[0];
+  if (!p) { show("celebrate", false); return; }
+  show("celebrate", true);
+  $("celIcon").textContent = p.icon;
+  $("celTitle").textContent = p.title;
+  $("celSub").textContent = p.sub;
+  show("celSub", !!p.sub);
+  $("celGives").replaceChildren(...(Object.entries(p.gives ?? {}) as [ItemId, number][]).map(([k, n], i) => {
+    const s = el("span", "", `+${n} ${ITEMS[k].icon}`);
+    s.style.animationDelay = `${0.25 + i * 0.12}s`;
+    return s;
+  }));
+  show("celDays", p.days !== undefined);
+  if (p.days !== undefined) {
+    const day = ((p.days - 1) % DAILY_GIFTS.length) + 1, opened = !p.onButton;
+    $("celDays").replaceChildren(...DAILY_GIFTS.map((g, i) => {
+      const d = el("div", i + 1 < day || (opened && i + 1 === day) ? "done" : i + 1 === day ? "today" : "",
+        `${t("dailyDay", i + 1)}<b>${g.gold ? "🥇" : "🪙"}</b>${g.coins}`);
+      return d;
+    }));
+  }
+  $("celBtn").textContent = p.button ?? t("great");
+  if (p.sound) sound(p.sound);
+  if (p.gives) { confetti(); setTimeout(() => sound("claim"), 350); }
+}
+$("celBtn").onclick = () => {
+  const p = parties[0];
+  if (p?.onButton) { p.onButton(); return; } // (the card changes when the answer comes)
+  parties.shift();
+  showParty();
+};
+export function confetti() {
+  const colors = ["#ffd34d", "#ff6b6b", "#4dd2ff", "#7cff6b", "#ff8cf0", "#ffffff"];
+  for (let i = 0; i < 70; i++) {
+    const c = el("span", "confetti");
+    c.style.left = `${Math.random() * 100}vw`;
+    c.style.background = colors[i % colors.length];
+    c.style.setProperty("--dx", `${(Math.random() - 0.5) * 160}px`);
+    c.style.setProperty("--r", `${(Math.random() - 0.5) * 1440}deg`);
+    c.style.animationDuration = `${1.6 + Math.random() * 1.6}s`;
+    c.style.animationDelay = `${Math.random() * 0.4}s`;
+    $("fx").append(c);
+    setTimeout(() => c.remove(), 3800);
+  }
+}
+// ---- The daily gift: shown when I come in, opened with a tap ----
+export function showDaily(streak: number) {
+  celebrate({ icon: "🎁", title: t("dailyTitle"), sub: t("dailyHint"), days: streak, button: t("dailyOpen"), sound: "pop",
+    onButton: () => { $<HTMLButtonElement>("celBtn").disabled = true; game?.claimDaily(); } });
+}
+export function dailyOpened(streak: number, gives: Inventory) {
+  $<HTMLButtonElement>("celBtn").disabled = false;
+  const p = parties[0];
+  const card = { icon: "🎉", title: t("dailyGot", streak), sub: "", days: streak, gives, sound: "gift" as const };
+  if (p?.days !== undefined && p.onButton) { parties[0] = card; showParty(); } else celebrate(card);
+}
+
+// ---- Goals: one at a time; a finished one glows green until its reward is collected ----
+export function currentGoal() { return GOAL_REWARDS.findIndex((g) => !stats[goalKey(g.stat)]); }
+export function renderGoal() {
+  const k = currentGoal();
+  if (k === -1 || !GOALS[k]) { show("goal", false); return; }
+  show("goal", true);
+  const done = stats[GOAL_REWARDS[k].stat] > 0, reward = list(GOAL_REWARDS[k].reward);
+  const was = $("goal").classList.contains("claim");
+  $("goal").classList.toggle("claim", done);
+  if (done) {
+    if (!was) sound("pop");
+    $("goalTitle").textContent = t("goalClaim", GOALS[k].title, reward);
+    $("goalHow").textContent = "";
+  } else {
+    $("goalTitle").innerHTML = `🎯 ${t("goal", k + 1, GOALS.length)}: ${GOALS[k].title} <span class="gr">· 🎁 ${reward}</span>`;
+    $("goalHow").textContent = GOALS[k].how;
+  }
+}
+// Tap the goal: collect its reward when done, otherwise fold its explanation away (or back).
+$("goal").classList.toggle("small", localStorage.getItem("goalSmall") === "1");
+$("goal").onclick = () => {
+  const k = currentGoal();
+  if (k >= 0 && stats[GOAL_REWARDS[k].stat] > 0) {
+    if (!goalPending) { setGoalPending(true); game?.claimGoal(k); setTimeout(() => setGoalPending(false), 3000); }
+    return;
+  }
+  localStorage.setItem("goalSmall", $("goal").classList.toggle("small") ? "1" : "0");
+};
+
+// ---- "✨ Ready": ripe crops and my full animals nearby; a tap collects the nearest ----
+export function renderReady() {
+  const r = game?.ready(14);
+  if (!r || (!r.crops && !r.animals) || rideNow().flying) { show("readyBtn", false); return; }
+  show("readyBtn", true);
+  $("readyBtn").innerHTML = `${t("readyLine")}: ${[r.crops ? `🌾 ${r.crops}` : "", r.animals ? `🐾 ${r.animals}` : ""].filter(Boolean).join(" · ")}<small>${t("readyHint")}</small>`;
+}
+$("readyBtn").onclick = () => {
+  const n = game?.ready(14).nearest;
+  if (!n) return;
+  if (n.animal !== undefined) game?.animal(n.animal, "collect");
+  else game?.act(n.x, n.y, "harvest");
+};
+setInterval(() => { if (game) renderReady(); }, 1000);

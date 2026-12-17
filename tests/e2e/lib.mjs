@@ -100,6 +100,20 @@ export const go = async (s, x, y) => {
   await sleep(300);
 };
 export const findAll = (s, f) => { const out = []; for (let i = 0; i < W * 96; i++) if (f(s.tiles[i], i % W, (i / W) | 0)) out.push({ x: i % W, y: (i / W) | 0 }); return out; };
+/** Tiles the figure can walk to from (x, y): a generated island can hide shore spots behind trees and rocks. */
+export function reachable(s, x, y) {
+  const walk = new Set([0, 3, 5, 7, 9, 16]); // grass, sand, field, floor, path, bridge
+  const seen = new Set([y * W + x]), todo = [y * W + x];
+  while (todo.length) {
+    const i = todo.pop(), cx = i % W, cy = (i / W) | 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = cx + dx, ny = cy + dy, j = ny * W + nx;
+      if (nx < 0 || ny < 0 || nx >= W || ny >= 96 || seen.has(j) || !walk.has(s.tiles[j])) continue;
+      seen.add(j); todo.push(j);
+    }
+  }
+  return seen;
+}
 export const near = (list, x, y) => list.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
 /** Today's day number for the daily gift (to mark it as opened in a save, so it doesn't pop up). */
 export const dayNow = () => Math.floor((Date.now() + 3_600_000) / 86_400_000);

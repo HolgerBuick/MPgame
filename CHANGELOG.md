@@ -2,6 +2,11 @@
 
 Neueste Änderungen oben. Technische Einzelheiten stehen in den Commit-Nachrichten.
 
+## 2026-12-17 (4) – Aufgeräumter Code und ein Plan
+- Server und Browser-Seite in Dateien nach Themen aufgeteilt (Belohnungen, Markt, Tiere, Lager, Fahrzeuge …);
+  am Spiel ändert sich dadurch nichts.
+- Neue Liste „Was ein Spiel wirklich gut macht“ mit Aufgaben und Reihenfolge: `docs/GAME_QUALITY.md`.
+
 ## 2026-12-17 (3) – Vorbereitung für die Weiterentwicklung
 - Automatische Sicherungen aller Welten und Konten: bei jedem Serverstart und täglich (14 Tage).
 - Speicherformat mit Versionsnummer, damit alte Welten bei Änderungen sicher umgewandelt werden.

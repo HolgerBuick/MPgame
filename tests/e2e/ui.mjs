@@ -50,5 +50,5 @@ await p.screenshot({ path: O + "/ui-map.png" });
 await p.evaluate(() => { window.__dayTime = 0.0; }); await sleep(1500);
 await p.click("#mapBtn"); await sleep(500);
 await p.screenshot({ path: O + "/ui-night.png" });
-console.log("errors:", errs);
+ok("no errors in the page" + (errs.length ? ": " + errs.join(" | ") : ""), errs.length === 0);
 await br.close(); await stop();

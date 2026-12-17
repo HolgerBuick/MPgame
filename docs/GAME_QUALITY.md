@@ -1,0 +1,240 @@
+# Was ein Spiel wirklich gut macht – und was das für „Die Insel“ heißt
+
+Eine Arbeitsliste. Jeder Punkt hat drei Teile: **Worum es geht** (die Regel, die für fast jedes gute Spiel gilt),
+**Stand** (wie „Die Insel“ heute dasteht, ehrlich) und **Aufgaben** (konkret, mit der Stelle im Code).
+Ganz unten steht eine Reihenfolge für die Umsetzung in Runden. Erledigtes wird abgehakt (`[x]`), Neues ergänzt.
+
+Leitfrage für alles: *Will ein Spieler nach 5 Minuten weiterspielen, und kommt er morgen wieder – weil es ihm Freude
+macht, nicht weil er sich gedrängt fühlt?*
+
+---
+
+## 1. Eine Kernschleife, die sich gut anfühlt
+
+**Worum es geht:** Das, was man immer wieder tut (bei uns: sammeln → pflanzen → ernten → verkaufen → bauen), muss
+schon für sich Spaß machen – auch ohne Belohnungen drumherum. Jede Runde der Schleife sollte etwas Neues freischalten
+oder sichtbar verändern.
+
+**Stand:** Die Schleife steht und ist durch Ziele, Stufen und Aufträge gut gefüllt. Schwach: Die Wege zwischen Feld,
+Lager und Markt werden mit der Zeit lang, und es gibt wenig *Entscheidungen* in der Schleife (was lohnt sich mehr?).
+
+**Aufgaben:**
+- [ ] Ernten bringt manchmal eine „Prachtfrucht“ (goldener Kürbis …) mit mehr Wert – kleine Überraschung in der
+      häufigsten Handlung (`shared/src/farming.ts`, Server `act` in `world.ts`).
+- [ ] Marktpreise schwanken leicht pro Tag (gleich für alle, aus dem Datum berechnet wie das Wetter) und der Markt
+      zeigt „heute gefragt: 🥕 +30 %“ – gibt eine echte Entscheidung, was man anbaut (`shared/src/market.ts`).
+- [ ] Gießen oder Dünger als optionale Beschleunigung (Regen gießt von allein) – macht Wetter bedeutsam.
+
+## 2. Sofortiges, saftiges Feedback („Game Feel“)
+
+**Worum es geht:** Jede Berührung braucht eine Antwort in unter 100 ms: Bewegung, Klang, Teilchen, Zahl. Kleine
+Übertreibungen (Wackeln, Aufploppen, Nachfedern) machen einfache Handlungen befriedigend.
+
+**Stand:** Schon viel da: fliegende Beute, hochzählende Zahlen, Combos, Glitzern, über 40 Klänge.
+Lücken: Fällen und Abbauen haben keinen Treffer-Moment (der Baum wackelt nicht, fällt nicht), Tippen auf eine Kachel
+hat keinen eigenen Klick, das Handy vibriert nie.
+
+**Aufgaben:**
+- [ ] Baum wackelt bei jedem Axtschlag und kippt beim Fällen um; Stein bröckelt mit Splittern (`client/src/game.ts`).
+- [ ] Kurze Vibration (`navigator.vibrate(15)`) bei Ernte, Kauf, Stufe – abschaltbar zusammen mit dem Ton.
+- [ ] Leiser Tipp-Klick und ein kleiner Ring an der getippten Stelle, damit jede Eingabe bestätigt ist.
+- [ ] Fußspuren/Staub beim Laufen, Wasserspritzer am Ufer.
+
+## 3. Klare Ziele auf drei Zeitskalen
+
+**Worum es geht:** Immer ein Ziel für *jetzt* (die nächste Minute), für *heute* (diese Sitzung) und für *später*
+(Wochen). Der Spieler sollte nie fragen „was soll ich jetzt tun?“.
+
+**Stand:** Jetzt: Aktionsleiste und „✨ Fertig“. Heute: Ziel-Banner (23 Ziele), Aufträge. Später: Stufen, Flugzeug.
+Lücke: Nach dem letzten Ziel ist Schluss; es gibt keine Tagesaufgaben und kein großes Langzeitprojekt.
+
+**Aufgaben:**
+- [ ] **Tagesaufgaben:** drei kleine Aufgaben pro Tag („Ernte 10 Weizen“, „Fange 2 Fische“, „Koche 1 Brot“), aus
+      dem Datum gewürfelt, mit Belohnung; ersetzt nicht das Tagesgeschenk (`shared/src/progress.ts`,
+      `server/src/features/rewards.ts`, Karte in `client/src/ui/rewards.ts`).
+- [ ] Ziele nach dem letzten Ziel endlos weiter („Ernte 500 …“) mit steigenden Zahlen.
+- [ ] Ein großes Langzeitprojekt pro Welt, z. B. ein **Leuchtturm**, zu dem alle Spieler Material beitragen; er wird
+      in Stufen sichtbar höher gebaut (siehe 8. Gemeinsam spielen).
+
+## 4. Die ersten 5 Minuten (Einstieg)
+
+**Worum es geht:** Neue Spieler entscheiden in Minuten, ob sie bleiben. Zeigen statt erklären, ein Schritt nach dem
+anderen, früh ein Erfolgserlebnis, nichts Wichtiges hinter Text verstecken.
+
+**Stand:** Die ersten Ziele führen grob, die Hilfe steht im Menü. Aber ein neuer Spieler sieht sofort viele Knöpfe und
+Karten (Tagesgeschenk über allem), und nichts zeigt mit dem Finger, *wohin* er tippen soll.
+
+**Aufgaben:**
+- [ ] Geführter Start für neue Spieler: ein hüpfender Pfeil über dem nächsten Ziel in der Welt („tippe den Baum“), bis
+      die ersten 3–4 Ziele geschafft sind (Ziel → Kachelart → nächste passende Kachel suchen, im Client).
+- [ ] Am ersten Tag kein Tagesgeschenk-Popup vor dem ersten Ziel; erst danach (Reihenfolge in `ui/rewards.ts`).
+- [ ] Knöpfe erst einblenden, wenn sie gebraucht werden (Fahrzeugknopf erst mit Fahrzeug, Lager erst mit Lager).
+- [ ] Die erste Ernte reift schneller (z. B. 30 s), damit die Schleife einmal ganz erlebt wird.
+
+## 5. Übersicht und Lesbarkeit
+
+**Worum es geht:** Auf einen Blick erkennen: Was gehört mir? Was ist fertig? Was kann ich hier tun? Was fehlt mir?
+Gleiche Dinge sehen immer gleich aus.
+
+**Stand:** Gut: ausgegraute Aktionen sagen, was fehlt; Abzeichen an Tieren; Fortschrittsbalken an Feldern.
+Lücken: Eigenes und Fremdes ist schwer zu unterscheiden; auf der Karte sieht man nicht, wo etwas fertig ist.
+
+**Aufgaben:**
+- [ ] Eigene Felder/Bauten mit einem dezenten Rahmen in der Spielerfarbe (Farbe kommt schon aus der Spieler-ID).
+- [ ] Minikarte zeigt reife Felder, hungrige Tiere und offene Aufträge als Punkte (`client/src/minimap.ts`).
+- [ ] Ein „Was ist das?“-Langdruck auf jede Kachel/Sache mit kurzem Text.
+
+## 6. Belohnungsrhythmus – ohne Druck
+
+**Worum es geht:** Mischung aus festen (Stufe, Ziel), variablen (Glücksfund, Fang) und seltenen großen Belohnungen.
+Aber: keine Verlustangst als Hebel (keine verfallenden Serien mit Strafe, keine Countdowns, die Druck machen).
+
+**Stand:** Viele Belohnungen schon da (Tagesgeschenk mit 7-Tage-Serie, Glücksfunde, Stufen- und Zielprämien).
+Die Serie fällt nach einem verpassten Tag auf 1 zurück – das kann frustrieren.
+
+**Aufgaben:**
+- [ ] Serie milder: ein verpasster Tag lässt die Serie nur einen Schritt zurückgehen statt auf 1 („Gnadentag“).
+- [ ] **Sammelalbum:** jede Fischart, Pflanze, Tier, Gericht wird beim ersten Mal ins Album eingetragen; volle Seiten
+      geben Belohnungen. Billig zu bauen, lange motivierend (Stats-Schlüssel `seen:<id>`).
+- [ ] Seltene Fänge/Funde mit eigener Fanfare und einem Eintrag im Welt-Ticker („Anna hat einen Goldfisch gefangen!“).
+
+## 7. Abwechslung und Überraschung
+
+**Worum es geht:** Das Gleiche in leicht anderer Form hält frisch: Tageszeit, Wetter, Ereignisse, seltene Besucher,
+Jahreszeiten. Das Spiel sollte sich jede Woche ein bisschen anders anfühlen.
+
+**Stand:** Tag/Nacht und Regen gibt es; sonst ist jeder Tag gleich.
+
+**Aufgaben:**
+- [ ] **Kleine Ereignisse** aus dem Datum berechnet (für alle gleich): ein wandernder Händler mit seltener Ware, ein
+      Schwarm Fische am Ufer, ein Regenbogen nach Regen mit Bonus-Ernte.
+- [ ] **Jahreszeiten** (eine pro Woche): andere Farben, eine Saison-Pflanze, Schnee im Winter.
+- [ ] Nachts Glühwürmchen und ein seltener Nachtfisch – ein Grund, auch abends zu spielen.
+
+## 8. Gemeinsam spielen
+
+**Worum es geht:** Mehrspieler glänzt, wenn man sich *gegenseitig braucht oder beschenkt*, nicht nur nebeneinander
+steht. Kooperation vor Konkurrenz in einem gemütlichen Spiel; Ärgern (Rammen, Raketen) nur in Maßen.
+
+**Stand:** Gemeinsame Welt, Emotes, Aufträge (wer zuerst liefert). Gegeneinander gibt es mehr als Miteinander.
+
+**Aufgaben:**
+- [ ] **Geschenke:** Dinge einem anderen Spieler schenken (antippen → „Schenken“), mit Herzchen-Animation.
+- [ ] **Gemeinsames Weltprojekt** (Leuchtturm/Brücke/Festplatz): Beiträge aller füllen einen Balken; fertig gibt es
+      eine Belohnung für alle und ein sichtbares Bauwerk.
+- [ ] Gemeinsame Aufträge, die mehrere zusammen erfüllen (Beitrag wird anteilig belohnt).
+- [ ] Ein Welt-Ticker oben („Ben hat ein Flugzeug gebaut“), damit man die anderen wahrnimmt.
+
+## 9. Selbstausdruck und Gestalten
+
+**Worum es geht:** In Gemütlich-Spielen ist das Gestalten der eigentliche Langzeitmotor: Der Spieler macht seinen Ort
+schön und zeigt ihn her.
+
+**Stand:** Zäune, Wege, Böden, Vogelscheuche – funktional, wenig Deko.
+
+**Aufgaben:**
+- [ ] Deko-Gegenstände: Blumenbeete (verschiedene Farben), Bank, Laterne (leuchtet nachts), Brunnen, Hecke.
+- [ ] Eigenes kleines Haus, das man ausbauen kann (Stufe 1–3, sieht jedes Mal anders aus).
+- [ ] Figur anpassen: Hutfarbe und Hemdfarbe wählen (heute aus der ID berechnet; `client/src/figure.ts`).
+
+## 10. Meisterschaft und Tiefe
+
+**Worum es geht:** Es sollte etwas geben, das man *besser* machen kann, nicht nur *mehr*: Planung, Wege, Timing.
+
+**Aufgaben:**
+- [ ] Werkzeug-Stufen (Axt, Spitzhacke, Angel): bessere sind schneller oder bringen mehr (`shared/src/items.ts`).
+- [ ] Angeln mit kleinem Geschicklichkeits-Moment (im richtigen Augenblick tippen → besserer Fang).
+- [ ] Rezepte, die Ketten bilden (Mehl → Brot → Kuchen), damit Planen sich lohnt.
+
+## 11. Wirtschaft im Gleichgewicht
+
+**Worum es geht:** Geld braucht Quellen *und* Senken. Ohne Senken wird alles billig und Ziele verlieren Wert.
+
+**Stand:** Viele Quellen (Verkauf, Aufträge, Belohnungen), wenige Senken (Fahrzeuge, Raketen, Tiere).
+
+**Aufgaben:**
+- [ ] Einen Balance-Test schreiben: simulierte Stunden Spiel → wie viele Münzen, wann welches Ziel (unit test mit den
+      Tabellen aus `shared/`), damit Änderungen an Preisen nicht aus Versehen alles kippen.
+- [ ] Neue Senken mit Freude statt Pflicht: Deko, Hausausbau, Saison-Saatgut, Inselerweiterung.
+
+## 12. Respekt vor der Zeit des Spielers
+
+**Worum es geht:** Kurze Sitzungen (2–5 Minuten am Handy) müssen sich lohnen; lange Abwesenheit darf nicht bestrafen.
+Nichts geht verloren, nichts verdirbt fies.
+
+**Stand:** Pflanzen wachsen weiter, während man weg ist. „✨ Fertig“ zeigt, was zu tun ist.
+
+**Aufgaben:**
+- [ ] „Willkommen zurück“-Karte: was in der Zeit passiert ist (X reif, Y Eier, Aufträge), mit einem Knopf „alles
+      einsammeln“ gehen (die Figur läuft die Runde selbst).
+- [ ] **Push-Benachrichtigungen** (PWA, freiwillig): „Deine Kürbisse sind reif“ – höchstens eine am Tag.
+
+## 13. Klang und Musik
+
+**Worum es geht:** Musik trägt die Stimmung mehr als jede Grafik; Geräusche der Umgebung machen die Welt lebendig.
+
+**Stand:** Viele Effektklänge, keine Musik, keine Umgebungsgeräusche.
+
+**Aufgaben:**
+- [ ] Ruhige, im Code erzeugte Musik (wenige Akkorde, Pentatonik, langsam wechselnd), anders bei Tag/Nacht/Regen;
+      eigener Regler im Menü, getrennt von den Effekten (`client/src/sfx.ts` oder neue `music.ts`).
+- [ ] Umgebung: Wellen am Ufer, Vögel am Tag, Grillen nachts, Regenrauschen – leise, je nach Ort der Kamera.
+
+## 14. Zugänglichkeit
+
+**Worum es geht:** Mehr Menschen können spielen, wenn Text groß genug ist, Farbe nicht die einzige Information trägt
+und nichts schnelle Reaktionen verlangt.
+
+**Aufgaben:**
+- [ ] Schriftgröße im Menü einstellbar (klein/mittel/groß); alle Tippflächen mindestens 44 px.
+- [ ] „Weniger Bewegung“ (Konfetti, Wackeln aus) – auch automatisch bei `prefers-reduced-motion`.
+- [ ] Zustände nicht nur über Farbe zeigen (z. B. reif = Glitzern *und* Symbol).
+
+## 15. Leistung und Verlässlichkeit
+
+**Worum es geht:** Ruckeln, lange Ladezeiten oder verlorene Fortschritte zerstören jedes noch so gute Spiel.
+
+**Stand:** Der Client ist ein Paket von ~1,6 MB (≈390 kB gezippt), davon das meiste Phaser. Server speichert und
+sichert regelmäßig.
+
+**Aufgaben:**
+- [ ] Ladebildschirm mit Fortschritt und ein Spieltipp, statt leerer Seite.
+- [ ] Phaser in eigenes Bündel aufteilen, damit Updates schneller laden (Vite `manualChunks`).
+- [ ] Bildrate auf schwachen Handys messen (e2e-Test misst schon Frames) und Teilcheneffekte dann drosseln.
+- [ ] Verbindungsabbruch sichtbar und freundlich behandeln („Verbinde neu …“), ohne dass Eingaben verloren gehen.
+
+## 16. Feinschliff und Fehlerfreiheit
+
+**Worum es geht:** Hunderte kleine Dinge: kein Text läuft über, keine Knöpfe ohne Wirkung, keine Sackgassen
+(z. B. eingeschlossen hinter eigenem Zaun ohne Tor), Rückgängig für Missgeschicke.
+
+**Aufgaben:**
+- [ ] „Rückgängig“ für das zuletzt Abgerissene/Weggeworfene (ein paar Sekunden lang, als Knopf im Toast).
+- [ ] Sackgassen-Prüfung: Spieler steckt fest → „🏠 Nach Hause“ im Menü teleportiert zum Start.
+- [ ] Browser-Fehler automatisch an den Server melden (kleiner Endpunkt, ohne persönliche Daten).
+
+## 17. Messen und Zuhören
+
+**Worum es geht:** Gute Spiele werden durch Beobachten besser: Wo hören Spieler auf? Welches Ziel bleibt liegen?
+
+**Aufgaben:**
+- [ ] Anonyme Zähler auf dem Server (wie viele Spieler erreichen Ziel 1, 5, 10 …; wie lange dauert Stufe 2) – nur
+      Summen, keine Personen; sichtbar im Admin-Bereich.
+- [ ] Im Menü ein Knopf „💬 Idee oder Fehler melden“ (führt zur GitHub-Issue-Seite oder speichert eine kurze Nachricht).
+
+---
+
+## Reihenfolge für die Umsetzung
+
+Jede Runde ist ein Prompt groß und für sich spielbar. Am meisten Wirkung für wenig Aufwand zuerst.
+
+1. **Runde 1 – Gefühl und Einstieg:** Baum wackelt/kippt, Stein bröckelt, Tipp-Ring, Vibration (2);
+   geführter Start mit Pfeil, Tagesgeschenk erst nach dem ersten Ziel, schnelle erste Ernte (4);
+   mildere Serie (6); „Willkommen zurück“-Karte (12); „Weniger Bewegung“ (14).
+2. **Runde 2 – Jeden Tag etwas Neues:** Tagesaufgaben (3), Marktpreise des Tages (1), kleine Ereignisse (7),
+   Sammelalbum (6), endlose Ziele (3).
+3. **Runde 3 – Klang:** Musik und Umgebungsgeräusche (13).
+4. **Runde 4 – Miteinander:** Geschenke, Welt-Ticker, gemeinsames Weltprojekt (8).
+5. **Runde 5 – Gestalten:** Deko, Haus, Figur anpassen (9).
+6. **Runde 6 – Tiefe:** Werkzeug-Stufen, Angel-Moment, Rezeptketten (10), Balance-Test (11).
+7. **Laufend:** Leistung (15), Feinschliff (16), Messen (17), Jahreszeiten (7), Push (12).

@@ -37,7 +37,14 @@ function of the clock (`isRaining`, the time of day in `client/src/daytime.ts`).
 | `index.ts` | HTTP (JSON API: login, worlds, admin), static client files, WebSocket upgrade |
 | `auth.ts`, `users.ts` | signed login tokens; accounts (scrypt hashes) in `users.json` |
 | `manager.ts` | all worlds: create, start when someone joins, save every 30 s, unload when empty; `migrate` for old saves |
-| `world.ts` | **one running world**: players, routes, actions, vehicles, animals, cooking, rewards — 20 ticks/s |
+| `world.ts` | **one running world**, its core: players joining/leaving, the message switch (`handle`), backpack, routes and the action queue, the tick (20/s), sending |
+| `features/rewards.ts` | `grant`, lucky finds, goal rewards, the daily gift |
+| `features/market.ts` | selling/buying, market orders, fishing, the workshop |
+| `features/farm.ts` | animals (buy, feed, collect, roam) and the kitchen |
+| `features/storage.ts` | storehouses, throwing away, spilling into a vehicle when the backpack is full, loading cargo |
+| `features/vehicles.ts` | tractor, trailer, plane: parking, getting in/out, driving, ramming, healing |
+| `features/combat.ts` | rockets and anti-aircraft guns |
+| `util.ts` | small helpers used by several of the above |
 | `worldgen.ts` | generating a new island (seeded) |
 | `store.ts` | `SavedWorld` (the save format, `SAVE_VERSION`) and the file store |
 | `backup.ts` | copies of all saves at start and daily |
@@ -46,11 +53,24 @@ The server is **authoritative**: clients only say what they want (`goto`, `act` 
 the server checks reach, costs and room, changes the world and tells everyone what changed. A client can't cheat by
 sending a different message.
 
+A feature file holds plain functions that take the world first (`cook(w, c, i, recipe)`); `World.handle` calls them.
+That is why the `World` members they use are not `private`. A new feature gets its own file in `features/`.
+
 ### client/src
+
+Other files read the state in `ui/state.ts` directly (ES modules see the current value) but change it only through
+its setters (`setInv(items)`), because an imported variable can't be assigned to.
 
 | File | What is in it |
 |---|---|
-| `main.ts` | the page around the game: login/lobby, top bar, goal banner, action bar, sheets (backpack, market, storehouse, map, menu), rewards and celebration cards, toasts |
+| `main.ts` | the page around the game: screens (login, lobby, game), joining/leaving a world, handling the server's messages, install button |
+| `ui/state.ts` | the page's shared state (game, inventory, stats, open sheet …) as `export let` + setters |
+| `ui/hud.ts` | top bar (count-up numbers, XP bar, flying loot), vehicle button, notices, emotes, day/rain messages |
+| `ui/rewards.ts` | celebration cards (level, goal, daily gift), confetti, goal banner, "✨ Ready" button |
+| `ui/actions.ts` | the action bar for the tapped tile/vehicle/animal/kitchen and repeat mode |
+| `ui/sheets.ts` | bottom sheets: backpack, market (tabs), storehouse, map, menu |
+| `ui/admin.ts` | the admin area |
+| `ui/dom.ts`, `ui/format.ts` | DOM helpers and toasts; writing amounts, times and dates |
 | `game.ts` | the Phaser scene: tilemaps, figures, vehicles, animals, input (tap, drag, pinch, swipe), camera, effects; `startGame` returns a `GameHandle` (what `main.ts` may ask/tell the game) and takes `Callbacks` (what the game tells `main.ts`) |
 | `tiles.ts`, `figure.ts`, `animals.ts` | all pictures, drawn in code (no image files) |
 | `ambient.ts`, `daytime.ts` | day/night, rain, clouds, butterflies, fireflies, gulls |
@@ -61,10 +81,10 @@ sending a different message.
 
 ## A message, start to end (example: cooking)
 
-1. The player taps their kitchen → `game.ts` selects it → `main.ts` shows recipe buttons (`renderPlaceButtons`).
+1. The player taps their kitchen → `game.ts` selects it → `ui/actions.ts` shows recipe buttons (`renderPlaceButtons`).
 2. Tap "Käse" → `game.cook(i, "cheese")` → `ClientMsg { t: "cook", i, recipe }` over the WebSocket.
-3. `world.ts` `handle` → `cook()`: own kitchen? in reach (else walk there with `goNear` and try again)? ingredients?
-   room? → take/give items, count stats → `sendInv` (+ maybe a `reward`) and `broadcast({ t: "cooked" })`.
+3. `world.ts` `handle` → `cook()` in `features/farm.ts`: own kitchen? in reach (else walk there with `goNear` and
+   try again)? ingredients? room? → take/give items, count stats → `sendInv` (+ maybe a `reward`) and `broadcast({ t: "cooked" })`.
 4. Client: `inv` → backpack, flying icons, top bar; `cooked` → smoke and sound near the kitchen.
 
 ## Recipes: how to add …
@@ -86,11 +106,11 @@ its picture in `client/src/tiles.ts` (a frame in `F`, drawn in `drawWhole`), its
 
 **A goal** — `GOALS` in `shared/src/progress.ts` (the stats key that marks it done, and the reward) **and** the text
 at the same position in `GOALS` in `client/src/i18n.ts` (both languages). A unit test checks both lists match.
-Stats keys are counted on the server with `this.add(c, "<key>")`.
+Stats keys are counted on the server with `add(c, "<key>")` (`w.add` in a feature file).
 
 **A message** — add it to `ClientMsg` or `ServerMsg` in `shared/src/protocol.ts`; handle a client message in
-`World.handle` (`server/src/world.ts`), a server message in `onMessage` (`client/src/game.ts`) and, if the page
-must react, pass it on through a `Callbacks` entry to `main.ts`. TypeScript points out every place that is missing.
+`World.handle` (`server/src/world.ts`; the work itself in a file in `server/src/features/`), a server message in
+`onMessage` (`client/src/game.ts`) and, if the page must react, pass it on through a `Callbacks` entry to `main.ts`. TypeScript points out every place that is missing.
 
 **A text** — `client/src/i18n.ts`: the key in `en` and in `de` (the German dictionary is typed from the English one,
 so a missing key is a type error).

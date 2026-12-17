@@ -73,5 +73,5 @@ await p.evaluate(() => { window.__rain = true; }); await sleep(4000);
 await p.screenshot({ path: O + "/f-rain.png" });
 await p.click("#menuBtn"); await sleep(500);
 await p.screenshot({ path: O + "/f-menu.png" });
-console.log("errors:", errs);
+ok("no errors in the page" + (errs.length ? ": " + errs.join(" | ") : ""), errs.length === 0);
 await br.close(); await stop();

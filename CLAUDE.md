@@ -6,6 +6,7 @@ code, comments, commit messages and these docs are English.
 
 Start with [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (code map + "how to add …" recipes), then
 [docs/GAMEPLAY.md](docs/GAMEPLAY.md) (features) and [docs/OPERATIONS.md](docs/OPERATIONS.md) (server, backups).
+What to build next and why: [docs/GAME_QUALITY.md](docs/GAME_QUALITY.md) (German; rounds at the end, tick items off).
 
 ## Commands
 

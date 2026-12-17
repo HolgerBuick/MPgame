@@ -38,6 +38,7 @@ GitHub runs all of them on every push (`.github/workflows/ci.yml`).
 | [docs/GAMEPLAY.md](docs/GAMEPLAY.md) | every feature, and where it lives in the code |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | how the code fits together; how to add items, animals, recipes, goals, messages |
 | [docs/OPERATIONS.md](docs/OPERATIONS.md) | server, updates, backups and restore, accounts, save format |
+| [docs/GAME_QUALITY.md](docs/GAME_QUALITY.md) | what makes a game really good, and the plan for this one (German) |
 | [docs/IDEAS.md](docs/IDEAS.md) | ideas and plans for later |
 | [CHANGELOG.md](CHANGELOG.md) | what changed, version by version |
 | [CLAUDE.md](CLAUDE.md) | working notes for AI-assisted development (conventions, commands, pitfalls) |

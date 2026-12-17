@@ -1,6 +1,7 @@
 # Ideen und Pläne
 
-Eine Sammlung für später – nichts davon ist versprochen. Neue Ideen am besten als GitHub-Issue („💡 Idee“)
+Eine Sammlung für später – nichts davon ist versprochen. Was ein Spiel gut macht und was davon als Nächstes
+kommt, steht geordnet in [GAME_QUALITY.md](GAME_QUALITY.md). Neue Ideen am besten als GitHub-Issue („💡 Idee“)
 oder hier ergänzen. Grob sortiert: oben, was viel bringt und wenig kostet.
 
 ## Spiel
@@ -20,8 +21,6 @@ oder hier ergänzen. Grob sortiert: oben, was viel bringt und wenig kostet.
 
 ## Technik
 
-- `server/src/world.ts` (≈1300 Zeilen) nach Themen aufteilen: Fahrzeuge, Tiere, Belohnungen, Wege.
-- `client/src/main.ts` aufteilen: Leiste oben, Blätter (Rucksack, Markt …), Belohnungskarten.
 - Anfragen begrenzen (rate limiting) für alle Nachrichten, nicht nur Emotes.
 - Passwort zurücksetzen (per E-Mail oder durch den Admin – Admin geht schon).
 - Sicherungen automatisch auch außerhalb des Servers ablegen (z. B. Objektspeicher).
