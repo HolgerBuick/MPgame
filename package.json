@@ -12,6 +12,8 @@
     "build": "npm run build -w client",
     "start": "npm run start -w server",
     "typecheck": "npm run typecheck -w shared && npm run typecheck -w server && npm run typecheck -w client",
-    "test": "node --import tsx --test tests/*.test.ts"
+    "test": "node --import tsx --test tests/*.test.ts",
+    "test:e2e": "node tests/e2e/run.mjs",
+    "check": "npm run typecheck && npm test && npm run build"
   }
 }

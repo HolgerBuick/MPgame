@@ -1,0 +1,29 @@
+# Was ist neu
+
+Neueste Änderungen oben. Technische Einzelheiten stehen in den Commit-Nachrichten.
+
+## 2026-12-17 (3) – Vorbereitung für die Weiterentwicklung
+- Automatische Sicherungen aller Welten und Konten: bei jedem Serverstart und täglich (14 Tage).
+- Speicherformat mit Versionsnummer, damit alte Welten bei Änderungen sicher umgewandelt werden.
+- Code der gemeinsamen Regeln in thematische Dateien aufgeteilt.
+- Ablauf- und Browsertests im Repository (`npm run test:e2e`), GitHub prüft jeden Push automatisch.
+- Dokumentation: Architektur, Spielfunktionen, Serverbetrieb, Ideenliste, Vorlagen für Fehler und Ideen auf GitHub.
+
+## 2026-12-17 (2) – Belohnungen und mehr Übersicht
+- Tagesgeschenk mit 7-Tage-Serie, Belohnungen für Ziele und Stufen, Glücksfunde, Combos.
+- Beute fliegt in die obere Leiste, Zahlen zählen hoch, Erfahrungsbalken, funkelnde reife Pflanzen.
+- „✨ Fertig“-Knopf sammelt das Nächste ein; Markt mit Reitern; Hilfe zum Aufklappen; Meldungen stapeln sich.
+
+## 2026-12-17 (1) – Tiere, Küche, Wetter, Stufen
+- Hühner, Schafe und Kühe; Küche mit Brot, Fischsuppe, Käse und Kürbiskuchen; Regen; Stufen; „Alles verkaufen“.
+- Angeln, Marktaufträge, Emotes, Weltkarte; schönere Landschaft mit Tag und Nacht, Wolken, Tieren.
+- Geräusche für jede Aktion.
+
+## 2026-12-16
+- Fahrzeuge stehen in der Welt: Traktor, Anhänger, Flugzeug (mit Raketen und Flugabwehr).
+- Lagerhäuser und kleiner Rucksack, Markt als Ort, Rammen und Steinmauern, Inseln mit Brücken.
+- Echte Spielfigur mit Laufanimation; Wachstumsstufen der Pflanzen; Eisenerz.
+- Viele Felder auf einmal (Wischen), Tore nur für den Erbauer, Konten mit Passwort, Admin-Bereich, als App installierbar.
+
+## 2026-12-15
+- Erste Version: Welten für 2–8 Spieler, sammeln, anbauen, bauen; Server mit Docker und HTTPS, automatische Updates.

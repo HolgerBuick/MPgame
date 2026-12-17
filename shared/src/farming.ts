@@ -1,0 +1,99 @@
+// Crops, buildings and what can be done on a tile (actionsAt: the rules of the game).
+import { TILE } from "./world.ts";
+import type { Inventory, ItemId } from "./items.ts";
+
+export type CropId = "wheat" | "carrot" | "pumpkin" | "tree";
+export interface CropDef {
+  growMs: number;
+  /** the item used to sow/plant it */
+  seed: ItemId;
+  /** what harvesting the ripe crop gives (always one seed back, so you can sow again) */
+  yields?: Inventory;
+  /** when grown, the crop turns into this tile by itself (saplings -> trees) */
+  becomes?: number;
+}
+export const CROPS: Record<CropId, CropDef> = {
+  wheat: { growMs: 240_000, seed: "seeds", yields: { wheat: 4, seeds: 1 } },
+  carrot: { growMs: 480_000, seed: "carrotSeeds", yields: { carrot: 3, carrotSeeds: 1 } },
+  pumpkin: { growMs: 900_000, seed: "pumpkinSeeds", yields: { pumpkin: 2, pumpkinSeeds: 1 } },
+  tree: { growMs: 300_000, seed: "sapling", becomes: TILE.TREE },
+};
+/** Crops sown on a field. */
+export const FIELD_CROPS: CropId[] = ["wheat", "carrot", "pumpkin"];
+
+export type BuildId = "fence" | "gate" | "floor" | "path" | "scarecrow" | "wall" | "store" | "bridge" | "flak" | "kitchen";
+/**
+ * Things built directly from materials, on grass or sand unless `on` says otherwise (the first `on` tile is what
+ * is left after taking it down). Taking them down gives the materials back.
+ */
+export const BUILDS: Record<BuildId, { tile: number; cost: Inventory; on?: number[] }> = {
+  fence: { tile: TILE.FENCE, cost: { wood: 1 } },
+  gate: { tile: TILE.GATE, cost: { wood: 2 } },
+  wall: { tile: TILE.WALL, cost: { stone: 3, iron: 1 } },
+  path: { tile: TILE.PATH, cost: { stone: 1 } },
+  floor: { tile: TILE.FLOOR, cost: { wood: 1 } },
+  scarecrow: { tile: TILE.SCARECROW, cost: { wood: 2, wheat: 2 } },
+  store: { tile: TILE.STORE, cost: { wood: 12, stone: 6 } },
+  bridge: { tile: TILE.BRIDGE, cost: { wood: 2, stone: 1 }, on: [TILE.WATER] },
+  flak: { tile: TILE.FLAK, cost: { stone: 10, iron: 5 } },
+  kitchen: { tile: TILE.KITCHEN, cost: { stone: 8, wood: 6, iron: 1 } },
+};
+const BUILD_BY_TILE = new Map(Object.values(BUILDS).map((b) => [b.tile, b]));
+/** Tiles players build (they remember who built them). */
+export const isBuilt = (tile: number) => BUILD_BY_TILE.has(tile);
+
+export interface Crop {
+  type: CropId;
+  at: number; // planted at (server time, ms)
+}
+
+/** One thing you can do on a tile: what it costs, what you get, and how the tile changes. */
+export interface ActionOption {
+  id: string; // "chop", "mine", "harvest", "till", "untill", "plantTree", "sow:<crop>", "build:<id>", "remove"
+  cost: Inventory;
+  gives: Inventory;
+  tile?: number; // tile afterwards
+  crop?: CropId | null; // crop afterwards (null = removed)
+  /** a tool that is needed (and kept), e.g. the fishing rod */
+  needs?: ItemId;
+}
+/** Actions a plain tap does straight away (no menu). */
+export const TAP_ACTIONS = new Set(["chop", "mine", "mineOre", "mineGold", "harvest"]);
+
+/** The game rules in one place: everything possible on a tile. Used by the server (to check) and the client (menus). */
+/**
+ * `near(dx, dy)`: the tile next to this one (only needed for bridges: they must start at land or another bridge).
+ * `opts.empty`: for a storehouse, whether nothing is stored in it (only an empty one can be taken down).
+ */
+export function actionsAt(
+  tile: number, crop: Crop | undefined, now: number, near?: (dx: number, dy: number) => number, opts: { empty?: boolean } = {},
+): ActionOption[] {
+  if (crop) {
+    const def = CROPS[crop.type];
+    return def?.yields && now - crop.at >= def.growMs ? [{ id: "harvest", cost: {}, gives: def.yields, crop: null }] : [];
+  }
+  const out: ActionOption[] = [];
+  if (tile === TILE.TREE) out.push({ id: "chop", cost: {}, gives: { wood: 2, sapling: 1 }, tile: TILE.GRASS });
+  if (tile === TILE.STONE) out.push({ id: "mine", cost: {}, gives: { stone: 2 }, tile: TILE.GRASS });
+  if (tile === TILE.ORE) out.push({ id: "mineOre", cost: {}, gives: { iron: 1, stone: 1 }, tile: TILE.GRASS });
+  if (tile === TILE.GOLD) out.push({ id: "mineGold", cost: {}, gives: { gold: 1, stone: 1 }, tile: TILE.GRASS });
+  if (tile === TILE.GRASS) {
+    out.push({ id: "till", cost: {}, gives: {}, tile: TILE.SOIL });
+    out.push({ id: "plantTree", cost: { sapling: 1 }, gives: {}, crop: "tree" });
+  }
+  for (const [id, b] of Object.entries(BUILDS)) {
+    if (!(b.on ?? [TILE.GRASS, TILE.SAND]).includes(tile)) continue;
+    if (id === "bridge" && !(near && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => near(dx, dy) !== TILE.WATER))) continue;
+    out.push({ id: `build:${id}`, cost: b.cost, gives: {}, tile: b.tile });
+  }
+  if (tile === TILE.SOIL) {
+    for (const c of FIELD_CROPS) out.push({ id: `sow:${c}`, cost: { [CROPS[c].seed]: 1 }, gives: {}, crop: c });
+    out.push({ id: "untill", cost: {}, gives: {}, tile: TILE.GRASS });
+  }
+  // fishing from the shore: what bites is decided by the server (see FISHING); "gives" is the most it can be
+  if (tile === TILE.WATER) out.push({ id: "fish", cost: {}, gives: { fish: 1 }, needs: "rod" });
+  if (tile === TILE.FENCE) out.push({ id: "build:gate", cost: { wood: 1 }, gives: {}, tile: TILE.GATE }); // fence wood is reused
+  const built = BUILD_BY_TILE.get(tile);
+  if (built && (tile !== TILE.STORE || opts.empty !== false)) out.push({ id: "remove", cost: {}, gives: built.cost, tile: built.on?.[0] ?? TILE.GRASS });
+  return out;
+}

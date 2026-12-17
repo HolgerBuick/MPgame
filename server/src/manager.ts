@@ -1,7 +1,7 @@
 // World manager: knows every world, starts one when somebody joins, saves and unloads it when empty.
 import { randomBytes } from "node:crypto";
 import { CROPS, HOME, TILE, WORLD_H, WORLD_W, isItem, type WorldInfo } from "@mpgame/shared";
-import type { SavedWorld, WorldStore } from "./store.js";
+import { SAVE_VERSION, type SavedWorld, type WorldStore } from "./store.js";
 import { HOME_BOX, addIslands, generateWorld } from "./worldgen.js";
 import { World } from "./world.js";
 import type { User } from "./auth.js";
@@ -48,7 +48,7 @@ export class WorldManager {
       name: name.trim().slice(0, 32) || `${owner.name}'s world`,
       w: WORLD_W, h: WORLD_H, tiles: generateWorld(randomBytes(4).readUInt32LE()),
       crops: {}, inventories: {}, stats: {}, positions: {}, builtBy: {}, stores: {}, damage: {}, notices: {},
-      created: Date.now(),
+      created: Date.now(), version: SAVE_VERSION,
     };
     this.worlds.set(id, w);
     await this.store.save(w);
@@ -181,4 +181,6 @@ function migrate(w: SavedWorld) {
     });
     if (best >= 0) w.tiles[best] = TILE.MARKET;
   }
+  // Steps for later save versions go here, e.g. `if ((w.version ?? 1) < 3) { … }`.
+  w.version = SAVE_VERSION;
 }

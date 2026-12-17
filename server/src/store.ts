@@ -4,7 +4,15 @@ import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promise
 import { join } from "node:path";
 import type { Animal, Inventory, Order } from "@mpgame/shared";
 
+/**
+ * The save format's version. When a change needs old saves to be converted, raise it and add a step to `migrate`
+ * in manager.ts (old saves are converted when the server loads them; a backup from before is in data/backups).
+ */
+export const SAVE_VERSION = 2;
+
 export interface SavedWorld {
+  /** save format version (missing: from before versions were counted) */
+  version?: number;
   id: string;
   code: string;
   name: string;

@@ -1,0 +1,107 @@
+// Items, prices, crafting, carrying, vehicles and the backpack.
+
+// ---- Content tables: items, crops, buildings, market prices ----
+
+export type ItemId =
+  | "coins" | "wood" | "stone" | "iron" | "seeds" | "carrotSeeds" | "pumpkinSeeds" | "sapling" | "wheat" | "carrot" | "pumpkin"
+  | "gold" | "tractor" | "plane" | "trailer" | "rocket" | "rod" | "fish" | "bigFish"
+  | "egg" | "wool" | "milk" | "bread" | "soup" | "cheese" | "cake";
+/** material: for building · seed: to sow/plant · produce: harvest, to sell · food: cooked · weapon: to shoot at planes */
+export type ItemKind = "money" | "material" | "seed" | "produce" | "food" | "tool" | "weapon";
+export interface ItemDef { icon: string; kind: ItemKind; sell?: number; buy?: number }
+
+export const ITEMS: Record<ItemId, ItemDef> = {
+  coins: { icon: "🪙", kind: "money" },
+  wood: { icon: "🪵", kind: "material", sell: 1 },
+  stone: { icon: "🪨", kind: "material", sell: 1 },
+  seeds: { icon: "🌱", kind: "seed", buy: 2 }, // wheat seeds
+  carrotSeeds: { icon: "🌱", kind: "seed", buy: 6 },
+  pumpkinSeeds: { icon: "🌱", kind: "seed", buy: 15 },
+  sapling: { icon: "🌳", kind: "seed" },
+  iron: { icon: "🔩", kind: "material", sell: 5 },
+  gold: { icon: "🥇", kind: "material", sell: 25 },
+  tractor: { icon: "🚜", kind: "tool", buy: 150, sell: 75 },
+  plane: { icon: "✈️", kind: "tool", buy: 1500, sell: 750 },
+  trailer: { icon: "🛞", kind: "tool", buy: 120, sell: 60 },
+  rocket: { icon: "🚀", kind: "weapon", buy: 20 },
+  rod: { icon: "🎣", kind: "tool", buy: 25, sell: 10 },
+  fish: { icon: "🐟", kind: "produce", sell: 4 },
+  bigFish: { icon: "🐠", kind: "produce", sell: 15 },
+  egg: { icon: "🥚", kind: "produce", sell: 5 },
+  wool: { icon: "🧶", kind: "produce", sell: 12 },
+  milk: { icon: "🥛", kind: "produce", sell: 14 },
+  bread: { icon: "🍞", kind: "food", sell: 10 },
+  soup: { icon: "🍲", kind: "food", sell: 26 },
+  cheese: { icon: "🧀", kind: "food", sell: 36 },
+  cake: { icon: "🥧", kind: "food", sell: 70 },
+  wheat: { icon: "🌾", kind: "produce", sell: 2 },
+  carrot: { icon: "🥕", kind: "produce", sell: 6 },
+  pumpkin: { icon: "🎃", kind: "produce", sell: 20 },
+};
+export const ITEM_IDS = Object.keys(ITEMS) as ItemId[];
+export const isItem = (v: unknown): v is ItemId => typeof v === "string" && Object.hasOwn(ITEMS, v);
+
+/** Things made in the workshop (market sheet) from materials. Tools: you can own one. */
+export const CRAFTS: Partial<Record<ItemId, Inventory>> = {
+  tractor: { wood: 10, iron: 5 },
+  plane: { wood: 20, iron: 20, gold: 10 },
+  trailer: { wood: 8, iron: 4 },
+  rod: { wood: 3 },
+};
+/** Flying: fast, over water, fences and everything; you can't work while flying and only land where you can stand. */
+export const PLANE_SPEED = 12;
+/** Hits a plane takes before it crashes (it heals one a minute); how far rockets reach; the anti-aircraft gun. */
+export const PLANE_HP = 3;
+export const ROCKET_RANGE = 10;
+export const ROCKET_HIT = 0.75;
+export const FLAK_RANGE = 6;
+export const FLAK_EVERY_MS = 4000;
+export const FLAK_HIT = 0.5;
+
+// ---- Carrying: the backpack is small; a trailer (behind the tractor) and a plane carry more; storehouses keep the rest.
+// Vehicles stand somewhere in the world. What is loaded stays in the vehicle when you get out. ----
+export const BAG_SIZE = 50;
+export const TRAILER_SIZE = 100;
+export const PLANE_CARGO = 150;
+export const STORE_SIZE = 500;
+/** Coins and tools don't take room. */
+export const takesRoom = (item: ItemId) => ITEMS[item].kind !== "money" && ITEMS[item].kind !== "tool";
+export const loadOf = (inv: Inventory) =>
+  (Object.entries(inv) as [ItemId, number][]).reduce((s, [k, n]) => s + (isItem(k) && takesRoom(k) ? n : 0), 0);
+/** What one can carry: the backpack, plus the trailer behind the tractor one drives, plus the plane one flies. */
+export const capacityOf = (ride: { trailer?: boolean; flying?: boolean }) =>
+  BAG_SIZE + (ride.trailer ? TRAILER_SIZE : 0) + (ride.flying ? PLANE_CARGO : 0);
+/** How much fits into a parked vehicle. */
+export const VEHICLE_ROOM: Record<VehicleKind, number> = { tractor: 0, trailer: TRAILER_SIZE, plane: PLANE_CARGO };
+/** Does `gives` still fit, after paying `cost`, into `cap`? */
+export function fits(inv: Inventory, gives: Inventory, cost: Inventory = {}, cap = BAG_SIZE) {
+  const add = loadOf(gives) - loadOf(cost);
+  return add <= 0 || loadOf(inv) + add <= cap;
+}
+
+// ---- Ramming: a tractor pushing against someone else's wooden building damages it ----
+/** Hits it takes, by tile; stone walls (and everything else) can't be rammed. A damaged piece heals one hit a minute. */
+export const RAM_HP: Partial<Record<number, number>> = { 6: 3, 10: 4, 8: 2 }; // fence, gate, scarecrow
+export const RAM_EVERY_MS = 700;
+export const HEAL_EVERY_MS = 60_000;
+/** With a tractor the figure drives faster, and these actions are done on every matching tile around it at once. */
+export const TRACTOR_SPEED = 7;
+export const AREA_ACTIONS = new Set(["harvest", "sow:wheat", "sow:carrot", "sow:pumpkin"]);
+/**
+ * Driving a tractor: ripe crops in the 3×3 around it are always harvested; with a repeat-mode action chosen,
+ * AREA_ACTIONS are done in the 3×3 around it and these on the tile under it.
+ */
+export const DRIVE_UNDER = new Set(["till", "build:path", "build:floor"]);
+
+export type Inventory = Partial<Record<ItemId, number>>;
+export const MAX_STACK = 9999;
+export const START_ITEMS: Inventory = { seeds: 3, coins: 10 };
+
+export function canAfford(inv: Inventory, cost: Inventory): boolean {
+  return (Object.entries(cost) as [ItemId, number][]).every(([k, n]) => (inv[k] ?? 0) >= n);
+}
+
+export type VehicleKind = "tractor" | "plane" | "trailer";
+export const VEHICLES: VehicleKind[] = ["tractor", "plane", "trailer"];
+/** A vehicle nobody sits in (a trailer not behind a driven tractor), with what is loaded in it. */
+export interface ParkedVehicle { owner: string; kind: VehicleKind; x: number; y: number; cargo?: Inventory }

@@ -8,6 +8,7 @@ import { CROPS, type ClientMsg } from "@mpgame/shared";
 import { issueToken, readToken, type User } from "./auth.js";
 import { UserStore, type Account } from "./users.js";
 import { FileWorldStore } from "./store.js";
+import { startBackups } from "./backup.js";
 
 // For automated tests only: GROW_SCALE=0.1 lets plants grow ten times faster (the game client doesn't know).
 const growScale = Number(process.env.GROW_SCALE);
@@ -19,9 +20,15 @@ const PORT = Number(process.env.PORT ?? 3000);
 const DATA_DIR = process.env.DATA_DIR ?? resolve("data/worlds");
 const CLIENT_DIST = resolve(process.env.CLIENT_DIST ?? "../client/dist");
 
+const USERS_FILE = process.env.USERS_FILE ?? join(dirname(DATA_DIR), "users.json");
+// Copies of all worlds and accounts before anything is loaded (and daily), see backup.ts.
+await startBackups({
+  worldsDir: DATA_DIR, usersFile: USERS_FILE, backupDir: process.env.BACKUP_DIR ?? join(dirname(DATA_DIR), "backups"),
+  keepDays: Number(process.env.BACKUP_DAYS) || 14,
+});
 const manager = new WorldManager(new FileWorldStore(DATA_DIR));
 await manager.load();
-const users = new UserStore(process.env.USERS_FILE ?? join(dirname(DATA_DIR), "users.json"));
+const users = new UserStore(USERS_FILE);
 await users.load();
 
 // ---------- tiny JSON API ----------

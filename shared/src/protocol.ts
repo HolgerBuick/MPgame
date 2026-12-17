@@ -1,0 +1,129 @@
+// Player state and the network protocol (client <-> server messages).
+
+import type { Inventory, ItemId, ParkedVehicle, VehicleKind } from "./items.ts";
+import type { Crop } from "./farming.ts";
+import type { Animal, AnimalKind, RecipeId } from "./animals.ts";
+
+import type { Order } from "./market.ts";
+
+/** Progress counters per player, used for the goals (action ids like "chop", "sow:wheat", plus "sell", "buy:<item>"). */
+export type Stats = Record<string, number>;
+
+export interface PlayerState {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  tractor?: boolean; // drives a tractor
+  trailer?: boolean; // …with the trailer behind it
+  flying?: boolean; // in a plane
+  level?: number; // experience level
+}
+
+export interface WorldInfo {
+  id: string;
+  code: string;
+  name: string;
+  owner: string;
+  players: number; // currently online
+}
+
+// ---- Client -> server (WebSocket) ----
+export type ClientMsg =
+  | { t: "input"; dx: number; dy: number } // direction, each -1..1
+  // walk there (clears waiting actions); with an action: add it to the waiting actions (same tile again: remove it)
+  | { t: "goto"; x: number; y: number; action: string | null }
+  | { t: "sell"; item: ItemId; n: number }
+  | { t: "buy"; item: ItemId; n: number }
+  | { t: "craft"; item: ItemId }
+  // the chosen repeat-mode action: a tractor also does it on the tiles it drives over (null = none)
+  | { t: "implement"; action: string | null }
+  // storehouse at tile index i: n > 0 puts n of item in, n < 0 takes them out; n = 0 just asks what is inside
+  // (from: instead of the backpack, my vehicle standing next to the storehouse)
+  | { t: "store"; i: number; item?: ItemId; n?: number; from?: VehicleKind }
+  | { t: "fly"; on: boolean }
+  /** get on (true) or off my tractor; if it stands elsewhere, the figure walks there first */
+  | { t: "drive"; on: boolean }
+  /** hitch (true) the trailer behind my tractor (driving there first), or leave it standing here */
+  | { t: "hitch"; on: boolean }
+  /** my parked vehicle: load (n > 0) from my backpack or unload (n < 0) into it */
+  | { t: "cargo"; kind: VehicleKind; item: ItemId; n: number }
+  /** my parked vehicle: load everything from my backpack ("in") or unload as much as fits ("out"); walks there first */
+  | { t: "cargoAll"; kind: VehicleKind; dir: "in" | "out" }
+  /** my storehouse at tile index i: put in everything from my backpack and my vehicles beside it; walks there first */
+  | { t: "storeAll"; i: number }
+  // throw away n of an item (a way out when the backpack is full)
+  | { t: "drop"; item: ItemId; n: number }
+  // fire a rocket at another player's plane
+  | { t: "shoot"; at: string }
+  /** hand in a market order (standing at the market) */
+  | { t: "deliver"; id: number }
+  /** a speech bubble over my figure (one of EMOTES) */
+  | { t: "emote"; e: string }
+  /** buy an animal at the market: it follows me */
+  | { t: "buyAnimal"; kind: AnimalKind }
+  /** my animal: feed it, collect its product, let it follow me, make it stay here, or sell it (walks there first) */
+  | { t: "animal"; id: number; do: "feed" | "collect" | "follow" | "stay" | "sell" }
+  /** cook a recipe in my kitchen at tile index i (walks there first) */
+  | { t: "cook"; i: number; recipe: RecipeId }
+  /** collect the reward of a finished goal (index into GOALS) */
+  | { t: "claimGoal"; k: number }
+  /** open today's daily gift */
+  | { t: "claimDaily" };
+
+export interface CropState extends Crop {
+  i: number; // tile index (y * WORLD_W + x)
+}
+
+/** Why an action could not be done. */
+export type FailReason =
+  | "inTheWay" | "cantAfford" | "notYours" | "full" | "storeFull" | "notEmpty" | "farFromMarket" | "cantLand" | "flying"
+  | "tooFar" | "noRocket" | "vehicleFull" | "nothingToMove" | "needRod" | "tooManyAnimals" | "needFeed" | "notReady";
+
+/** Something that happened to you (also while you were away). */
+export interface Notice { k: "rammed" | "broken" | "hit" | "shotDown"; who: string; tile: number; x: number; y: number; at: number }
+
+// ---- Server -> client (WebSocket) ----
+export type ServerMsg =
+  | {
+      t: "welcome"; you: string; now: number; inv: Inventory; stats: Stats; crops: CropState[];
+      /** who built what (tile index -> player id); only they can walk through their gates or take it down */
+      builtBy: Record<string, string>;
+      /** wooden buildings hit by a tractor: tile index -> hits */
+      damage: Record<string, number>;
+      /** what happened while you were away */
+      notices: Notice[];
+      world: { name: string; code: string; w: number; h: number; tiles: number[] };
+    }
+  | { t: "inv"; items: Inventory; stats: Stats }
+  | { t: "crop"; i: number; crop: Crop | null }
+  | { t: "state"; tick: number; players: PlayerState[] }
+  | { t: "tile"; x: number; y: number; tile: number; by: string | null }
+  /** the player's waiting actions (tile indices), done one after another */
+  | { t: "queue"; tiles: number[] }
+  | { t: "routeEnd"; reason: "arrived" | "blocked" | "noPath" | "cancelled" }
+  | { t: "fail"; reason: FailReason } // an action could not be done
+  | { t: "damage"; i: number; hits: number } // 0 = repaired
+  | { t: "notice"; notice: Notice }
+  | { t: "storage"; i: number; items: Inventory }
+  /** where the vehicles stand that nobody sits in (all of them, sent whenever one moves) */
+  | { t: "vehicles"; list: ParkedVehicle[] }
+  /** things moved for me: into a vehicle (the backpack was full), the storehouse, the backpack, or thrown away */
+  | { t: "moved"; items: Inventory; into: VehicleKind | "store" | "bag" | "gone" }
+  /** a rocket (from a player or an anti-aircraft gun at x, y) flies at a plane; hit or not; down: it crashed */
+  | { t: "shot"; x: number; y: number; tx: number; ty: number; at: string; hit: boolean; down: boolean }
+  /** the market orders (all of them); done: who just delivered which one */
+  | { t: "orders"; list: Order[]; done?: { who: string; name: string; order: Order } }
+  /** someone cast a line at tile (x, y); what they caught (null = nothing bit) */
+  | { t: "splash"; id: string; x: number; y: number; caught: Inventory | null }
+  /** all animals of the world (sent when one moves or changes) */
+  | { t: "animals"; list: Animal[] }
+  /** something was cooked at tile index i (for the smoke and the sound) */
+  | { t: "cooked"; i: number; recipe: RecipeId }
+  /** something nice for me: a level reached, a goal or the daily gift collected, a lucky find */
+  | { t: "reward"; why: "level" | "goal" | "daily" | "lucky"; gives: Inventory; level?: number; streak?: number }
+  /** today's daily gift is waiting (streak: the how-manyth day in a row it will be) */
+  | { t: "daily"; streak: number; gives: Inventory }
+  /** a player shows an emote */
+  | { t: "emote"; id: string; e: string }
+  | { t: "error"; message: string };
