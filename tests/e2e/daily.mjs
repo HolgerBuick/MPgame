@@ -65,6 +65,12 @@ await p.click("#menuBtn"); await sleep(400);
 ok("album in the menu", (await p.$$eval(".albumPage.full", (e) => e.length)) >= 1);
 await p.evaluate(() => document.querySelector(".albumPage")?.scrollIntoView());
 await p.screenshot({ path: OUT + "/y-album.png" });
+// music plays (notes are planned), and stops when switched off in the menu
+const m0 = await p.evaluate(() => window.__music ?? 0);
+ok("music plays: " + m0, m0 > 0);
+await p.click("#sheetBody button:has-text('Musik')"); await sleep(1500);
+const m1 = await p.evaluate(() => window.__music ?? 0); await sleep(6000);
+ok("music off: no more notes", (await p.evaluate(() => window.__music ?? 0)) === m1);
 await p.click("#menuBtn"); await sleep(300);
 await p.click("#marketBtn"); await sleep(500);
 ok("market says what is wanted", /Heute gefragt/.test(await p.textContent("#sheetBody")));

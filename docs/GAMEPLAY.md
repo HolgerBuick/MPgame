@@ -105,6 +105,10 @@ Everything is done by tapping, there is no tool to pick:
   (`eventAt`: harvest festival +1 crop, fish swarm, lucky hour); the **album** in ☰ (`ALBUM`, stats `seen:<item>`,
   `page:<id>`; a full page pays once); after the 23 fixed goals **endless goals** (`endlessGoal`, stats `endless`).
   The small „📅“ line under the goal shows the tasks and the event; a tap opens the details.
+- **Music 🎵:** `client/src/music.ts` plays soft chords, a bass and a melody wandering over a five-note scale (I–vi–IV–V
+  by day; lower, slower and sparser at night and in the rain), plus island sounds: the sea swelling, birds by day,
+  crickets at night, rain. Planned a little ahead on the Web Audio clock; its own switch in ☰ ("music" in
+  localStorage); silent while muted or in the background.
 - **Clarity:** the market has tabs (sell with orders · buy · animals · vehicles), the help in ☰ folds out by topic,
   and up to three short messages stack above the bottom bar.
 - **Sell everything 💰:** one button in the market sells all produce and food at once.

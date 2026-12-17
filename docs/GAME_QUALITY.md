@@ -187,9 +187,11 @@ Nichts geht verloren, nichts verdirbt fies.
 **Stand:** Viele Effektklänge, keine Musik, keine Umgebungsgeräusche.
 
 **Aufgaben:**
-- [ ] Ruhige, im Code erzeugte Musik (wenige Akkorde, Pentatonik, langsam wechselnd), anders bei Tag/Nacht/Regen;
+- [x] Ruhige, im Code erzeugte Musik (wenige Akkorde, Pentatonik, langsam wechselnd), anders bei Tag/Nacht/Regen;
       eigener Regler im Menü, getrennt von den Effekten (`client/src/sfx.ts` oder neue `music.ts`).
-- [ ] Umgebung: Wellen am Ufer, Vögel am Tag, Grillen nachts, Regenrauschen – leise, je nach Ort der Kamera.
+      *Erledigt:* `client/src/music.ts`, Schalter „🎵 Musik & Inselgeräusche“ im Menü.
+- [x] Umgebung: Wellen am Ufer, Vögel am Tag, Grillen nachts, Regenrauschen – leise, je nach Ort der Kamera.
+      *Erledigt:* Meer, Vögel, Grillen, Regen (noch nicht abhängig vom Ort der Kamera).
 
 ## 14. Zugänglichkeit
 
@@ -246,7 +248,7 @@ Jede Runde ist ein Prompt groß und für sich spielbar. Am meisten Wirkung für 
    mildere Serie (6); „Willkommen zurück“-Karte (12); „Weniger Bewegung“ (14).
 2. ✅ **Runde 2 – Jeden Tag etwas Neues:** Tagesaufgaben (3), Marktpreise des Tages (1), kleine Ereignisse (7),
    Sammelalbum (6), endlose Ziele (3).
-3. **Runde 3 – Klang:** Musik und Umgebungsgeräusche (13).
+3. ✅ **Runde 3 – Klang:** Musik und Umgebungsgeräusche (13).
 4. **Runde 4 – Miteinander:** Geschenke, Welt-Ticker, gemeinsames Weltprojekt (8).
 5. **Runde 5 – Gestalten:** Deko, Haus, Figur anpassen (9).
 6. **Runde 6 – Tiefe:** Werkzeug-Stufen, Angel-Moment, Rezeptketten (10), Balance-Test (11).

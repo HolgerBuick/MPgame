@@ -25,6 +25,8 @@ function audio(): AudioContext | null {
 window.addEventListener("pointerdown", () => { if (!muted) audio(); }, { once: true });
 
 export const isMuted = () => muted;
+/** The audio context (made on first use), or null while muted; for the music. */
+export const audioContext = () => audio();
 export function setMuted(m: boolean) {
   muted = m;
   const kind = engineKind;

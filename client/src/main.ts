@@ -13,6 +13,7 @@ import { flyGains, renderChips, renderFly, showNotice, xpFloat } from "./ui/hud"
 import { list } from "./ui/format";
 import { celebrate, dailyOpened, offerDaily, releaseDaily, renderGoal, renderReady, welcomeBack } from "./ui/rewards";
 import { applyCalm } from "./motion";
+import { startMusic, stopMusic } from "./music";
 import { albumNews, renderToday } from "./ui/today";
 import { renderActions, renderMode, showActions } from "./ui/actions";
 import { closeSheet, openSheet, renderSheet } from "./ui/sheets";
@@ -127,11 +128,13 @@ export function play(code: string) {
   }));
   renderFly();
   setTimeout(() => { if (game && world.code === code) welcomeBack(lastSeen); }, 2500); // once the crops are known
+  startMusic();
   if (!localStorage.getItem("helpSeen2")) { openSheet("menu"); localStorage.setItem("helpSeen2", "1"); }
 }
 
 export function leave() {
   markSeen();
+  stopMusic();
   game?.destroy();
   setGame(null);
 }

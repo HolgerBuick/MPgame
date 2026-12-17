@@ -2,6 +2,11 @@
 
 Neueste Änderungen oben. Technische Einzelheiten stehen in den Commit-Nachrichten.
 
+## 2026-12-17 (7) – Musik
+- Ruhige Musik, im Spiel selbst erzeugt: tagsüber hell, nachts und im Regen leiser und langsamer.
+- Inselgeräusche: Meeresrauschen, Vögel am Tag, Grillen in der Nacht, Regen.
+- Eigener Schalter im Menü („🎵 Musik & Inselgeräusche“).
+
 ## 2026-12-17 (6) – Jeden Tag etwas Neues
 - Drei Tagesaufgaben (passend zur Stufe), jede sofort belohnt, für alle drei gibt es Gold dazu.
 - Der Markt sucht jeden Tag zwei Waren und zahlt dafür 50 % mehr.

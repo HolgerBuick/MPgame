@@ -79,6 +79,8 @@ its setters (`setInv(items)`), because an imported variable can't be assigned to
 | `ambient.ts`, `daytime.ts` | day/night, rain, clouds, butterflies, fireflies, gulls |
 | `minimap.ts` | the "Karte" sheet |
 | `sfx.ts`, `soundRules.ts` | sounds (Web Audio, no files) and which event gets which sound |
+| `music.ts` | background music and island sounds, made in code |
+| `motion.ts` | the "less motion" setting |
 | `i18n.ts` | every text in German and English, the goal texts, the help |
 | `api.ts` | the JSON API calls |
 
