@@ -17,6 +17,24 @@
     #game { position: fixed; inset: 0; }
     .panel { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 12px; align-items: center; justify-content: center; background: #14181f; padding: 16px; }
     .panel h1 { margin: 0 0 8px; }
+    /* login and lobby: a calm island scene behind a card */
+    #login, #lobby, #pwPanel {
+      background:
+        radial-gradient(ellipse 75% 13% at 50% 99%, #5aa94f 0 58%, #e9d6a0 60% 70%, #ffffffbb 72%, transparent 75%),
+        radial-gradient(circle at 80% 14%, #fff7c2 0 4%, #ffe58a55 6%, transparent 16%),
+        linear-gradient(#7cc3f0 0%, #a9dcf5 42%, #3b7fd9 62%, #2f6cc0 100%);
+    }
+    #login > *, #lobby > *, #pwPanel > * { position: relative; }
+    #login h1, #lobby h1, #pwPanel h1 { color: #fff; text-shadow: 0 2px 0 #1d3557, 0 4px 14px #0006; font-size: 34px; }
+    #login .tagline { color: #fff; text-shadow: 0 1px 3px #0008; margin: -14px 0 8px; font-size: 15px; }
+    #login input, #lobby input, #pwPanel input { background: #ffffffee; color: #1d2430; border-color: #ffffff; }
+    #login .version, #lobby .version { color: #ffffffaa; }
+    #lobby .account, #lobby #worlds p { color: #fff; text-shadow: 0 1px 2px #0008; }
+    #login .err, #lobby .err { background: #000a; border-radius: 8px; padding: 0 8px; }
+    #login .err:empty, #lobby .err:empty { background: none; }
+    .wave { position: absolute; left: 0; right: 0; height: 10px; pointer-events: none;
+      background: radial-gradient(circle at 10px -2px, transparent 9px, #ffffff55 10px, transparent 12px) 0 0 / 20px 10px repeat-x; animation: wave 6s linear infinite; }
+    @keyframes wave { to { background-position: 200px 0; } }
     .panel input, .panel button { font-size: 16px; padding: 10px 14px; border-radius: 8px; border: 1px solid #3a4352; background: #1f2631; color: #eee; min-width: 240px; }
     .panel button { background: #3d7de0; border: 0; cursor: pointer; }
     .panel button.secondary { background: #2b3444; }
@@ -147,7 +165,9 @@
   </script>
 
   <div id="login" class="panel">
+    <div class="wave" style="top: 64%"></div><div class="wave" style="top: 76%; animation-duration: 9s; opacity: 0.6"></div>
     <h1>🏝️ Die Insel</h1>
+    <p class="tagline" data-i18n="tagline"></p>
     <input id="name" placeholder="Name" data-i18n-ph="namePh" maxlength="16" autocomplete="username" autocapitalize="off" />
     <input id="password" type="password" placeholder="Passwort" data-i18n-ph="passwordPh" maxlength="100" autocomplete="current-password" />
     <button id="loginBtn" data-i18n="login">▶</button>
