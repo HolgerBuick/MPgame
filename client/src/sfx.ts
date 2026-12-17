@@ -5,7 +5,8 @@ export type Sfx =
   | "chop" | "mine" | "harvest" | "coins" | "build" | "remove" | "fail" | "ram" | "crash" | "alert" | "plane" | "pickup"
   | "takeoff" | "landing" | "launch" | "boom"
   | "load" | "unload" | "store" | "toss" | "sow" | "till" | "getOn" | "getOff" | "hitch" | "buy"
-  | "splash" | "pop" | "fanfare" | "cluck" | "baa" | "moo" | "cook" | "levelUp" | "lucky" | "gift" | "claim";
+  | "splash" | "pop" | "fanfare" | "cluck" | "baa" | "moo" | "cook" | "levelUp" | "lucky" | "gift" | "claim" | "tap"
+  | "fall" | "crumble";
 
 let ctx: AudioContext | null = null;
 let muted = localStorage.getItem("muted") === "1";
@@ -67,8 +68,21 @@ let lastPlayed: Partial<Record<Sfx, number>> = {};
 /** Pitch of the sound being made (a combo plays the same sound higher and higher). */
 let rate = 1;
 
+// A short buzz on phones for the moments that matter (switched off together with the sound). Milliseconds, or a
+// pattern: buzz, pause, buzz.
+const BUZZ: Partial<Record<Sfx, number | number[]>> = {
+  chop: 18, mine: 18, harvest: 12, buy: 10, coins: 10, fail: [8, 40, 8], levelUp: [30, 60, 30, 60, 60], lucky: [15, 40, 15],
+  gift: 40, claim: [12, 30, 12], crash: 120, boom: 60,
+};
+function buzz(s: Sfx) {
+  const b = BUZZ[s];
+  if (b === undefined || muted || !navigator.vibrate) return;
+  try { navigator.vibrate(b); } catch { /* not allowed before the first touch: no buzz */ }
+}
+
 export function play(s: Sfx, pitch = 1) {
   rate = pitch;
+  buzz(s);
   try { playAt(s); } finally { rate = 1; }
 }
 function playAt(s: Sfx) {
@@ -132,6 +146,9 @@ function playAt(s: Sfx) {
     // a present opens: a whoosh up and a bright chord
     case "gift": noise(a, now, 0.35, 2500, 0.5, 0.5); [784, 988, 1175, 1568].forEach((f) => tone(a, now + 0.3, f, f, 0.6, "triangle", 0.08)); break;
     // a reward collected: coins pouring in
+    case "tap": tone(a, now, 1200, 900, 0.03, "sine", 0.05); break; // very soft: every tap gets an answer
+    case "fall": noise(a, now, 0.5, 500, 0.9, 0.8); noise(a, now + 0.45, 0.25, 160, 2.2, 1); break; // creak, then thud
+    case "crumble": for (let k = 0; k < 5; k++) noise(a, now + k * 0.05, 0.06, 1400 - k * 150, 0.7, 3); break;
     case "claim": for (let k = 0; k < 8; k++) tone(a, now + k * 0.05, 1400 + (k % 3) * 260, 2000 + (k % 3) * 260, 0.08, "triangle", 0.09); break;
     case "fanfare": [523, 659, 784, 1047].forEach((f, k) => tone(a, now + k * 0.11, f, f, k === 3 ? 0.3 : 0.12, "triangle", 0.18)); break;
   }

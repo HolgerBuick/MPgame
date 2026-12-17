@@ -4,7 +4,7 @@ import {
   TICK_RATE, TILE, WORLD_H, WORLD_W, actionsAt, canAfford, inReach, isBuilt, isSolid, planRoute, findPath,
   PLANE_SPEED, capacityOf, fits, loadOf, type FailReason, type Notice, type ActionOption, EMOTES, levelOf,
   levelReward, type ClientMsg, type Crop, type CropState, type Inventory, type ItemId, type PlayerState,
-  type ServerMsg, type Stats, type Tile,
+  type ServerMsg, type Stats, type Tile, plantedAt,
 } from "@mpgame/shared";
 import type { SavedWorld } from "./store.js";
 import type { User } from "./auth.js";
@@ -325,7 +325,9 @@ export class World {
     spill(this, c, opt.gives);
     lucky(this, c, opt.id);
     if (opt.tile !== undefined) this.setTile(i, opt.tile, isBuilt(opt.tile) ? c.user.id : null);
-    if (opt.crop !== undefined) this.setCrop(i, opt.crop ? { type: opt.crop, at: Date.now() } : null);
+    if (opt.crop !== undefined) {
+      this.setCrop(i, opt.crop ? { type: opt.crop, at: plantedAt(opt.crop, Date.now(), this.stats(c.user.id).harvest > 0) } : null);
+    }
     // Tractor: sowing and harvesting is done on every matching tile around the figure at once.
     if (area && AREA_ACTIONS.has(actionId) && this.hasTractor(c)) {
       const px = Math.floor(c.x), py = Math.floor(c.y);

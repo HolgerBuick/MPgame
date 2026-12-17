@@ -7,11 +7,12 @@ import { lang, t, tr } from "./i18n";
 import { $, el, show, toast } from "./ui/dom";
 import {
   account, built, game, inv, setAccount, setArmed, setGame, setGoalPending, setInv, setOrders, setSheet, setStats,
-  setStoreItems, setTileIcons, setWaiting, setWorld, sheet, stats, storeAt,
+  setStoreItems, setTileIcons, setWaiting, setWorld, sheet, stats, storeAt, world,
 } from "./ui/state";
 import { flyGains, renderChips, renderFly, showNotice, xpFloat } from "./ui/hud";
 import { list } from "./ui/format";
-import { celebrate, dailyOpened, renderGoal, renderReady, showDaily } from "./ui/rewards";
+import { celebrate, dailyOpened, offerDaily, releaseDaily, renderGoal, renderReady, welcomeBack } from "./ui/rewards";
+import { applyCalm } from "./motion";
 import { renderActions, renderMode, showActions } from "./ui/actions";
 import { closeSheet, openSheet, renderSheet } from "./ui/sheets";
 
@@ -66,6 +67,7 @@ export async function showLobby(message = "") {
 export function play(code: string) {
   code = code.trim().toUpperCase();
   if (!code) return;
+  const lastSeen = Number(localStorage.getItem(`seen:${code}`)) || 0; // before it is updated below
   setScreen("game");
   setArmed(null);
   setWaiting(0);
@@ -85,10 +87,14 @@ export function play(code: string) {
       setInv(items); setStats(st); renderChips(first); renderGoal(); renderSheet(); renderActions(); renderMode(); renderReady(); },
     onReward: (r) => {
       if (r.why === "level") celebrate({ icon: "⭐", title: t("levelTitle", r.level ?? 1), sub: t("levelSub"), gives: r.gives, sound: "levelUp" });
-      else if (r.why === "goal") { setGoalPending(false); celebrate({ icon: "🎯", title: t("goalTitle"), sub: "", gives: r.gives, sound: "fanfare" }); }
+      else if (r.why === "goal") {
+        setGoalPending(false);
+        celebrate({ icon: "🎯", title: t("goalTitle"), sub: "", gives: r.gives, sound: "fanfare" });
+        releaseDaily();
+      }
       else if (r.why === "daily") dailyOpened(r.streak ?? 1, r.gives);
     },
-    onDaily: (d) => showDaily(d.streak),
+    onDaily: (d) => offerDaily(d.streak),
     onToast: toast,
     onQueue: (n) => { setWaiting(n); renderMode(); },
     onFollow: (following) => show("centerBtn", !following),
@@ -112,13 +118,20 @@ export function play(code: string) {
     },
   }));
   renderFly();
+  setTimeout(() => { if (game && world.code === code) welcomeBack(lastSeen); }, 2500); // once the crops are known
   if (!localStorage.getItem("helpSeen2")) { openSheet("menu"); localStorage.setItem("helpSeen2", "1"); }
 }
 
 export function leave() {
+  markSeen();
   game?.destroy();
   setGame(null);
 }
+
+/** When I was last in this world (for the "welcome back" card). */
+function markSeen() { if (game && world.code) localStorage.setItem(`seen:${world.code}`, String(Date.now())); }
+setInterval(markSeen, 15_000);
+window.addEventListener("pagehide", markSeen);
 
 // ---- Login, new account, password ----
 async function enter(kind: "login" | "register") {
@@ -183,6 +196,7 @@ document.querySelectorAll<HTMLButtonElement>(".installBtn").forEach((b) => (b.on
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 
 $<HTMLInputElement>("name").value = localStorage.getItem("name") ?? "";
+applyCalm();
 
 (window as unknown as { __started: boolean }).__started = true;
 if (!$("boot").classList.contains("err")) show("boot", false);

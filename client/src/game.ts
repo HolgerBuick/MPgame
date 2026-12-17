@@ -10,6 +10,7 @@ import { FIGURE_SCALE, figureTexture, frameName, planeTexture, trailerTexture, t
 import { cropName, t } from "./i18n";
 import { engineLevel, engineOn, play } from "./sfx";
 import { cropSound, invSound, movedSound, rideSound, tileSound, type Ride } from "./soundRules";
+import { calm } from "./motion";
 
 const T = 32; // pixels per tile on screen
 /** The figure's feet are a little below the middle of its tile. */
@@ -82,6 +83,10 @@ export interface GameHandle {
   meOnScreen(): { x: number; y: number } | null;
   claimGoal(k: number): void;
   claimDaily(): void;
+  /** Show a bouncing arrow over the nearest place for this goal (its stats key, e.g. "chop"), or none (null). */
+  setHint(stat: string | null): void;
+  /** Harvest every ripe crop within `range` tiles, nearest first (the figure walks the round). How many. */
+  harvestAll(range: number): number;
   /** Ripe crops and my animals with something to collect, within `range` tiles; the nearest of them. */
   ready(range: number): { crops: number; animals: number; nearest: { x: number; y: number; animal?: number } | null };
   /** Everything the map needs: tiles, players, my vehicles and storehouses. */
@@ -165,6 +170,11 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   let parked: ParkedVehicle[] = [];
   let parkedObjs: Phaser.GameObjects.GameObject[] = [];
   let crashedAt = -1e9;
+  /** the goal the arrow points the way to (new players), the arrow, and when to look for its place again */
+  let hint: string | null = null;
+  let hintArrow: Phaser.GameObjects.Text | null = null;
+  let hintAt: { x: number; y: number } | null = null;
+  let nextHint = 0;
   /** the animals of the world, with what draws them */
   type AnimalView = { a: Animal; sprite: Phaser.GameObjects.Sprite; badge: Phaser.GameObjects.Text; badgeText: string; walkT: number; left: boolean };
   const animals = new Map<number, AnimalView>();
@@ -418,6 +428,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         if (this.nearMe(i)) { // sounds for what happens around me
           const s = tileSound(before, m.tile, m.by, builtBy.has(i), damage.has(i));
           if (s) play(s);
+          this.tileFx(m.x, m.y, before, m.tile);
         }
         tiles[i] = m.tile;
         if (m.by) builtBy.set(m.y * WORLD_W + m.x, m.by); else builtBy.delete(m.y * WORLD_W + m.x);
@@ -680,6 +691,71 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     }
 
     /** Ripe crops twinkle: a four-pointed star that grows and shrinks, each at its own pace. */
+    /**
+     * A tree falls over, a rock crumbles: what stood there is drawn once more and goes away with a little show.
+     * Called before the tile changes, so its old picture can still be found.
+     */
+    tileFx(x: number, y: number, before: number, after: number) {
+      const felled = before === TILE.TREE, broken = before === TILE.STONE || before === TILE.ORE || before === TILE.GOLD;
+      if ((!felled && !broken) || after === before || calm()) return;
+      const f = objectFrame(tiles, x, y);
+      if (f < 0) return;
+      const tex = this.textures.get("tiles"), key = `f${f}`;
+      if (!tex.has(key)) { const p = framePos(f, T); tex.add(key, 0, p.x, p.y, T, T); }
+      const cx = (x + 0.5) * T, base = (y + 1) * T;
+      const img = this.add.image(cx, base - 2, "tiles", key).setOrigin(0.5, 1).setDepth(1.5);
+      if (felled) {
+        const dir = Math.random() < 0.5 ? -1 : 1;
+        play("fall");
+        this.tweens.add({
+          targets: img, angle: 86 * dir, duration: 520, ease: "Quad.easeIn",
+          onComplete: () => {
+            this.crumbs(cx + dir * T * 0.8, base - 6, [0x3f8f3a, 0x2f6f2c, 0x6b4a2b], 9); // leaves and bark where it lands
+            this.cameras.main.shake(90, 0.002);
+            this.tweens.add({ targets: img, alpha: 0, duration: 260, onComplete: () => img.destroy() });
+          },
+        });
+      } else {
+        play("crumble");
+        const color = before === TILE.GOLD ? 0xffd34d : before === TILE.ORE ? 0xa0522d : 0x9a9a9a;
+        this.crumbs(cx, base - T * 0.4, [color, 0x8a8a8a, 0xbdbdbd], 11);
+        this.tweens.add({ targets: img, scaleY: 0.15, scaleX: 1.2, alpha: 0, duration: 280, ease: "Quad.easeIn", onComplete: () => img.destroy() });
+      }
+    }
+
+    /** Little bits flying out in an arc and falling (leaves, stone chips). */
+    crumbs(x: number, y: number, colors: number[], n: number) {
+      for (let k = 0; k < n; k++) {
+        const s = 2 + Math.random() * 3;
+        const bit = this.add.rectangle(x, y, s, s, colors[k % colors.length]).setDepth(2.6);
+        const dx = (Math.random() - 0.5) * T * 1.8, up = T * (0.3 + Math.random() * 0.6), spin = (Math.random() - 0.5) * 720;
+        this.tweens.addCounter({
+          from: 0, to: 1, duration: 450 + Math.random() * 250,
+          onUpdate: (tw) => { const q = tw.getValue() ?? 0; bit.setPosition(x + dx * q, y - up * 4 * q * (1 - q) + T * 0.35 * q).setAngle(spin * q); },
+          onComplete: () => bit.destroy(),
+        });
+      }
+    }
+
+    /** Every tap gets an answer: a small ring where the finger touched. */
+    tapRing(x: number, y: number) {
+      const ring = this.add.circle(x * T, y * T, 5).setStrokeStyle(2, 0xffffff, 0.9).setDepth(6);
+      this.tweens.add({ targets: ring, scale: 3, alpha: 0, duration: 320, ease: "Quad.easeOut", onComplete: () => ring.destroy() });
+    }
+
+    /** The arrow for new players: over the nearest place where the current goal can be done, bobbing. */
+    drawHint(now: number) {
+      if (now >= nextHint) {
+        nextHint = now + 500;
+        hintAt = hint ? hintTarget(hint) : null;
+        (window as unknown as { __hint: unknown }).__hint = hintAt; // for automated UI tests
+      }
+      if (!hintAt) { hintArrow?.setVisible(false); return; }
+      if (!hintArrow) hintArrow = this.add.text(0, 0, "👇", { fontSize: "26px" }).setOrigin(0.5, 1).setDepth(6.5);
+      const bob = calm() ? 0 : Math.abs(Math.sin(now / 220)) * 7;
+      hintArrow.setVisible(true).setPosition((hintAt.x + 0.5) * T, hintAt.y * T + 4 - bob);
+    }
+
     twinkle(now: number) {
       const g = this.sparkG ??= this.add.graphics().setDepth(1.05);
       g.clear();
@@ -753,6 +829,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       const me = players.get(you);
       this.drawAnimals(this.game.loop.delta / 1000);
       this.twinkle(now);
+      this.drawHint(now);
       this.ambient?.update(this.cameras.main, [...players.values()].map((p) => ({ x: p.sprite.x, y: p.sprite.y })));
 
       // Camera limits: the map plus a sea border; when zoomed out further than the map, keep the map centred.
@@ -979,6 +1056,8 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   function onTap(x: number, y: number, fx = x + 0.5, fy = y + 0.5) {
     const me = players.get(you);
     if (!me || x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H) return;
+    scene?.tapRing(fx, fy);
+    play("tap");
     const i = y * WORLD_W + x;
     const crop = crops.get(i);
     // Somebody else's plane right there, and I have a rocket: shoot at it.
@@ -1109,6 +1188,46 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   }
 
   /** Each tile drawn small, as a data URL, for the menus. */
+  /** Ripe crops within `range` tiles of me (tile positions). */
+  function ripeAround(range: number) {
+    const me = players.get(you)?.target, out: { x: number; y: number }[] = [];
+    if (!me) return out;
+    const now = serverNow();
+    for (const [i, c] of crops) {
+      const def = CROPS[c.type];
+      if (!def?.yields || now - c.at < def.growMs) continue;
+      const x = i % WORLD_W, y = Math.floor(i / WORLD_W);
+      if (Math.hypot(x + 0.5 - me.x, y + 0.5 - me.y) <= range) out.push({ x, y });
+    }
+    return out;
+  }
+
+  /** Where the arrow for a goal points: the nearest tile (within 25) where it can be done; null when none or busy. */
+  function hintTarget(stat: string): { x: number; y: number } | null {
+    const me = players.get(you)?.target;
+    if (!me || me.flying || me.tractor || selected) return null;
+    const mx = Math.floor(me.x), my = Math.floor(me.y);
+    const want: Record<string, (i: number, x: number, y: number) => boolean> = {
+      chop: (i) => tiles[i] === TILE.TREE,
+      mine: (i) => tiles[i] === TILE.STONE,
+      mineOre: (i) => tiles[i] === TILE.ORE,
+      till: (i, x, y) => tiles[i] === TILE.GRASS && !crops.has(i) && Math.max(Math.abs(x - mx), Math.abs(y - my)) >= 2,
+      "sow:wheat": (i) => tiles[i] === TILE.SOIL && !crops.has(i) && (builtBy.get(i) ?? you) === you,
+      harvest: (i) => { const c = crops.get(i), d = c && CROPS[c.type]; return !!c && !!d?.yields && serverNow() - c.at >= d.growMs; },
+      sell: (i) => tiles[i] === TILE.MARKET,
+    };
+    const f = want[stat];
+    if (!f) return null;
+    let best: { x: number; y: number } | null = null, bestD = Infinity;
+    for (let y = Math.max(0, my - 25); y <= Math.min(WORLD_H - 1, my + 25); y++) {
+      for (let x = Math.max(0, mx - 25); x <= Math.min(WORLD_W - 1, mx + 25); x++) {
+        const d = Math.hypot(x + 0.5 - me.x, y + 0.5 - me.y);
+        if (d < bestD && f(y * WORLD_W + x, x, y)) { bestD = d; best = { x, y }; }
+      }
+    }
+    return best;
+  }
+
   function tileIcons(sc: Phaser.Scene): string[] {
     const src = sc.textures.get("tiles").getSourceImage() as HTMLCanvasElement;
     const c = document.createElement("canvas");
@@ -1204,6 +1323,20 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     },
     claimGoal(k) { send({ t: "claimGoal", k }); },
     claimDaily() { send({ t: "claimDaily" }); },
+    setHint(stat) { if (stat !== hint) { hint = stat; nextHint = 0; } },
+    harvestAll(range) {
+      const me = players.get(you)?.target;
+      if (!me || me.flying) return 0;
+      // nearest first, then always the nearest to the last one: a short round
+      let left = ripeAround(range), at = { x: me.x - 0.5, y: me.y - 0.5 }, n = 0;
+      while (left.length && n < 60) {
+        left.sort((a, b) => Math.hypot(a.x - at.x, a.y - at.y) - Math.hypot(b.x - at.x, b.y - at.y));
+        at = left.shift()!;
+        send({ t: "goto", x: at.x, y: at.y, action: "harvest" });
+        n++;
+      }
+      return n;
+    },
     ready(range) {
       const me = players.get(you)?.target;
       const out = { crops: 0, animals: 0, nearest: null as { x: number; y: number; animal?: number } | null };

@@ -81,6 +81,7 @@ export async function join(token, code) {
     if (m.t === "animals") st.animals = m.list;
     if (m.t === "cooked") (st.cooked ??= []).push(m);
     if (m.t === "splash") (st.splash ??= []).push(m);
+    if (m.t === "crop") (st.crops ??= {})[m.i] = m.crop;
     if (m.t === "emote") (st.emotes ??= []).push(m);
     if (m.t === "reward") st.rewards.push(m);
     if (m.t === "daily") st.daily = m;

@@ -1,6 +1,7 @@
 {
   "name": "mpgame",
   "private": true,
+  "license": "MIT",
   "workspaces": [
     "shared",
     "server",

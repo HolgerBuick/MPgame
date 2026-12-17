@@ -1,7 +1,7 @@
 // Rewards: level coins, goal rewards, the daily gift, lucky finds.
 // Functions of a running World (server/src/world.ts), split out by topic; `w` is the world.
 import {
-  ITEMS, GOALS, goalKey, dailyGift, dayNumber, LUCKY_ACTIONS, rollLucky, type Inventory, type ItemId,
+  ITEMS, GOALS, goalKey, dailyGift, dayNumber, nextStreak, LUCKY_ACTIONS, rollLucky, type Inventory, type ItemId,
 } from "@mpgame/shared";
 import type { Conn, World } from "../world.js";
 
@@ -40,7 +40,7 @@ export function claimGoal(w: World, c: Conn, k: number) {
 export function daily(w: World, c: Conn) {
   const st = w.stats(c.user.id), today = dayNumber(Date.now());
   if (st.dailyDay === today) return null;
-  const streak = st.dailyDay === today - 1 ? (st.dailyStreak ?? 0) + 1 : 1;
+  const streak = nextStreak(st.dailyDay, st.dailyStreak, today);
   return { today, streak, gives: dailyGift(streak) };
 }
 

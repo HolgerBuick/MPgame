@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   ANIMALS, ANIMAL_KINDS, DAILY_GIFTS, GOALS, LUCKY_CHANCE, dailyGift, dayNumber, levelReward, rollLucky, BAG_SIZE, BUILDS, CRAFTS, RECIPES, RECIPE_IDS, WEATHER_SLOT_MS, isRaining, levelOf, xpForLevel, xpOf, EMOTES, FISHING, ITEMS, ORDER_COUNT, ORDER_ITEMS, PLANE_CARGO, TILE, TRAILER_SIZE, WORLD_W, WORLD_H,
   actionsAt, canAfford, capacityOf, findPath, fits, loadOf, makeOrder, planRoute, rollCatch, takesRoom, type ItemId,
+  CROPS, FIRST_CROP_MS, nextStreak, plantedAt,
 } from "@mpgame/shared";
 
 /** A tiny pseudo-random sequence, so tests are repeatable. */
@@ -170,4 +171,19 @@ test("walking: around obstacles, straight lines, no corner cutting", () => {
   const closed = empty();
   for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) if (x === 0 || y === 0 || x === 4 || y === 4) closed[y * WORLD_W + x] = TILE.WALL;
   assert.equal(findPath(closed, { x: 2, y: 2 }, (x, y) => x === 20 && y === 20), null);
+});
+
+test("daily streak: grows day by day, a missed day costs one step, never below 1", () => {
+  assert.equal(nextStreak(undefined, undefined, 100), 1);
+  assert.equal(nextStreak(99, 3, 100), 4); // yesterday: one more
+  assert.equal(nextStreak(98, 5, 100), 5); // one day missed: the same day again
+  assert.equal(nextStreak(97, 5, 100), 4); // two missed: one step back
+  assert.equal(nextStreak(80, 5, 100), 1);
+});
+
+test("the first crop of a new player is ripe quickly, later ones take their time", () => {
+  const now = 1_000_000_000;
+  assert.equal(now - plantedAt("wheat", now, false), CROPS.wheat.growMs - FIRST_CROP_MS);
+  assert.equal(plantedAt("wheat", now, true), now);
+  assert.equal(plantedAt("tree", now, false), now); // saplings are not a harvest
 });

@@ -6,6 +6,7 @@ import {
 import { animalName, itemName, lang, t } from "../i18n";
 import { drawMap } from "../minimap";
 import { isMuted, setMuted } from "../sfx";
+import { calm, setCalm } from "../motion";
 import { $, el, show } from "./dom";
 import { leave, showLobby } from "../main";
 import {
@@ -261,6 +262,7 @@ export function renderSheet() {
     if ((stats.dailyStreak ?? 0) >= 2) parts.push(el("p", "", t("streak", stats.dailyStreak)));
     parts.push(el("p", "", t("invite")), el("div", "code", world.code || "…"));
     parts.push(btn(`${isMuted() ? "🔇" : "🔊"} ${t("sound")}: ${isMuted() ? t("off") : t("on")}`, () => { setMuted(!isMuted()); renderSheet(); }, false, "bigBtn"));
+    parts.push(btn(`🍃 ${t("calm")}: ${calm() ? t("on") : t("off")}`, () => { setCalm(!calm()); renderSheet(); }, false, "bigBtn"));
     // help: one fold-out section per topic, instead of a long wall of text
     parts.push(el("h4", "", t("help")));
     for (const part of t("helpText").split("<br><br>")) {

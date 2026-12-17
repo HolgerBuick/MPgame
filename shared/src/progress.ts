@@ -73,6 +73,15 @@ export const DAILY_GIFTS: Inventory[] = [
   { coins: 20, seeds: 3 }, { coins: 30, carrotSeeds: 2 }, { coins: 40, wheat: 5 }, { coins: 50, iron: 2 },
   { coins: 60, pumpkinSeeds: 2 }, { coins: 80, iron: 3 }, { coins: 150, gold: 2 },
 ];
+/**
+ * The day in the row for today's gift. Missing days is not punished hard: every missed day takes one step back
+ * (a streak of 5, one day missed: today is day 5 again), and it never goes below day 1.
+ */
+export function nextStreak(lastDay: number | undefined, streak: number | undefined, today: number) {
+  if (lastDay === undefined || !streak) return 1;
+  const missed = today - lastDay - 1;
+  return Math.max(1, streak + 1 - Math.max(0, missed));
+}
 export const dailyGift = (streak: number): Inventory => DAILY_GIFTS[(Math.max(1, streak) - 1) % DAILY_GIFTS.length];
 /** The day number for the daily gift (days start at midnight central European time). */
 export const dayNumber = (now: number) => Math.floor((now + 3_600_000) / 86_400_000);

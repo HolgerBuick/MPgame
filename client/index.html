@@ -97,6 +97,8 @@
     #celDays div.today { background: #c78a12; color: #fff; outline: 2px solid #ffe27a; animation: bounce 1s ease-in-out infinite; }
     #celBtn { position: relative; border: 0; border-radius: 12px; background: linear-gradient(#ffcf3f, #f2a516); color: #3a2400; font-weight: 800; font-size: 18px; padding: 12px 28px; box-shadow: 0 4px 0 #a86b00; }
     #celBtn:active { transform: translateY(3px); box-shadow: 0 1px 0 #a86b00; }
+    /* "Less motion" (menu, or the phone's setting): nothing pulses, bounces or spins */
+    body.calm *, body.calm *::before, body.calm *::after { animation: none !important; }
     .confetti { position: absolute; top: -12px; width: 8px; height: 12px; border-radius: 2px; animation: fall linear forwards; }
     @keyframes fall { to { transform: translate(var(--dx), 105vh) rotate(var(--r)); } }
     /* "ready" pill: ripe crops and full animals nearby */

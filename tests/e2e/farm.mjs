@@ -12,6 +12,8 @@ let b0 = await join(tb, w.code); const bid = b0.you; b0.ws.close();
 a.ws.close(); await sleep(300); await stop();
 const f = DIR + "/" + w.id + ".json"; let save = JSON.parse(fs.readFileSync(f));
 save.inventories[me] = { coins: 300, wheat: 8, fish: 2, carrot: 1 };
+// a generated island can have trees and rocks anywhere: clear the area the test walks in
+for (let y = 36; y < 60; y++) for (let x = 20; x < 44; x++) if (![1, 13].includes(save.tiles[y * W + x])) save.tiles[y * W + x] = 0;
 // my kitchen and the neighbour's kitchen, near the start
 const grass = []; for (let y = 40; y < 56; y++) for (let x = 24; x < 40; x++) if (save.tiles[y * W + x] === 0) grass.push({ x, y });
 const kit = near(grass.filter((g) => Math.hypot(g.x - 30, g.y - 50) > 2), 30, 50)[0];

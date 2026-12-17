@@ -1,6 +1,7 @@
 // Rewards on screen: the celebration card (level, goal, daily gift), confetti, the goal banner and the "✨ Ready"
 // button.
-import { ITEMS, GOALS as GOAL_REWARDS, goalKey, DAILY_GIFTS, type Inventory, type ItemId } from "@mpgame/shared";
+import { ITEMS, GOALS as GOAL_REWARDS, goalKey, DAILY_GIFTS, xpOf, type Inventory, type ItemId } from "@mpgame/shared";
+import { calm } from "../motion";
 import { GOALS, t } from "../i18n";
 import { play as sound } from "../sfx";
 import { $, el, show } from "./dom";
@@ -48,6 +49,7 @@ $("celBtn").onclick = () => {
   showParty();
 };
 export function confetti() {
+  if (calm()) return;
   const colors = ["#ffd34d", "#ff6b6b", "#4dd2ff", "#7cff6b", "#ff8cf0", "#ffffff"];
   for (let i = 0; i < 70; i++) {
     const c = el("span", "confetti");
@@ -62,6 +64,17 @@ export function confetti() {
   }
 }
 // ---- The daily gift: shown when I come in, opened with a tap ----
+/** A gift held back: a brand-new player first plays a little (the first goal), then gets it. */
+let heldDaily = 0;
+export function offerDaily(streak: number) {
+  if (xpOf(stats) === 0) heldDaily = streak; else showDaily(streak);
+}
+/** The first goal reward came: now the waiting daily gift. */
+export function releaseDaily() {
+  const s = heldDaily;
+  heldDaily = 0;
+  if (s) showDaily(s);
+}
 export function showDaily(streak: number) {
   celebrate({ icon: "🎁", title: t("dailyTitle"), sub: t("dailyHint"), days: streak, button: t("dailyOpen"), sound: "pop",
     onButton: () => { $<HTMLButtonElement>("celBtn").disabled = true; game?.claimDaily(); } });
@@ -74,12 +87,15 @@ export function dailyOpened(streak: number, gives: Inventory) {
 }
 
 // ---- Goals: one at a time; a finished one glows green until its reward is collected ----
+/** For the first goals an arrow in the world shows where to tap (the game finds the nearest place). */
+const HINT_GOALS = 6;
 export function currentGoal() { return GOAL_REWARDS.findIndex((g) => !stats[goalKey(g.stat)]); }
 export function renderGoal() {
   const k = currentGoal();
-  if (k === -1 || !GOALS[k]) { show("goal", false); return; }
+  if (k === -1 || !GOALS[k]) { show("goal", false); game?.setHint(null); return; }
   show("goal", true);
   const done = stats[GOAL_REWARDS[k].stat] > 0, reward = list(GOAL_REWARDS[k].reward);
+  game?.setHint(k < HINT_GOALS && !done ? GOAL_REWARDS[k].stat : null);
   const was = $("goal").classList.contains("claim");
   $("goal").classList.toggle("claim", done);
   if (done) {
@@ -116,3 +132,21 @@ $("readyBtn").onclick = () => {
   else game?.act(n.x, n.y, "harvest");
 };
 setInterval(() => { if (game) renderReady(); }, 1000);
+
+// ---- Welcome back: what happened while I was away, and one tap to harvest it all ----
+/** Away at least this long before the card shows. */
+const WELCOME_AFTER_MS = 30 * 60_000;
+export function welcomeBack(lastSeen: number) {
+  const away = Date.now() - lastSeen;
+  if (!lastSeen || away < WELCOME_AFTER_MS || !game) return;
+  const r = game.ready(40);
+  const ready = [r.crops ? `🌾 ${r.crops}` : "", r.animals ? `🐾 ${r.animals}` : ""].filter(Boolean).join(" · ");
+  const h = Math.floor(away / 3_600_000);
+  const sub = t("awayFor", h >= 1 ? t("hours", h) : t("minutes", Math.round(away / 60_000))) + (ready ? ` ${t("awayReady", ready)}` : "");
+  const card: Party = { icon: "👋", title: t("welcomeBack"), sub, button: t("letsGo"), sound: "pop" };
+  if (r.crops) {
+    card.button = t("harvestAll", r.crops);
+    card.onButton = () => { game?.harvestAll(40); parties.shift(); showParty(); };
+  }
+  celebrate(card);
+}

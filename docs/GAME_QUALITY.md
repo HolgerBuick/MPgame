@@ -35,9 +35,11 @@ Lücken: Fällen und Abbauen haben keinen Treffer-Moment (der Baum wackelt nicht
 hat keinen eigenen Klick, das Handy vibriert nie.
 
 **Aufgaben:**
-- [ ] Baum wackelt bei jedem Axtschlag und kippt beim Fällen um; Stein bröckelt mit Splittern (`client/src/game.ts`).
-- [ ] Kurze Vibration (`navigator.vibrate(15)`) bei Ernte, Kauf, Stufe – abschaltbar zusammen mit dem Ton.
-- [ ] Leiser Tipp-Klick und ein kleiner Ring an der getippten Stelle, damit jede Eingabe bestätigt ist.
+- [x] Baum wackelt bei jedem Axtschlag und kippt beim Fällen um; Stein bröckelt mit Splittern (`client/src/game.ts`).
+      *Erledigt:* Der Baum kippt beim Fällen um (Blätter, Wackler der Kamera), Steine zerbröseln (`tileFx`).
+- [x] Kurze Vibration (`navigator.vibrate(15)`) bei Ernte, Kauf, Stufe – abschaltbar zusammen mit dem Ton.
+      *Erledigt:* `BUZZ` in `client/src/sfx.ts`.
+- [x] Leiser Tipp-Klick und ein kleiner Ring an der getippten Stelle, damit jede Eingabe bestätigt ist.
 - [ ] Fußspuren/Staub beim Laufen, Wasserspritzer am Ufer.
 
 ## 3. Klare Ziele auf drei Zeitskalen
@@ -65,11 +67,13 @@ anderen, früh ein Erfolgserlebnis, nichts Wichtiges hinter Text verstecken.
 Karten (Tagesgeschenk über allem), und nichts zeigt mit dem Finger, *wohin* er tippen soll.
 
 **Aufgaben:**
-- [ ] Geführter Start für neue Spieler: ein hüpfender Pfeil über dem nächsten Ziel in der Welt („tippe den Baum“), bis
+- [x] Geführter Start für neue Spieler: ein hüpfender Pfeil über dem nächsten Ziel in der Welt („tippe den Baum“), bis
       die ersten 3–4 Ziele geschafft sind (Ziel → Kachelart → nächste passende Kachel suchen, im Client).
-- [ ] Am ersten Tag kein Tagesgeschenk-Popup vor dem ersten Ziel; erst danach (Reihenfolge in `ui/rewards.ts`).
+      *Erledigt:* 👇 über dem Ziel für die ersten 6 Ziele (`hintTarget` in `game.ts`).
+- [x] Am ersten Tag kein Tagesgeschenk-Popup vor dem ersten Ziel; erst danach (Reihenfolge in `ui/rewards.ts`).
 - [ ] Knöpfe erst einblenden, wenn sie gebraucht werden (Fahrzeugknopf erst mit Fahrzeug, Lager erst mit Lager).
-- [ ] Die erste Ernte reift schneller (z. B. 30 s), damit die Schleife einmal ganz erlebt wird.
+- [x] Die erste Ernte reift schneller (z. B. 30 s), damit die Schleife einmal ganz erlebt wird.
+      *Erledigt:* `FIRST_CROP_MS` / `plantedAt` in `shared/src/farming.ts`.
 
 ## 5. Übersicht und Lesbarkeit
 
@@ -93,7 +97,8 @@ Aber: keine Verlustangst als Hebel (keine verfallenden Serien mit Strafe, keine 
 Die Serie fällt nach einem verpassten Tag auf 1 zurück – das kann frustrieren.
 
 **Aufgaben:**
-- [ ] Serie milder: ein verpasster Tag lässt die Serie nur einen Schritt zurückgehen statt auf 1 („Gnadentag“).
+- [x] Serie milder: ein verpasster Tag lässt die Serie nur einen Schritt zurückgehen statt auf 1 („Gnadentag“).
+      *Erledigt:* `nextStreak` in `shared/src/progress.ts`.
 - [ ] **Sammelalbum:** jede Fischart, Pflanze, Tier, Gericht wird beim ersten Mal ins Album eingetragen; volle Seiten
       geben Belohnungen. Billig zu bauen, lange motivierend (Stats-Schlüssel `seen:<id>`).
 - [ ] Seltene Fänge/Funde mit eigener Fanfare und einem Eintrag im Welt-Ticker („Anna hat einen Goldfisch gefangen!“).
@@ -165,8 +170,9 @@ Nichts geht verloren, nichts verdirbt fies.
 **Stand:** Pflanzen wachsen weiter, während man weg ist. „✨ Fertig“ zeigt, was zu tun ist.
 
 **Aufgaben:**
-- [ ] „Willkommen zurück“-Karte: was in der Zeit passiert ist (X reif, Y Eier, Aufträge), mit einem Knopf „alles
+- [x] „Willkommen zurück“-Karte: was in der Zeit passiert ist (X reif, Y Eier, Aufträge), mit einem Knopf „alles
       einsammeln“ gehen (die Figur läuft die Runde selbst).
+      *Erledigt:* ab 30 Minuten Abwesenheit, Knopf „✨ Alles ernten“ (`welcomeBack` in `ui/rewards.ts`).
 - [ ] **Push-Benachrichtigungen** (PWA, freiwillig): „Deine Kürbisse sind reif“ – höchstens eine am Tag.
 
 ## 13. Klang und Musik
@@ -187,7 +193,7 @@ und nichts schnelle Reaktionen verlangt.
 
 **Aufgaben:**
 - [ ] Schriftgröße im Menü einstellbar (klein/mittel/groß); alle Tippflächen mindestens 44 px.
-- [ ] „Weniger Bewegung“ (Konfetti, Wackeln aus) – auch automatisch bei `prefers-reduced-motion`.
+- [x] „Weniger Bewegung“ (Konfetti, Wackeln aus) – auch automatisch bei `prefers-reduced-motion`.
 - [ ] Zustände nicht nur über Farbe zeigen (z. B. reif = Glitzern *und* Symbol).
 
 ## 15. Leistung und Verlässlichkeit
@@ -230,7 +236,7 @@ sichert regelmäßig.
 
 Jede Runde ist ein Prompt groß und für sich spielbar. Am meisten Wirkung für wenig Aufwand zuerst.
 
-1. **Runde 1 – Gefühl und Einstieg:** Baum wackelt/kippt, Stein bröckelt, Tipp-Ring, Vibration (2);
+1. ✅ **Runde 1 – Gefühl und Einstieg:** Baum wackelt/kippt, Stein bröckelt, Tipp-Ring, Vibration (2);
    geführter Start mit Pfeil, Tagesgeschenk erst nach dem ersten Ziel, schnelle erste Ernte (4);
    mildere Serie (6); „Willkommen zurück“-Karte (12); „Weniger Bewegung“ (14).
 2. **Runde 2 – Jeden Tag etwas Neues:** Tagesaufgaben (3), Marktpreise des Tages (1), kleine Ereignisse (7),

@@ -18,6 +18,13 @@ export const CROPS: Record<CropId, CropDef> = {
   pumpkin: { growMs: 900_000, seed: "pumpkinSeeds", yields: { pumpkin: 2, pumpkinSeeds: 1 } },
   tree: { growMs: 300_000, seed: "sapling", becomes: TILE.TREE },
 };
+/** Until a player has harvested once, what they sow is ripe this quickly: the whole loop is seen in the first minutes. */
+export const FIRST_CROP_MS = 30_000;
+/** When a crop sown now counts as planted: earlier for a player's very first harvest (see FIRST_CROP_MS). */
+export function plantedAt(crop: CropId, now: number, harvestedBefore: boolean) {
+  const def = CROPS[crop];
+  return def.yields && !harvestedBefore ? now - Math.max(0, def.growMs - FIRST_CROP_MS) : now;
+}
 /** Crops sown on a field. */
 export const FIELD_CROPS: CropId[] = ["wheat", "carrot", "pumpkin"];
 

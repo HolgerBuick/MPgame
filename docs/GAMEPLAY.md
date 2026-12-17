@@ -82,12 +82,22 @@ Everything is done by tapping, there is no tool to pick:
   level shows next to the name and in the top bar; ☰ shows the progress to the next one.
 - **Rewards 🎁:** every goal (`GOALS` in shared, texts in `i18n.ts` in the same order) has a reward: the goal
   banner turns green when it is done, a tap collects it. Every level brings coins (every 5th also gold,
-  `levelReward`). A daily gift waits once a day (`DAILY_GIFTS`, bigger for every day in a row, the 7th brings gold).
+  `levelReward`). A daily gift waits once a day (`DAILY_GIFTS`, bigger for every day in a row, the 7th brings gold;
+  every missed day takes one step back, `nextStreak`).
   Gathering now and then brings a ✨ lucky find (`rollLucky`). The server sends `reward` / `daily`; the client shows a
   celebration card with confetti. Things that don't fit in the backpack come as coins.
 - **Feel:** what you get flies from the figure into the top bar, whose numbers count up; experience shows as a thin
   bar under the top bar and "+3 ✨"; gathering quickly one thing after another makes a combo (sounds rise in pitch);
   ripe crops twinkle. „✨ Ready“ (top left) counts ripe crops and full animals nearby and collects the nearest on a tap.
+- **First minutes:** for the first 6 goals a bobbing 👇 points at the nearest place to do it (`setHint` /
+  `hintTarget` in `game.ts`). A brand-new player (no experience yet) gets the daily gift only after collecting the
+  first goal. Until someone has harvested once, what they sow is ripe in 30 s (`FIRST_CROP_MS`, `plantedAt`).
+- **Welcome back:** after 30 minutes away (remembered per world in the browser) a card says how long, what is ripe and
+  offers „✨ Harvest all“: the figure walks a round over every ripe crop within 40 tiles (`harvestAll`).
+- **Tap feedback:** every tap draws a small ring and clicks softly; a felled tree topples over, a mined rock crumbles
+  into chips (`tileFx`). Phones buzz briefly for gathering, buying, levels and finds (`BUZZ` in `sfx.ts`, off with the
+  sound). „🍃 Less motion“ in ☰ (or the phone's own setting) turns off confetti, falling trees and pulsing buttons
+  (`client/src/motion.ts`, CSS class `calm`).
 - **Clarity:** the market has tabs (sell with orders · buy · animals · vehicles), the help in ☰ folds out by topic,
   and up to three short messages stack above the bottom bar.
 - **Sell everything 💰:** one button in the market sells all produce and food at once.

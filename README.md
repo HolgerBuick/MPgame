@@ -42,3 +42,7 @@ GitHub runs all of them on every push (`.github/workflows/ci.yml`).
 | [docs/IDEAS.md](docs/IDEAS.md) | ideas and plans for later |
 | [CHANGELOG.md](CHANGELOG.md) | what changed, version by version |
 | [CLAUDE.md](CLAUDE.md) | working notes for AI-assisted development (conventions, commands, pitfalls) |
+
+## License
+
+MIT, see [LICENSE](LICENSE). Pictures and sounds are made in code, so the license covers them too.

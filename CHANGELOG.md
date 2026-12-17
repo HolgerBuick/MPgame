@@ -2,6 +2,16 @@
 
 Neueste Änderungen oben. Technische Einzelheiten stehen in den Commit-Nachrichten.
 
+## 2026-12-17 (5) – Gefühl und Einstieg
+- Bäume kippen beim Fällen um, Steine zerbröseln; jedes Tippen zeigt einen kleinen Ring und klickt leise.
+- Das Handy vibriert kurz beim Ernten, Kaufen, bei Stufen und Glücksfunden (aus zusammen mit dem Ton).
+- Neue Spieler: ein Pfeil zeigt, wo das nächste Ziel liegt; die erste Ernte ist nach 30 Sekunden reif;
+  das Tagesgeschenk kommt erst nach dem ersten Ziel.
+- „Willkommen zurück“: nach einer Pause sagt eine Karte, was reif ist – ein Tipp erntet alles.
+- Tagesserie milder: ein verpasster Tag kostet nur eine Stufe statt alles.
+- „🍃 Weniger Bewegung“ im Menü (auch automatisch, wenn das Handy es so eingestellt hat).
+- Lizenz: MIT.
+
 ## 2026-12-17 (4) – Aufgeräumter Code und ein Plan
 - Server und Browser-Seite in Dateien nach Themen aufgeteilt (Belohnungen, Markt, Tiere, Lager, Fahrzeuge …);
   am Spiel ändert sich dadurch nichts.
