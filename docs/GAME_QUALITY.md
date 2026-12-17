@@ -211,6 +211,8 @@ sichert regelmäßig.
 **Aufgaben:**
 - [ ] „Rückgängig“ für das zuletzt Abgerissene/Weggeworfene (ein paar Sekunden lang, als Knopf im Toast).
 - [ ] Sackgassen-Prüfung: Spieler steckt fest → „🏠 Nach Hause“ im Menü teleportiert zum Start.
+- [ ] Inselgenerator: vom Startplatz muss ein freier Weg zum Ufer führen (ein Test fand Inseln, auf denen Bäume
+      und Felsen den Start einschließen; `server/src/worldgen.ts`, mit Wegsuche prüfen und notfalls Bäume entfernen).
 - [ ] Browser-Fehler automatisch an den Server melden (kleiner Endpunkt, ohne persönliche Daten).
 
 ## 17. Messen und Zuhören

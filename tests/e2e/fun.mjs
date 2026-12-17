@@ -10,22 +10,23 @@ let a = await join(ta, w.code);
 ok("orders on join (3)", a.orders?.list?.length === 3);
 const o0 = a.orders.list[0];
 ok("order fields", o0.n > 0 && o0.reward > 0 && typeof o0.item === "string");
-// fishing without a rod
-// water next to a spot the figure can reach from where it stands
-const land = reachable(a, Math.floor(a.me.x), Math.floor(a.me.y));
-const water = near(findAll(a, (t, x, y) => t === 1 && [[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy]) => land.has((y+dy)*W+x+dx))), 32, 48);
-const wt = water[0];
-send(a, { t: "goto", x: wt.x, y: wt.y, action: "fish" }); await idle(a);
-ok("no rod → needRod", a.fails.includes("needRod"));
 const me = a.you;
 a.ws.close(); await sleep(300); await stop();
 const f = DIR + "/" + w.id + ".json"; let save = JSON.parse(fs.readFileSync(f));
 save.inventories[me] = { coins: 100, wood: 10, gold: 1 };
 save.orders = [{ id: 1, item: "wood", n: 5, reward: 20 }, { id: 2, item: "fish", n: 1, reward: 18 }, { id: 3, item: "gold", n: 1, reward: 60 }];
 save.nextOrder = 4;
+// a generated island can wall the start in with trees and rocks: clear the home island so the shore can be reached
+for (let y = 16; y < 80; y++) for (let x = 0; x < 64; x++) if (![1, 13].includes(save.tiles[y * W + x])) save.tiles[y * W + x] = 0;
 fs.writeFileSync(f, JSON.stringify(save)); await start();
 a = await join(ta, w.code);
 let b = await join(tb, w.code);
+// fishing without a rod
+const land = reachable(a, Math.floor(a.me.x), Math.floor(a.me.y));
+const water = near(findAll(a, (t, x, y) => t === 1 && [[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy]) => land.has((y+dy)*W+x+dx))), 32, 48);
+const wt = water[0];
+send(a, { t: "goto", x: wt.x, y: wt.y, action: "fish" }); await idle(a);
+ok("no rod → needRod", a.fails.includes("needRod"));
 ok("saved orders kept", a.orders.list.map((o) => o.id).join() === "1,2,3");
 send(a, { t: "deliver", id: 1 }); await sleep(400);
 ok("deliver far from market fails", a.fails.includes("farFromMarket"));
