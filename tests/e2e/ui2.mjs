@@ -56,7 +56,8 @@ const inv = await p.textContent("#chips");
 const sfx = await p.evaluate(() => window.__sfx);
 ok("moo on tap: " + sfx.join(","), sfx.includes("moo"));
 console.log(frames.slice(-12).join("\n"));
-const chips = await p.textContent("#chips"); ok("milk collected: " + chips, /31\/50/.test(chips));
+// one milk: 31/50 – or 32 when a lucky find came along (it is random)
+const chips = await p.textContent("#chips"); ok("milk collected: " + chips, sfx.includes("lucky") ? /3[12]\/50/.test(chips) : /31\/50/.test(chips));
 await p.click("#actionsClose").catch(() => {}); await sleep(3500);
 await tap(33, 48); await sleep(700);
 await p.screenshot({ path: O + "/f-kitchen.png" });
