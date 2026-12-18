@@ -109,7 +109,16 @@
     #goal .gr { opacity: 0.85; font-weight: 400; }
     /* market tabs */
     .mtabs { display: flex; gap: 4px; margin: 2px 0 8px; position: sticky; top: 0; background: #14181f; z-index: 1; padding-bottom: 4px; }
-    .mtabs button { flex: 1; min-width: 0; border: 0; border-radius: 8px; background: #2b3444; color: #ccd; padding: 8px 2px; font-size: 13px; position: relative; }
+    .mtabs button { flex: 1; min-width: 0; border: 0; border-radius: 8px; background: #2b3444; color: #ccd; padding: 5px 2px; font-size: 16px; position: relative; line-height: 1.15; }
+    .mtabs button small { display: block; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .projBar { position: relative; height: 26px; border-radius: 13px; background: #2b3444; overflow: hidden; margin: 6px 0; }
+    .projBar b { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #e8a317, #ffd34d); border-radius: 13px; transition: width .4s; }
+    .projBar span { position: relative; display: block; text-align: center; line-height: 26px; font-size: 13px; font-weight: 700; color: #fff; text-shadow: 0 1px 2px #000; }
+    /* the world ticker: one line about what someone else did, for a few seconds */
+    #ticker { display: none; pointer-events: none; max-width: min(92vw, 440px); background: #1d4b34e6; color: #fff; border-radius: 10px;
+      padding: 4px 10px; font-size: 13px; }
+    #ticker.on { display: block; animation: tickIn .35s ease-out; }
+    @keyframes tickIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
     .mtabs button.on { background: #3d7de0; color: #fff; }
     .mtabs button i { position: absolute; top: -4px; right: -2px; background: #e8a317; color: #000; border-radius: 8px; font-style: normal; font-size: 10.5px; font-weight: 800; padding: 0 5px; }
     details.help { border-bottom: 1px solid #262e3a; }
@@ -287,6 +296,7 @@
     <div id="goal" class="hidden"><div id="goalTitle"></div><div id="goalHow"></div></div>
     <button id="today" class="hidden"><div id="todayLine"></div><div id="todayMore"></div></button>
     <button id="readyBtn" class="hidden"></button>
+    <div id="ticker"></div>
     <div id="side"><div id="emotes" class="hidden"></div><button id="emoteBtn" data-i18n-title="emotes">😊</button></div>
   </div>
   <div id="bottom" class="hidden">

@@ -1,13 +1,13 @@
 // The page: screens (login, lobby, game), starting and leaving a world, the server's messages, install button.
 // The parts of the playing screen live in ui/ (top bar, action bar, sheets, rewards, admin).
-import { ITEMS, TASKS, levelOf } from "@mpgame/shared";
+import { ITEMS, PROJECT_STAGES, TASKS, levelOf } from "@mpgame/shared";
 import { ApiError, api } from "./api";
 import { startGame } from "./game";
 import { lang, pageName, statText, t, tr } from "./i18n";
 import { $, el, show, toast } from "./ui/dom";
 import {
   account, built, game, inv, setAccount, setArmed, setGame, setGoalPending, setInv, setOrders, setSheet, setStats,
-  setStoreItems, setTileIcons, setWaiting, setWorld, sheet, stats, storeAt, world,
+  setStoreItems, setTileIcons, setWaiting, setWorld, sheet, stats, storeAt, world, setMarketTab,
 } from "./ui/state";
 import { flyGains, renderChips, renderFly, showNotice, xpFloat } from "./ui/hud";
 import { list } from "./ui/format";
@@ -15,6 +15,7 @@ import { celebrate, dailyOpened, offerDaily, releaseDaily, renderGoal, renderRea
 import { applyCalm } from "./motion";
 import { startMusic, stopMusic } from "./music";
 import { albumNews, renderToday } from "./ui/today";
+import { news, tick } from "./ui/ticker";
 import { renderActions, renderMode, showActions } from "./ui/actions";
 import { closeSheet, openSheet, renderSheet } from "./ui/sheets";
 
@@ -102,6 +103,10 @@ export function play(code: string) {
         celebrate({ icon: "📅", title: t("taskDone"), sub: def ? statText(def.stat, def.n) : "", gives: r.gives, sound: "fanfare" });
       } else if (r.why === "tasks") celebrate({ icon: "🏆", title: t("tasksAll"), sub: t("tasksNone"), gives: r.gives, sound: "levelUp" });
       else if (r.why === "album") celebrate({ icon: "📖", title: t("albumPage"), sub: pageName(r.page ?? ""), gives: r.gives, sound: "gift" });
+      else if (r.why === "project") {
+        const done = (r.stage ?? 0) >= PROJECT_STAGES.length;
+        celebrate({ icon: "🗼", title: done ? t("projectDone") : t("projectStageDone", r.stage ?? 1), sub: r.share ? t("projectShare", r.share) : t("projectThanks"), gives: r.gives, sound: "levelUp" });
+      }
     },
     onDaily: (d) => offerDaily(d.streak),
     onToast: toast,
@@ -112,8 +117,17 @@ export function play(code: string) {
     onStorage: (i, items) => { if (i === storeAt) { setStoreItems(items); if (sheet === "store") renderSheet(); renderActions(); } },
     onOpen: (kind) => {
       setSheet(null); // (re)open, also if it was open
-      openSheet(kind);
+      if (kind === "project") { setMarketTab("project"); toast(t("projectAt")); }
+      openSheet("market");
     },
+    onGift: (g) => {
+      const what = `${g.n} ${ITEMS[g.item].icon}`;
+      if (g.to === account?.id) toast(t("giftGot", g.fromName, what));
+      else if (g.from === account?.id) toast(t("giftSent", game?.mapInfo().players.find((p) => p.id === g.to)?.name ?? "", what));
+      else tick(t("tickerGift", g.fromName, game?.mapInfo().players.find((p) => p.id === g.to)?.name ?? "?"));
+    },
+    onProject: () => { if (sheet === "market") renderSheet(); },
+    onNews: (n) => news(account?.id, n),
     onRide: () => { renderChips(); renderSheet(); renderActions(); },
     onVehicles: () => { if (sheet) renderSheet(); renderActions(); },
     onOrders: (list, done) => {

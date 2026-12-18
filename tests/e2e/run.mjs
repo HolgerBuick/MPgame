@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const all = ["farm", "fun", "easy", "veh", "plane", "ui", "ui2", "dop", "start", "daily"];
+const all = ["farm", "fun", "easy", "veh", "plane", "ui", "ui2", "dop", "start", "daily", "together"];
 const pick = process.argv.slice(2);
 const run = pick.length ? all.filter((n) => pick.includes(n)) : all;
 if (!fs.existsSync(path.join(here, "../../client/dist/index.html"))) { console.error("Build the client first: npm run build"); process.exit(1); }

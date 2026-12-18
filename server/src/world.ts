@@ -16,6 +16,7 @@ import { cargo, cargoAll, drop, spill, spillRoom, store, storeAll } from "./feat
 import { board, checkVehicles, drive, fly, getOut, heal, leaveTractor, pushAgainst, ram, unhitch, vehicleList } from "./features/vehicles.js";
 import { flak, shoot } from "./features/combat.js";
 import { albumSeen, ensureTasks, taskProgress } from "./features/daily.js";
+import { contribute, gift, news, project } from "./features/together.js";
 
 export interface Conn {
   user: User;
@@ -113,6 +114,7 @@ export class World {
     this.send(ws, { t: "vehicles", list: vehicleList(this) });
     this.send(ws, { t: "orders", list: orders(this) });
     this.send(ws, { t: "animals", list: animals(this) });
+    this.send(ws, { t: "project", project: project(this) });
     const st = this.stats(user.id), c = this.conns.get(user.id)!;
     c.level = levelOf(st).level;
     st.lvlPaid ??= c.level; // level rewards count from now on (no flood for old saves)
@@ -190,6 +192,10 @@ export class World {
       claimGoal(this, c, Number(msg.k));
     } else if (msg.t === "claimDaily") {
       claimDaily(this, c);
+    } else if (msg.t === "gift") {
+      gift(this, c, msg.to, msg.item, msg.n);
+    } else if (msg.t === "contribute") {
+      contribute(this, c, msg.item, msg.n);
     } else if (msg.t === "sell" || msg.t === "buy") {
       trade(this, c, msg.t, msg.item, msg.n);
     }
@@ -228,6 +234,7 @@ export class World {
       const gives = levelReward(st.lvlPaid);
       grant(this, c, gives);
       this.send(c.ws, { t: "reward", why: "level", level: st.lvlPaid, gives });
+      if (st.lvlPaid >= 3) news(this, c, "level", st.lvlPaid);
     }
     this.send(c.ws, { t: "inv", items: { ...this.inventory(c.user.id) }, stats: { ...this.stats(c.user.id) } });
   }

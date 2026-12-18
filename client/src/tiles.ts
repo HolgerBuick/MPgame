@@ -38,6 +38,7 @@ const F = {
   bridge: take(2), // planks running north-south, east-west
   flak: take(1),
   kitchen: take(1),
+  lighthouse: take(1), // the building site; the tower itself is drawn over it by stage (game.ts)
 };
 const FRAMES = next;
 /** How many pictures the "tiles" texture holds. */
@@ -100,6 +101,7 @@ export function objectFrame(tiles: ArrayLike<number>, x: number, y: number): num
     case TILE.MARKET: return F.market;
     case TILE.FLAK: return F.flak;
     case TILE.KITCHEN: return F.kitchen;
+    case TILE.LIGHTHOUSE: return F.lighthouse;
     case TILE.BRIDGE: { const m = mask(tiles, x, y, (n) => !isWet(n) || n === TILE.BRIDGE); return F.bridge + ((m & 10) && !(m & 5) ? 1 : 0); }
     default: return -1;
   }
@@ -345,6 +347,16 @@ function drawObject(g: G, f: number, x: number, y: number, s: number) {
       g.fillStyle(0xffc95c).fillRect(x + 18, y + 18, 8, 6); // window, the fire inside
       g.fillStyle(0x5b3a24).fillRect(x + 21, y + 18, 1, 6).fillRect(x + 18, y + 20, 8, 1);
       break;
+    case F.lighthouse: // a round stone foundation with stakes and a rope: here something big is being built
+      shadow(g, x + 17, y + 26, 30, 10);
+      g.fillStyle(0x8f8f8f).fillEllipse(x + 16, y + 22, 28, 14);
+      g.fillStyle(0xb5b5b5).fillEllipse(x + 16, y + 20, 24, 11);
+      g.fillStyle(0x9a9a9a);
+      for (let k = 0; k < 6; k++) g.fillRect(x + 7 + k * 3.4, y + 18 + (k % 2) * 2, 3, 2);
+      g.fillStyle(0x8a5a2b).fillRect(x + 2, y + 10, 2, 14).fillRect(x + s - 4, y + 10, 2, 14);
+      g.lineStyle(1, 0xe8d8a8, 1).lineBetween(x + 3, y + 11, x + s - 3, y + 11);
+      g.fillStyle(0xd83b3b).fillTriangle(x + 14, y + 11, x + 19, y + 11, x + 16.5, y + 15); // a little flag on the rope
+      break;
   }
 }
 
@@ -366,6 +378,7 @@ function drawWhole(g: G, id: number, x: number, y: number, s: number) {
     [TILE.TREE]: F.tree, [TILE.STONE]: F.stone, [TILE.ORE]: F.ore, [TILE.GOLD]: F.gold, [TILE.FENCE]: F.fence + 10,
     [TILE.WALL]: F.wall + 10, [TILE.GATE]: F.gate, [TILE.SCARECROW]: F.scarecrow, [TILE.STORE]: F.store,
     [TILE.MARKET]: F.market, [TILE.FLAK]: F.flak, [TILE.BRIDGE]: F.bridge, [TILE.KITCHEN]: F.kitchen,
+    [TILE.LIGHTHOUSE]: F.lighthouse,
   };
   if (obj[id] !== undefined) drawObject(g, obj[id]!, x, y, s);
 }

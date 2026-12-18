@@ -85,6 +85,9 @@ export async function join(token, code) {
     if (m.t === "emote") (st.emotes ??= []).push(m);
     if (m.t === "reward") st.rewards.push(m);
     if (m.t === "daily") st.daily = m;
+    if (m.t === "gift") (st.gifts ??= []).push(m);
+    if (m.t === "news") (st.news ??= []).push(m);
+    if (m.t === "project") st.project = m.project;
     if (m.t === "state") st.me = m.players.find((p) => p.id === st.you) ?? st.me;
   });
   await new Promise((r) => ws.on("open", r));

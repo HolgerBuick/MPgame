@@ -5,6 +5,7 @@ import type { Crop } from "./farming.ts";
 import type { Animal, AnimalKind, RecipeId } from "./animals.ts";
 
 import type { Order } from "./market.ts";
+import type { NewsKind, Project } from "./together.ts";
 
 /** Progress counters per player, used for the goals (action ids like "chop", "sow:wheat", plus "sell", "buy:<item>"). */
 export type Stats = Record<string, number>;
@@ -69,7 +70,11 @@ export type ClientMsg =
   /** collect the reward of a finished goal (index into GOALS) */
   | { t: "claimGoal"; k: number }
   /** open today's daily gift */
-  | { t: "claimDaily" };
+  | { t: "claimDaily" }
+  /** give n of an item to another player standing close by */
+  | { t: "gift"; to: string; item: ItemId; n: number }
+  /** bring n of an item for the world project (standing at the market) */
+  | { t: "contribute"; item: ItemId; n: number };
 
 export interface CropState extends Crop {
   i: number; // tile index (y * WORLD_W + x)
@@ -78,7 +83,8 @@ export interface CropState extends Crop {
 /** Why an action could not be done. */
 export type FailReason =
   | "inTheWay" | "cantAfford" | "notYours" | "full" | "storeFull" | "notEmpty" | "farFromMarket" | "cantLand" | "flying"
-  | "tooFar" | "noRocket" | "vehicleFull" | "nothingToMove" | "needRod" | "tooManyAnimals" | "needFeed" | "notReady";
+  | "tooFar" | "noRocket" | "vehicleFull" | "nothingToMove" | "needRod" | "tooManyAnimals" | "needFeed" | "notReady"
+  | "theirBagFull" | "giftTooFar";
 
 /** Something that happened to you (also while you were away). */
 export interface Notice { k: "rammed" | "broken" | "hit" | "shotDown"; who: string; tile: number; x: number; y: number; at: number }
@@ -122,11 +128,19 @@ export type ServerMsg =
   | { t: "cooked"; i: number; recipe: RecipeId }
   /** something nice for me: a level reached, a goal or the daily gift collected, a lucky find */
   | {
-    t: "reward"; why: "level" | "goal" | "daily" | "lucky" | "task" | "tasks" | "album"; gives: Inventory; level?: number;
+    t: "reward"; why: "level" | "goal" | "daily" | "lucky" | "task" | "tasks" | "album" | "project"; gives: Inventory; level?: number;
     streak?: number;
     /** why "task": which of today's tasks (index into TASKS) · why "album": the page that is full */
     task?: number; page?: string;
+    /** why "project": the stage just finished (1 = the first) and the extra coins for what I brought */
+    stage?: number; share?: number;
   }
+  /** a gift was handed over (for the hearts; the receiver also gets a toast) */
+  | { t: "gift"; from: string; to: string; fromName: string; item: ItemId; n: number }
+  /** the world project (sent on joining and whenever someone brings something) */
+  | { t: "project"; project: Project | null }
+  /** a line for the world ticker: who did what (v: a level, item, page or stage, by k) */
+  | { t: "news"; id: string; name: string; k: NewsKind; v?: string | number }
   /** today's daily gift is waiting (streak: the how-manyth day in a row it will be) */
   | { t: "daily"; streak: number; gives: Inventory }
   /** a player shows an emote */

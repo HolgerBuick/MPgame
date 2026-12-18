@@ -109,7 +109,16 @@ Everything is done by tapping, there is no tool to pick:
   by day; lower, slower and sparser at night and in the rain), plus island sounds: the sea swelling, birds by day,
   crickets at night, rain. Planned a little ahead on the Web Audio clock; its own switch in ☰ ("music" in
   localStorage); silent while muted or in the background.
-- **Clarity:** the market has tabs (sell with orders · buy · animals · vehicles), the help in ☰ folds out by topic,
+- **Together 🎁🗼** (`shared/src/together.ts`, server `server/src/features/together.ts`): tap another player's figure
+  to **give** them 10 coins or one thing at a time (within `GIFT_REACH` = 3 tiles; vehicles can't be given; hearts fly
+  over). The **lighthouse** is the world project (`PROJECT_STAGES`, saved as `project` in the world): the first thing
+  brought at the market (tab „🗼“) picks its site, the nearest point of the shore near the market (tile
+  `LIGHTHOUSE`, owned by nobody); each full stage pays every member `reward` plus `perItem` coins per piece they
+  brought (away players find it in their backpack). The tower grows per stage (drawn in `game.ts`, `drawTower`), and
+  the finished one turns a beam at night. The **world ticker** (`news` messages, `client/src/ui/ticker.ts`) tells
+  about the others: level 3+, a vehicle, a tropical fish, gold by luck, a full album page, all daily tasks, gifts, the
+  lighthouse.
+- **Clarity:** the market has tabs (sell with orders · buy · animals · vehicles · lighthouse), the help in ☰ folds out by topic,
   and up to three short messages stack above the bottom bar.
 - **Sell everything 💰:** one button in the market sells all produce and food at once.
 - **Map 🗺 and emotes:** the "Karte" button shows the whole world (`client/src/minimap.ts`) with players, markets,

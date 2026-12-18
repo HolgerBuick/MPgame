@@ -2,6 +2,16 @@
 
 Neueste Änderungen oben. Technische Einzelheiten stehen in den Commit-Nachrichten.
 
+## 2026-12-18 – Miteinander
+- **Schenken:** Tippe eine andere Figur an und schenke ihr etwas (10 Münzen oder ein Stück aus deinem Rucksack) –
+  Herzchen fliegen hinüber, und sie bekommt eine Nachricht.
+- **Der Leuchtturm:** Jede Welt baut gemeinsam einen Leuchtturm am Ufer beim Markt, in drei Stufen (Fundament, Turm,
+  Leuchtfeuer). Material bringst du am Markt (Reiter „🗼 Leuchtturm“). Ist eine Stufe voll, bekommen alle eine
+  Belohnung, und wer geholfen hat, für jedes Stück Münzen obendrauf. Fertig dreht er nachts sein Licht.
+- **Welt-Ticker:** Eine kurze Zeile oben erzählt, was die anderen gerade geschafft haben (neue Stufe, Fahrzeug,
+  Tropenfisch, Goldfund, Albumseite, alle Tagesaufgaben, Leuchtturm).
+- Die Reiter im Markt zeigen jetzt Bild und Wort untereinander, damit fünf nebeneinander passen.
+
 ## 2026-12-17 (7) – Musik
 - Ruhige Musik, im Spiel selbst erzeugt: tagsüber hell, nachts und im Regen leiser und langsamer.
 - Inselgeräusche: Meeresrauschen, Vögel am Tag, Grillen in der Nacht, Regen.

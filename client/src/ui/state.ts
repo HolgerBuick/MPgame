@@ -21,7 +21,7 @@ export let storeItems: Inventory = {};
 /** the market orders of this world */
 export let orders: Order[] = [];
 /** the open tab of the market sheet */
-export let marketTab: "sell" | "buy" | "animals" | "vehicles" = "sell";
+export let marketTab: "sell" | "buy" | "animals" | "vehicles" | "project" = "sell";
 export let account: Me | null = null;
 export let armed: ActionOption | null = null;
 export let waiting = 0;
@@ -38,7 +38,7 @@ export function setSheet(v: Sheet | null) { sheet = v; }
 export function setStoreAt(v: number) { storeAt = v; }
 export function setStoreItems(v: Inventory) { storeItems = v; }
 export function setOrders(v: Order[]) { orders = v; }
-export function setMarketTab(v: "sell" | "buy" | "animals" | "vehicles") { marketTab = v; }
+export function setMarketTab(v: "sell" | "buy" | "animals" | "vehicles" | "project") { marketTab = v; }
 export function setAccount<T extends Me | null>(v: T): T { account = v; return v; }
 export function setArmed(v: ActionOption | null) { armed = v; }
 export function setWaiting(v: number) { waiting = v; }

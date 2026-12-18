@@ -1,6 +1,6 @@
 // The action bar (what can be done on the tapped tile, or with my vehicle/storehouse/animal/kitchen) and repeat mode.
 import {
-  CROPS, ITEMS, canAfford, loadOf, VEHICLE_ROOM, STORE_SIZE, ANIMALS, RECIPES, RECIPE_IDS, type ActionOption,
+  CROPS, ITEMS, canAfford, loadOf, VEHICLE_ROOM, STORE_SIZE, ANIMALS, RECIPES, RECIPE_IDS, GIFT_REACH, giftable, type ActionOption,
   type ItemId,
 } from "@mpgame/shared";
 import { type Selection } from "../game";
@@ -51,7 +51,7 @@ export function renderActions() {
   show("actions", !!sel);
   updateInset();
   if (!sel) return;
-  if (sel.vehicle || sel.store !== undefined || sel.animal || sel.kitchen !== undefined) { renderPlaceButtons(sel); updateInset(); return; }
+  if (sel.vehicle || sel.store !== undefined || sel.animal || sel.kitchen !== undefined || sel.player) { renderPlaceButtons(sel); updateInset(); return; }
   show("actionsIcon", true);
   $<HTMLImageElement>("actionsIcon").src = tileIcons[sel.tile] ?? "";
   $("actionsTitle").textContent = tileName(sel.tile);
@@ -112,6 +112,16 @@ export function renderPlaceButtons(sel: Selection) {
     const what = [bag ? `🎒 ${bag}` : "", ...beside.map((v) => `${ITEMS[v.kind].icon} ${loadOf(v.cargo ?? {})}`)].filter(Boolean).join(" + ");
     buttons.push(actButton("📥", t("storeAll"), [what || t("bagEmpty")], total > 0, () => game?.storeAll(i)));
     buttons.push(actButton("📦", t("openStore"), [loadOf(storeItems) ? list(storeItems) : t("empty")], true, () => { game?.deselect(); setSheet(null); openSheet("store"); }));
+  } else if (sel.player) {
+    // another player: each tap gives one (coins: ten), most plentiful things first
+    const p = sel.player;
+    $("actionsTitle").textContent = t("giftTitle", p.name);
+    const things = (Object.keys(inv) as ItemId[])
+      .filter((k) => k !== "coins" && giftable(k) && have(k) > 0)
+      .sort((a, b) => have(b) - have(a)).slice(0, 7);
+    if (have("coins") >= 10) buttons.push(actButton("🪙", t("giftCoins"), [t("giftHint")], true, () => gift(p, "coins", 10)));
+    for (const k of things) buttons.push(actButton(ITEMS[k].icon, itemName(k), [`×${have(k)}`, t("giftHint")], true, () => gift(p, k, 1)));
+    if (!buttons.length) buttons.push(actButton("🎒", t("giftNothing"), [], false, () => {}));
   } else if (sel.animal) {
     const a = sel.animal, def = ANIMALS[a.kind], now = game?.now() ?? Date.now();
     const product = `${ITEMS[def.product].icon} ${itemName(def.product)}`;
@@ -154,3 +164,9 @@ export function renderMode() {
   $("modeSub").textContent = `${t("repeatHint")} · ${cost}${waiting ? ` · ${t("waiting", waiting)}` : ""}`;
 }
 $("modeDone").onclick = () => arm(null);
+
+/** Give one thing (or ten coins) to another player; too far away: say so instead of asking the server. */
+function gift(p: { id: string; name: string }, item: ItemId, n: number) {
+  if ((game?.distTo(p.id) ?? Infinity) > GIFT_REACH) { toast(t("giftTooFar")); return; }
+  game?.gift(p.id, item, n);
+}

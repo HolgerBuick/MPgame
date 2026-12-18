@@ -6,6 +6,7 @@ import {
 } from "@mpgame/shared";
 import type { Conn, World } from "../world.js";
 import { grant } from "./rewards.js";
+import { news } from "./together.js";
 
 /** A new day: today's tasks are picked for the player's level, yesterday's progress goes. */
 export function ensureTasks(w: World, c: Conn) {
@@ -39,6 +40,7 @@ export function taskProgress(w: World, c: Conn, stat: string, n: number) {
   if (all && !st.tasksBonus) {
     st.tasksBonus = 1;
     w.send(c.ws, { t: "reward", why: "tasks", gives: grant(w, c, TASKS_BONUS) });
+    news(w, c, "tasks");
   }
 }
 
@@ -56,5 +58,6 @@ export function albumSeen(w: World, c: Conn, items: Inventory) {
     if (st[pageKey(p.id)] || !p.items.every((it) => st[seenKey(it)])) continue;
     st[pageKey(p.id)] = 1;
     w.send(c.ws, { t: "reward", why: "album", page: p.id, gives: grant(w, c, p.reward) });
+    news(w, c, "page", p.id);
   }
 }

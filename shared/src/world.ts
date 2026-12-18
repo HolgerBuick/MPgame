@@ -37,11 +37,12 @@ export const TILES = [
   { id: 16, name: "Bridge", solid: false }, // built over water, everybody may cross
   { id: 17, name: "Anti-aircraft", solid: true }, // shoots at other players' planes nearby
   { id: 18, name: "Kitchen", solid: true }, // its builder cooks food in it
+  { id: 19, name: "Lighthouse", solid: true }, // the world project: everybody builds it together, nobody owns it
 ] as const;
 
 export const TILE = {
   GRASS: 0, WATER: 1, STONE: 2, SAND: 3, TREE: 4, SOIL: 5, FENCE: 6, FLOOR: 7, SCARECROW: 8, PATH: 9, GATE: 10, ORE: 11,
-  STORE: 12, MARKET: 13, WALL: 14, GOLD: 15, BRIDGE: 16, FLAK: 17, KITCHEN: 18,
+  STORE: 12, MARKET: 13, WALL: 14, GOLD: 15, BRIDGE: 16, FLAK: 17, KITCHEN: 18, LIGHTHOUSE: 19,
 } as const;
 
 export function isSolid(tile: number): boolean {

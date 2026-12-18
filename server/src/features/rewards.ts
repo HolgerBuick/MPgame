@@ -5,6 +5,7 @@ import {
   eventAt, endlessGoal, ENDLESS_KEY, type Inventory, type ItemId,
 } from "@mpgame/shared";
 import type { Conn, World } from "../world.js";
+import { news } from "./together.js";
 
 // ---- rewards ----
 /** Give a reward: things that don't fit in the backpack come as coins instead. */
@@ -25,6 +26,7 @@ export function lucky(w: World, c: Conn, action: string) {
   if (!found) return;
   w.add(c, "lucky");
   w.send(c.ws, { t: "reward", why: "lucky", gives: grant(w, c, found) });
+  if (found.gold) news(w, c, "lucky", "gold");
 }
 
 /** A finished goal's reward (each once). */

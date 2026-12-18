@@ -58,7 +58,7 @@ Lücke: Nach dem letzten Ziel ist Schluss; es gibt keine Tagesaufgaben und kein 
       *Erledigt:* nach Stufe ausgewählt, automatisch belohnt, Bonus für alle drei (`TASKS`, `server/src/features/daily.ts`).
 - [x] Ziele nach dem letzten Ziel endlos weiter („Ernte 500 …“) mit steigenden Zahlen.
       *Erledigt:* `endlessGoal`.
-- [ ] Ein großes Langzeitprojekt pro Welt, z. B. ein **Leuchtturm**, zu dem alle Spieler Material beitragen; er wird
+- [x] Ein großes Langzeitprojekt pro Welt, z. B. ein **Leuchtturm**, zu dem alle Spieler Material beitragen; er wird
       in Stufen sichtbar höher gebaut (siehe 8. Gemeinsam spielen).
 
 ## 4. Die ersten 5 Minuten (Einstieg)
@@ -105,7 +105,8 @@ Die Serie fällt nach einem verpassten Tag auf 1 zurück – das kann frustriere
 - [x] **Sammelalbum:** jede Fischart, Pflanze, Tier, Gericht wird beim ersten Mal ins Album eingetragen; volle Seiten
       geben Belohnungen. Billig zu bauen, lange motivierend (Stats-Schlüssel `seen:<id>`).
       *Erledigt:* 5 Seiten im ☰-Menü (`ALBUM`, `albumSeen`).
-- [ ] Seltene Fänge/Funde mit eigener Fanfare und einem Eintrag im Welt-Ticker („Anna hat einen Goldfisch gefangen!“).
+- [x] Seltene Fänge/Funde mit eigener Fanfare und einem Eintrag im Welt-Ticker („Anna hat einen Goldfisch gefangen!“).
+      *Erledigt:* Tropenfisch und Goldfund stehen im Ticker (die Fanfare gab es schon beim Glücksfund).
 
 ## 7. Abwechslung und Überraschung
 
@@ -126,14 +127,23 @@ Jahreszeiten. Das Spiel sollte sich jede Woche ein bisschen anders anfühlen.
 **Worum es geht:** Mehrspieler glänzt, wenn man sich *gegenseitig braucht oder beschenkt*, nicht nur nebeneinander
 steht. Kooperation vor Konkurrenz in einem gemütlichen Spiel; Ärgern (Rammen, Raketen) nur in Maßen.
 
-**Stand:** Gemeinsame Welt, Emotes, Aufträge (wer zuerst liefert). Gegeneinander gibt es mehr als Miteinander.
+**Stand:** Gemeinsame Welt, Emotes, Aufträge (wer zuerst liefert); seit Runde 4 auch Geschenke, ein Welt-Ticker und
+der gemeinsame Leuchtturm.
 
 **Aufgaben:**
-- [ ] **Geschenke:** Dinge einem anderen Spieler schenken (antippen → „Schenken“), mit Herzchen-Animation.
-- [ ] **Gemeinsames Weltprojekt** (Leuchtturm/Brücke/Festplatz): Beiträge aller füllen einen Balken; fertig gibt es
+- [x] **Geschenke:** Dinge einem anderen Spieler schenken (antippen → „Schenken“), mit Herzchen-Animation.
+      *Erledigt:* andere Figur antippen → Knöpfe (10 Münzen, die häufigsten Sachen), höchstens 3 Felder Abstand
+      (`gift` in `server/src/features/together.ts`).
+- [x] **Gemeinsames Weltprojekt** (Leuchtturm/Brücke/Festplatz): Beiträge aller füllen einen Balken; fertig gibt es
       eine Belohnung für alle und ein sichtbares Bauwerk.
-- [ ] Gemeinsame Aufträge, die mehrere zusammen erfüllen (Beitrag wird anteilig belohnt).
-- [ ] Ein Welt-Ticker oben („Ben hat ein Flugzeug gebaut“), damit man die anderen wahrnimmt.
+      *Erledigt:* Leuchtturm in 3 Stufen (`PROJECT_STAGES`), Markt-Reiter „🗼 Leuchtturm“, Baustelle am nächsten
+      Uferpunkt beim Markt; fertig dreht sich nachts ein Lichtstrahl.
+- [x] Gemeinsame Aufträge, die mehrere zusammen erfüllen (Beitrag wird anteilig belohnt).
+      *Erledigt über das Weltprojekt:* jede Stufe belohnt alle, wer etwas gebracht hat, bekommt pro Stück Münzen
+      obendrauf (`perItem`). Eigene große Aufträge am Markt wären eine spätere Erweiterung.
+- [x] Ein Welt-Ticker oben („Ben hat ein Flugzeug gebaut“), damit man die anderen wahrnimmt.
+      *Erledigt:* `news`-Nachricht (Stufe ab 3, Fahrzeug, Tropenfisch, Goldfund, Albumseite, alle Tagesaufgaben,
+      Geschenk, Leuchtturm), gezeigt von `client/src/ui/ticker.ts`.
 
 ## 9. Selbstausdruck und Gestalten
 
@@ -249,7 +259,7 @@ Jede Runde ist ein Prompt groß und für sich spielbar. Am meisten Wirkung für 
 2. ✅ **Runde 2 – Jeden Tag etwas Neues:** Tagesaufgaben (3), Marktpreise des Tages (1), kleine Ereignisse (7),
    Sammelalbum (6), endlose Ziele (3).
 3. ✅ **Runde 3 – Klang:** Musik und Umgebungsgeräusche (13).
-4. **Runde 4 – Miteinander:** Geschenke, Welt-Ticker, gemeinsames Weltprojekt (8).
+4. ✅ **Runde 4 – Miteinander:** Geschenke, Welt-Ticker, gemeinsames Weltprojekt (8).
 5. **Runde 5 – Gestalten:** Deko, Haus, Figur anpassen (9).
 6. **Runde 6 – Tiefe:** Werkzeug-Stufen, Angel-Moment, Rezeptketten (10), Balance-Test (11).
 7. **Laufend:** Leistung (15), Feinschliff (16), Messen (17), Jahreszeiten (7), Push (12).

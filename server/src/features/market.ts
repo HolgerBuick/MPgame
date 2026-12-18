@@ -9,6 +9,7 @@ import { isVehicle } from "../util.js";
 import { lucky } from "./rewards.js";
 import { spill } from "./storage.js";
 import { newVehicle, sellVehicle } from "./vehicles.js";
+import { news } from "./together.js";
 
 /** Market: sell items for coins, or buy seeds with coins. */
 export function trade(w: World, c: Conn, kind: "sell" | "buy", item: unknown, n: unknown) {
@@ -32,7 +33,7 @@ export function trade(w: World, c: Conn, kind: "sell" | "buy", item: unknown, n:
     w.take(c, { coins: price * count });
     w.give(c, { [item]: count });
     w.add(c, `buy:${item}`, count);
-    if (isVehicle(item)) { w.add(c, item); newVehicle(w, c, item); }
+    if (isVehicle(item)) { w.add(c, item); newVehicle(w, c, item); news(w, c, "vehicle", item); }
   }
   w.sendInv(c);
 }
@@ -83,6 +84,7 @@ export function fish(w: World, c: Conn, x: number, y: number) {
   if (caught) {
     w.give(c, caught);
     if (caught.fish || caught.bigFish) w.add(c, "fish");
+    if (caught.bigFish) news(w, c, "rareFish", "bigFish");
     spill(w, c, caught);
     lucky(w, c, "fish");
   }
@@ -112,6 +114,6 @@ export function craft(w: World, c: Conn, item: unknown) {
   w.take(c, cost);
   w.give(c, { [item]: 1 });
   w.add(c, `craft:${item}`);
-  if (isVehicle(item)) { w.add(c, item); newVehicle(w, c, item); }
+  if (isVehicle(item)) { w.add(c, item); newVehicle(w, c, item); news(w, c, "vehicle", item); }
   w.sendInv(c);
 }

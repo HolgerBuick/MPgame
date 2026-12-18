@@ -7,5 +7,6 @@ export * from "./animals.ts";
 export * from "./progress.ts";
 export * from "./market.ts";
 export * from "./daily.ts";
+export * from "./together.ts";
 export * from "./path.ts";
 export * from "./protocol.ts";
