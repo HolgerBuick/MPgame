@@ -7,6 +7,7 @@ import path from "node:path";
 import { dailyBackup, startBackups } from "../server/src/backup";
 import { numbers } from "../server/src/numbers";
 import { Reports } from "../server/src/reports";
+import { Bucket, MSG_PER_SEC, Window } from "../server/src/limit";
 import { GOALS, goalKey } from "@mpgame/shared";
 
 test("backups: a copy at start and one a day, old ones removed", async () => {
@@ -47,6 +48,18 @@ test("admin numbers: only sums – how far islands got, where they stopped, who 
   assert.equal(n.totals.harvest, 7);
   assert.ok(n.levels.reduce((s, [, c]) => s + c, 0) === 3);
   assert.ok(!JSON.stringify(n).includes('"a"'), "no player ids");
+});
+
+test("limits: bursts pass, floods are dropped, windows forget", () => {
+  const b = new Bucket(5, 10, 0);
+  assert.equal([0, 0, 0, 0, 0, 0].map(() => b.take(0)).filter(Boolean).length, 5, "a burst of five, then nothing");
+  assert.ok(b.take(100), "one more after a tenth of a second");
+  assert.ok(!b.take(100));
+  const w = new Window(2, 1000);
+  w.add("a", 0); w.add("a", 10);
+  assert.ok(w.full("a", 20) && !w.full("b", 20));
+  assert.ok(!w.full("a", 1005), "the first one is forgotten after the window");
+  assert.ok(MSG_PER_SEC >= 2 * 20, "steering (20 a second) stays far below the limit");
 });
 
 test("reports: kept newest first, limited per hour, errors without names and only once", async () => {

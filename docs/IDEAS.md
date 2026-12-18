@@ -21,7 +21,6 @@ oder hier ergänzen. Grob sortiert: oben, was viel bringt und wenig kostet.
 
 ## Technik
 
-- Anfragen begrenzen (rate limiting) für alle Nachrichten, nicht nur Emotes.
 - Passwort zurücksetzen (per E-Mail oder durch den Admin – Admin geht schon).
 - Sicherungen automatisch auch außerhalb des Servers ablegen (z. B. Objektspeicher).
 - Fehlerberichte aus dem Browser sammeln (die Seite zeigt Fehler schon an; ein kleiner Endpunkt könnte sie speichern).

@@ -11,7 +11,9 @@ Admins get a "🛠 Admin" button in the lobby: list and delete worlds (one or al
 set a player's password, make/remove admins, delete players (their worlds stay), and read "💬 Reports": ideas and
 problems players sent from the ☰ menu (with their name) and errors from their browsers (without a name). They are
 kept in `reports.json` next to `users.json` (the newest 300; "Clear the list" empties it). After 10 wrong logins from
-one address, logging in is blocked there for 10 minutes.
+one address, logging in is blocked there for 10 minutes; at most 20 new accounts can be made from one address an
+hour. A game connection may send 50 messages a second (200 at once); one that keeps flooding is closed
+(`server/src/limit.ts`). Normal play never comes near these limits.
 
 ## Install as an app
 

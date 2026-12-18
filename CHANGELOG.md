@@ -8,6 +8,9 @@ Neueste Änderungen oben. Technische Einzelheiten stehen in den Commit-Nachricht
 - **Blumen helfen:** Jedes Blumenbeet (oder jede Sonnenblume) bis 2 Felder entfernt macht den Honig 15 % schneller,
   höchstens vier. Den Bienenstock antippen zeigt, wie lange es noch dauert und wie viele Blumen mithelfen.
 - **🍰 Honigkuchen** in der Küche: 2 🍯 + 1 🥚 + 2 🌾. Honig und Honigkuchen haben ihren Platz im Album.
+- **Schutz vor Überflutung:** Der Server nimmt pro Verbindung nur so viele Nachrichten an, wie ein Mensch beim
+  Spielen schicken kann, und von einer Adresse höchstens 20 neue Konten pro Stunde. Beim normalen Spielen merkt man
+  davon nichts.
 
 ## 2026-12-18 (10) – Was ist das, und wem gehört es?
 - **Finger auf etwas halten** (statt tippen): eine kurze Erklärung – was es ist, wofür es gut ist, wie lange eine

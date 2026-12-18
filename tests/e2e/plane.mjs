@@ -45,10 +45,12 @@ send(a, { t: "goto", x: 36, y: 52, action: null });
 for (let k = 0; k < 150 && a.me.flying; k++) await sleep(100);
 const d = Math.max(Math.abs(Math.floor(a.me.x) - 36), Math.abs(Math.floor(a.me.y) - 52));
 ok(`landed next to the storehouse (${a.me.x},${a.me.y}), plane at ${JSON.stringify(plane())}`, !a.me.flying && d <= 2 && plane().cargo);
-send(a, { t: "store", i: 52 * W + 36, item: "stone", n: a.inv.stone }); await sleep(400);
+const bagStone = a.inv.stone; // how much was mined depends on the rocks the random island has near by
+send(a, { t: "store", i: 52 * W + 36, item: "stone", n: bagStone }); await sleep(400);
 const inPlane = plane().cargo.stone; console.log("  plane before", JSON.stringify(plane()), "inv", JSON.stringify(a.inv), "fails", a.fails);
 send(a, { t: "store", i: 52 * W + 36, item: "stone", n: inPlane, from: "plane" }); await sleep(400);
-ok(`unloaded backpack + plane into the storehouse (${a.storage?.stone}), plane empty: ${!plane().cargo}`, a.storage?.stone >= 40 && !plane().cargo);
+ok(`unloaded backpack + plane into the storehouse (${a.storage?.stone} = ${bagStone} + ${inPlane}), plane empty: ${!plane().cargo}`,
+  a.storage?.stone === bagStone + inPlane && inPlane > 0 && !plane().cargo);
 // B shoots: first too far, then close
 send(a, { t: "fly", on: true }); for (let k = 0; k < 80 && !a.me.flying; k++) await sleep(100); // it rolls first, then lifts off
 send(b, { t: "shoot", at: aid }); await sleep(300);

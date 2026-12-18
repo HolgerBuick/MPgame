@@ -9,6 +9,7 @@ import { issueToken, readToken, type User } from "./auth.js";
 import { UserStore, type Account } from "./users.js";
 import { FileWorldStore } from "./store.js";
 import { startBackups } from "./backup.js";
+import { Bucket, MSG_BURST, MSG_DROPS, MSG_PER_SEC, Window } from "./limit.js";
 
 // For automated tests only: GROW_SCALE=0.1 lets plants grow ten times faster (the game client doesn't know).
 const growScale = Number(process.env.GROW_SCALE);
@@ -64,16 +65,13 @@ function authed(req: IncomingMessage): Account | null {
 const asUser = (a: Account): User => ({ id: a.id, name: a.name });
 const me = (a: Account) => ({ id: a.id, name: a.name, admin: a.admin, mustChange: a.mustChange });
 
-// Against password guessing: at most 10 failed logins per address in 10 minutes.
-const failedLogins = new Map<string, number[]>();
+// Against password guessing: at most 10 failed logins per address in 10 minutes; against account floods: at most
+// 20 new accounts per address an hour (a family or a school behind one address still gets plenty).
+const failedLogins = new Window(10, 10 * 60_000);
+const newAccounts = new Window(20, 60 * 60_000);
 function clientIp(req: IncomingMessage) {
   const fwd = String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim(); // set by Caddy
   return fwd || req.socket.remoteAddress || "?";
-}
-function tooManyFailures(ip: string) {
-  const recent = (failedLogins.get(ip) ?? []).filter((t) => Date.now() - t < 10 * 60_000);
-  failedLogins.set(ip, recent);
-  return recent.length >= 10;
 }
 
 const MIME: Record<string, string> = {
@@ -126,18 +124,20 @@ const server = createServer(async (req, res) => {
     if (m === "POST" && (path === "/api/login" || path === "/api/register")) {
       const { name, password } = await readJson(req);
       const n = String(name ?? ""), pw = String(password ?? "");
+      const ip = clientIp(req);
       if (path === "/api/register") {
+        if (newAccounts.full(ip)) return reply(res, 429, { error: "tooManyNew" });
         try {
           const a = await users.create(n, pw);
+          newAccounts.add(ip);
           return reply(res, 200, { token: issueToken(a.id, a.pv), user: me(a) });
         } catch (e) {
           return reply(res, 400, { error: (e as Error).message }); // nameShort, nameTaken, passwordShort
         }
       }
-      const ip = clientIp(req);
-      if (tooManyFailures(ip)) return reply(res, 429, { error: "tooMany" });
+      if (failedLogins.full(ip)) return reply(res, 429, { error: "tooMany" });
       const a = await users.check(n, pw);
-      if (!a) { failedLogins.get(ip)!.push(Date.now()); return reply(res, 401, { error: "wrongLogin" }); }
+      if (!a) { failedLogins.add(ip); return reply(res, 401, { error: "wrongLogin" }); }
       return reply(res, 200, { token: issueToken(a.id, a.pv), user: me(a) });
     }
     const user = authed(req);
@@ -238,7 +238,13 @@ wss.on("connection", (ws, req) => {
   if (!world) return fail("No world with that code");
   if (!world.join(user, ws)) return fail("World is full");
 
+  const bucket = new Bucket(MSG_BURST, MSG_PER_SEC);
+  let dropped = 0;
   ws.on("message", (raw) => {
+    if (!bucket.take()) { // a flood: dropped, and a client that keeps flooding is sent away
+      if (++dropped > MSG_DROPS) ws.close(1008, "Too many messages");
+      return;
+    }
     try { world.handle(user, JSON.parse(raw.toString()) as ClientMsg); } catch { /* ignore malformed */ }
   });
   ws.on("close", () => world.leave(user, ws));
