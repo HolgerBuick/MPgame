@@ -12,7 +12,7 @@ import { HATS, SHIRTS, shirtOf } from "../figure";
 import { isMuted, setMuted } from "../sfx";
 import { calm, setCalm } from "../motion";
 import { musicOn, setMusic } from "../music";
-import { $, el, show } from "./dom";
+import { $, el, show, toast } from "./dom";
 import { leave, showLobby } from "../main";
 import {
   type Sheet, account, built, game, inv, marketTab, orders, setMarketTab, setSheet, setStoreAt, setStoreItems, sheet,
@@ -293,6 +293,7 @@ export function renderSheet() {
     parts.push(btn(`${isMuted() ? "🔇" : "🔊"} ${t("sound")}: ${isMuted() ? t("off") : t("on")}`, () => { setMuted(!isMuted()); renderSheet(); }, false, "bigBtn"));
     parts.push(btn(`🎵 ${t("music")}: ${musicOn() ? t("on") : t("off")}`, () => { setMusic(!musicOn()); renderSheet(); }, false, "bigBtn"));
     parts.push(btn(`🍃 ${t("calm")}: ${calm() ? t("on") : t("off")}`, () => { setCalm(!calm()); renderSheet(); }, false, "bigBtn"));
+    parts.push(btn(t("goHome"), () => { game?.home(); closeSheet(); toast(t("goneHome")); }, false, "bigBtn"));
     // help: one fold-out section per topic, instead of a long wall of text
     parts.push(el("h4", "", t("help")));
     for (const part of t("helpText").split("<br><br>")) {

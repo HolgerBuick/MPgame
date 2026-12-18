@@ -130,6 +130,10 @@ Everything is done by tapping, there is no tool to pick:
 - **Recipe chains 🍱:** sandwich (bread + cheese) and feast (soup + pie + sandwich) in `RECIPES`.
 - **Balance:** `tests/balance.test.ts` checks the economy (crops pay, slower ones a bit more per hour; cooking,
   orders, the workshop and the lighthouse always pay) and simulates a first hour.
+- **Staying connected:** when the socket drops without an error from the server (a restart for an update, a short
+  network gap), the client shows „📡 reconnecting“ and connects again for up to 90 s (`connect` in `game.ts`); the
+  welcome refreshes everything. „🏠 Back to the start“ in ☰ (`home` message) frees a walled-in player; new islands
+  always have a way from the start to the water (`shorePath` in `server/src/worldgen.ts`).
 - **Look 👕:** shirt and hat colour from the ☰ menu (`look` message → stats key `look`, `lookCode`); sent with each
   player in `state`, drawn by `figureTexture(scene, id, look)` (`client/src/figure.ts`).
 - **Clarity:** the market has tabs (sell with orders · buy · animals · vehicles · lighthouse), the help in ☰ folds out by topic,

@@ -129,6 +129,7 @@ export function play(code: string) {
     },
     onProject: () => { if (sheet === "market") renderSheet(); },
     onNews: (n) => news(account?.id, n),
+    onReconnect: (trying) => show("reconnect", trying),
     onRide: () => { renderChips(); renderSheet(); renderActions(); },
     onVehicles: () => { if (sheet) renderSheet(); renderActions(); },
     onOrders: (list, done) => {

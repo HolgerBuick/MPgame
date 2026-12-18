@@ -83,6 +83,8 @@ export interface GameHandle {
   meOnScreen(): { x: number; y: number } | null;
   claimGoal(k: number): void;
   claimDaily(): void;
+  /** Back to the start of the island (stuck somewhere). */
+  home(): void;
   /** Choose my shirt and hat colour (lookCode; 0: as before). */
   setLook(v: number): void;
   /** Give n of an item to another player standing close by. */
@@ -157,6 +159,8 @@ interface Callbacks {
   onProject(p: Project | null): void;
   /** A line for the world ticker. */
   onNews(n: Extract<ServerMsg, { t: "news" }>): void;
+  /** The connection dropped and is being made again (true), or is back (false). */
+  onReconnect(trying: boolean): void;
 }
 
 export function startGame(parent: HTMLElement, token: string, code: string, cb: Callbacks): GameHandle {
@@ -252,6 +256,9 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   let objLayer: Phaser.Tilemaps.TilemapLayer | null = null;
   let scene: MainScene | null = null;
   let closed = false;
+  /** when the connection dropped (0: it is fine); how long to keep trying */
+  let lostAt = 0;
+  const RECONNECT_FOR_MS = 90_000;
 
   (window as unknown as { __animals: unknown }).__animals = () => [...animals.values()].map((e) => ({ id: e.a.id, kind: e.a.kind, x: e.sprite.x / T, y: e.sprite.y / T })); // test hook
   const this_pet = (e: { a: Animal; sprite: Phaser.GameObjects.Sprite }) => scene?.pet(e);
@@ -363,14 +370,31 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       // Keep the canvas and camera matching the screen, also after turning the phone.
       this.scale.on("resize", (size: Phaser.Structs.Size) => this.cameras.main.setSize(size.width, size.height));
 
+      this.connect();
+    }
+
+    /**
+     * The connection to the world. When it drops without the server saying why (it restarts for an update, the phone
+     * lost its network for a moment), try again for a while and carry on where we were; the welcome brings
+     * everything new. Logged in elsewhere (4000) or an error from the server: back to the lobby.
+     */
+    connect() {
       const proto = location.protocol === "https:" ? "wss" : "ws";
-      ws = new WebSocket(`${proto}://${location.host}/ws?token=${encodeURIComponent(token)}&code=${encodeURIComponent(code)}`);
-      ws.onmessage = (ev) => this.onMessage(JSON.parse(ev.data) as ServerMsg);
-      ws.onclose = (ev) => { if (!closed) cb.onClose(ev.reason || "Disconnected"); };
+      const sock = new WebSocket(`${proto}://${location.host}/ws?token=${encodeURIComponent(token)}&code=${encodeURIComponent(code)}`);
+      ws = sock;
+      sock.onmessage = (ev) => this.onMessage(JSON.parse(ev.data) as ServerMsg);
+      sock.onclose = (ev) => {
+        if (closed || ws !== sock) return;
+        if (ev.code === 4000 || Date.now() - lostAt > RECONNECT_FOR_MS && lostAt > 0) { cb.onClose(ev.reason || "Disconnected"); return; }
+        if (!lostAt) { lostAt = Date.now(); cb.onReconnect(true); }
+        bobber?.destroy(); bobber = null;
+        setTimeout(() => { if (!closed && ws === sock) this.connect(); }, 1500);
+      };
     }
 
     onMessage(m: ServerMsg) {
       if (m.t === "welcome") {
+        if (lostAt) { lostAt = 0; cb.onReconnect(false); }
         you = m.you;
         tiles = m.world.tiles;
         lanterns = new Set(tiles.flatMap((v, i) => (v === TILE.LANTERN ? [i] : [])));
@@ -1573,6 +1597,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     emote(e) { send({ t: "emote", e }); },
     gift(to, item, n) { send({ t: "gift", to, item, n }); },
     setLook(v) { send({ t: "look", v }); },
+    home() { send({ t: "home" }); setFollow(true); },
     contribute(item, n) { send({ t: "contribute", item, n }); },
     project() { return proj; },
     distTo(id) {

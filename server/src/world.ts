@@ -4,7 +4,7 @@ import {
   TICK_RATE, TILE, WORLD_H, WORLD_W, actionsAt, canAfford, inReach, isBuilt, isSolid, planRoute, findPath,
   PLANE_SPEED, capacityOf, fits, loadOf, type FailReason, type Notice, type ActionOption, EMOTES, levelOf,
   levelReward, type ClientMsg, type Crop, type CropState, type Inventory, type ItemId, type PlayerState,
-  type ServerMsg, type Stats, type Tile, plantedAt, eventAt, ITEMS, isLook, toolBonus, hasTool,
+  type ServerMsg, type Stats, type Tile, plantedAt, eventAt, ITEMS, isLook, toolBonus, hasTool, HOME,
 } from "@mpgame/shared";
 import type { SavedWorld } from "./store.js";
 import type { User } from "./auth.js";
@@ -198,6 +198,8 @@ export class World {
       gift(this, c, msg.to, msg.item, msg.n);
     } else if (msg.t === "contribute") {
       contribute(this, c, msg.item, msg.n);
+    } else if (msg.t === "home") {
+      this.home(c);
     } else if (msg.t === "reel") {
       reel(this, c);
     } else if (msg.t === "look") {
@@ -533,6 +535,26 @@ export class World {
     for (const c of this.conns.values()) {
       const near = all.filter((p) => Math.hypot(p.x - c.x, p.y - c.y) <= INTEREST_RADIUS);
       this.send(c.ws, { t: "state", tick: this.tick, players: near });
+    }
+  }
+
+  /**
+   * Back to the start (a way out if one ever walls oneself in): gets out of the vehicle, forgets the waiting work, and
+   * stands at the start, or on the nearest free tile around it.
+   */
+  home(c: Conn) {
+    if (c.flying) return this.fail(c, "flying");
+    getOut(this, c);
+    c.queue = [];
+    this.sendQueue(c);
+    if (c.route) this.endRoute(c, "cancelled");
+    c.dx = c.dy = 0;
+    for (let r = 0; r <= 8; r++) {
+      for (let y = HOME.y - r; y <= HOME.y + r; y++) for (let x = HOME.x - r; x <= HOME.x + r; x++) {
+        if (Math.max(Math.abs(x - HOME.x), Math.abs(y - HOME.y)) !== r || this.blocked(c.user.id, x + 0.5, y + 0.5)) continue;
+        c.x = x + 0.5; c.y = y + 0.5;
+        return;
+      }
     }
   }
 

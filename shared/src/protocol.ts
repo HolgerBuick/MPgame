@@ -79,7 +79,9 @@ export type ClientMsg =
   /** choose my shirt and hat colour (lookCode; 0: as picked from my id) */
   | { t: "look"; v: number }
   /** reel in: something tugs at my line (see "bite") */
-  | { t: "reel" };
+  | { t: "reel" }
+  /** stuck somewhere? back to the start of the island (vehicles stay where they are) */
+  | { t: "home" };
 
 export interface CropState extends Crop {
   i: number; // tile index (y * WORLD_W + x)

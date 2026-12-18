@@ -1,4 +1,4 @@
-import { HOME, TILE, WORLD_H, WORLD_W } from "@mpgame/shared";
+import { HOME, TILE, WORLD_H, WORLD_W, isSolid } from "@mpgame/shared";
 
 // Small seeded PRNG so a world's terrain is reproducible.
 function mulberry32(seed: number) {
@@ -94,8 +94,44 @@ export function generateWorld(seed: number): number[] {
   // Guarantee a walkable spawn area in the middle, with the market.
   for (let y = HOME.y - 3; y <= HOME.y + 3; y++) for (let x = HOME.x - 3; x <= HOME.x + 3; x++) tiles[y * WORLD_W + x] = TILE.GRASS;
   tiles[(HOME.y - 2) * WORLD_W + HOME.x + 2] = TILE.MARKET;
+  shorePath(tiles);
   addIslands(tiles, seed);
   return tiles;
+}
+
+/**
+ * From the start one must be able to walk to the water (to fish, and to build the first bridge). Woods and rocks can
+ * close the start in; then a straight way of grass is cut from the start to the nearest water.
+ */
+export function shorePath(tiles: number[]) {
+  const seen = new Set([HOME.y * WORLD_W + HOME.x]), todo = [HOME.y * WORLD_W + HOME.x];
+  const next = (i: number) => [i - 1, i + 1, i - WORLD_W, i + WORLD_W].filter((j) => j >= 0 && j < tiles.length && Math.abs((j % WORLD_W) - (i % WORLD_W)) <= 1);
+  while (todo.length) {
+    const i = todo.pop()!;
+    for (const j of next(i)) {
+      if (tiles[j] === TILE.WATER) return false; // the shore can be reached: nothing to do
+      if (!seen.has(j) && !isSolid(tiles[j])) { seen.add(j); todo.push(j); }
+    }
+  }
+  let best = -1, bestD = Infinity;
+  tiles.forEach((t, i) => {
+    const d = Math.hypot((i % WORLD_W) - HOME.x, Math.floor(i / WORLD_W) - HOME.y);
+    if (t === TILE.WATER && d < bestD) { best = i; bestD = d; }
+  });
+  let x = HOME.x, y = HOME.y;
+  const tx = best % WORLD_W, ty = Math.floor(best / WORLD_W);
+  while (x !== tx || y !== ty) { // one step at a time, sideways or up/down (never diagonally: paths don't cut corners)
+    const alongX = Math.abs(tx - x) >= Math.abs(ty - y);
+    let nx = x + (alongX ? Math.sign(tx - x) : 0), ny = y + (alongX ? 0 : Math.sign(ty - y));
+    if (tiles[ny * WORLD_W + nx] === TILE.MARKET) { // around the market stall, the other way
+      nx = x + (alongX ? 0 : Math.sign(tx - x) || 1); ny = y + (alongX ? Math.sign(ty - y) || 1 : 0);
+    }
+    x = nx; y = ny;
+    const i = y * WORLD_W + x;
+    if (tiles[i] === TILE.WATER) break;
+    if (isSolid(tiles[i]) && tiles[i] !== TILE.MARKET) tiles[i] = TILE.GRASS;
+  }
+  return true;
 }
 
 /** The two far islands (also added to worlds made before they existed). Only writes outside the home island's box. */

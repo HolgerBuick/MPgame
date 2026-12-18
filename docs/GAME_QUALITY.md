@@ -238,7 +238,10 @@ sichert regelmäßig.
 - [x] Phaser in eigenes Bündel aufteilen, damit Updates schneller laden (Vite `manualChunks`).
       *Erledigt:* Spielcode 180 kB statt 1,6 MB nach einem Update.
 - [ ] Bildrate auf schwachen Handys messen (e2e-Test misst schon Frames) und Teilcheneffekte dann drosseln.
-- [ ] Verbindungsabbruch sichtbar und freundlich behandeln („Verbinde neu …“), ohne dass Eingaben verloren gehen.
+- [x] Verbindungsabbruch sichtbar und freundlich behandeln („Verbinde neu …“), ohne dass Eingaben verloren gehen.
+      *Erledigt:* Bricht die Verbindung ab (z. B. Server-Neustart beim Update), zeigt das Spiel „📡 verbinde neu …“
+      und macht bis zu 90 s lang weiter, ohne Umweg über die Lobby (`connect` in `game.ts`). Eingaben in der Lücke
+      gehen noch verloren.
 
 ## 16. Feinschliff und Fehlerfreiheit
 
@@ -247,9 +250,11 @@ sichert regelmäßig.
 
 **Aufgaben:**
 - [ ] „Rückgängig“ für das zuletzt Abgerissene/Weggeworfene (ein paar Sekunden lang, als Knopf im Toast).
-- [ ] Sackgassen-Prüfung: Spieler steckt fest → „🏠 Nach Hause“ im Menü teleportiert zum Start.
-- [ ] Inselgenerator: vom Startplatz muss ein freier Weg zum Ufer führen (ein Test fand Inseln, auf denen Bäume
+- [x] Sackgassen-Prüfung: Spieler steckt fest → „🏠 Nach Hause“ im Menü teleportiert zum Start.
+      *Erledigt:* „🏠 Zurück zum Start“ im ☰-Menü (`home` in `server/src/world.ts`).
+- [x] Inselgenerator: vom Startplatz muss ein freier Weg zum Ufer führen (ein Test fand Inseln, auf denen Bäume
       und Felsen den Start einschließen; `server/src/worldgen.ts`, mit Wegsuche prüfen und notfalls Bäume entfernen).
+      *Erledigt:* `shorePath` schlägt notfalls einen geraden Weg zum Wasser frei; ein Test prüft 40 Inseln.
 - [ ] Browser-Fehler automatisch an den Server melden (kleiner Endpunkt, ohne persönliche Daten).
 
 ## 17. Messen und Zuhören

@@ -118,6 +118,7 @@
     #ticker { display: none; pointer-events: none; max-width: min(92vw, 440px); background: #1d4b34e6; color: #fff; border-radius: 10px;
       padding: 4px 10px; font-size: 13px; }
     #ticker.on { display: block; animation: tickIn .35s ease-out; }
+    #reconnect { pointer-events: none; background: #7a4a12ee; color: #fff; border-radius: 10px; padding: 4px 10px; font-size: 13px; }
     @keyframes tickIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
     .mtabs button.on { background: #3d7de0; color: #fff; }
     .mtabs button i { position: absolute; top: -4px; right: -2px; background: #e8a317; color: #000; border-radius: 8px; font-style: normal; font-size: 10.5px; font-weight: 800; padding: 0 5px; }
@@ -301,6 +302,7 @@
     <button id="today" class="hidden"><div id="todayLine"></div><div id="todayMore"></div></button>
     <button id="readyBtn" class="hidden"></button>
     <div id="ticker"></div>
+    <div id="reconnect" class="hidden" data-i18n="reconnecting"></div>
     <div id="side"><div id="emotes" class="hidden"></div><button id="emoteBtn" data-i18n-title="emotes">😊</button></div>
   </div>
   <div id="bottom" class="hidden">

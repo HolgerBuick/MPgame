@@ -2,6 +2,12 @@
 
 Neueste Änderungen oben. Technische Einzelheiten stehen in den Commit-Nachrichten.
 
+## 2026-12-18 (4) – Feinschliff
+- **Kein Rauswurf mehr bei Updates:** Startet der Server neu oder ist das Netz kurz weg, zeigt das Spiel
+  „📡 Verbindung weg – verbinde neu …“ und spielt danach einfach weiter, statt in die Weltenliste zu springen.
+- **🏠 Zurück zum Start** im ☰-Menü – falls man sich einmal eingezäunt hat.
+- Neue Inseln haben immer einen freien Weg vom Start zum Ufer.
+
 ## 2026-12-18 (3) – Tiefe
 - **Bessere Werkzeuge** in der Werkstatt am Markt: die Gute Axt bringt bei jedem Baum ein Holz mehr, die Spitzhacke
   bei jedem Felsen einen Stein mehr, und an der Feinen Angel beißen öfter bunte Fische.

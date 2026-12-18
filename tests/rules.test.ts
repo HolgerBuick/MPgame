@@ -8,6 +8,7 @@ import {
   EVENT_SLOT_MS, endlessGoal, XP, PROJECT_STAGES, projectMissing, projectShare, giftable, lookCode, isLook, SHIRT_COUNT,
   HAT_COUNT, DECO_BUILDS, TILES,
 } from "@mpgame/shared";
+import { generateWorld } from "../server/src/worldgen.ts";
 
 /** A tiny pseudo-random sequence, so tests are repeatable. */
 const seq = (...v: number[]) => { let k = 0; return () => v[k++ % v.length]; };
@@ -257,4 +258,20 @@ test("houses grow in stages, and taking one down goes a stage back", () => {
 test("look codes cover every shirt and hat, and nothing else", () => {
   assert.ok(isLook(0) && isLook(lookCode(SHIRT_COUNT - 1, HAT_COUNT - 1)));
   assert.ok(!isLook(lookCode(SHIRT_COUNT - 1, HAT_COUNT - 1) + 1) && !isLook(-1) && !isLook(1.5));
+});
+
+test("on every new island the start can walk to the water", () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    const tiles = generateWorld(seed * 7919);
+    const start = 48 * WORLD_W + 32, seen = new Set([start]), todo = [start];
+    let shore = false;
+    while (todo.length && !shore) {
+      const i = todo.pop()!;
+      for (const j of [i - 1, i + 1, i - WORLD_W, i + WORLD_W]) {
+        if (tiles[j] === TILE.WATER) { shore = true; break; }
+        if (!seen.has(j) && !TILES[tiles[j]].solid) { seen.add(j); todo.push(j); }
+      }
+    }
+    assert.ok(shore, `seed ${seed * 7919}`);
+  }
 });
