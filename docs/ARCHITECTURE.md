@@ -27,6 +27,7 @@ deploy/  scripts for the live server (auto-update)
 | `together.ts` | gifts (`GIFT_REACH`, `giftable`), the world project (`PROJECT_STAGES`, `projectMissing`), ticker kinds |
 | `daily.ts` | what changes with the date: daily tasks, wanted goods (`sellPrice`), events (`eventAt`), the album, endless goals |
 | `path.ts` | path-finding on the tile grid (`findPath`, `planRoute`) |
+| `movement.ts` | moving: collision box (`blockedAt`), straight lines (`clearLine`, `smoothPath`), steering with speeding up and braking (`steer`), speed along a route (`routeSpeed`) – run by the server and, for prediction, by the client |
 | `protocol.ts` | `ClientMsg` (client → server) and `ServerMsg` (server → client), `PlayerState`, `FailReason` |
 
 Everything random that must agree between server and client is either decided by the server and sent, or a pure
@@ -148,5 +149,9 @@ so a missing key is a type error).
 - **Storage:** `FileWorldStore` implements `WorldStore`; swap for PostgreSQL/Firestore/object storage to run more than one server.
 - **Scaling out:** with one server process, worlds live in that process. For many servers, add a router that assigns each world to one server (the world manager is the seam).
 - **Protocol** is JSON; move to a binary format when bandwidth matters.
-- Client does no prediction, only smoothing, so movement has a little latency.
+- **Movement on the client:** others are drawn `INTERP_MS` (100 ms) in the past, between the server's positions
+  (`sampleAt` in `game.ts`, server time from `tick`). My own figure is predicted while I steer: the client runs the
+  shared `steer` at once; inputs carry the client's clock (`ct`), the server echoes in `state.ct` which steering its
+  position includes, and `reconcile` nudges the prediction toward it. Routes, landing and boarding are the server's
+  (`state.auto`), then my figure is interpolated like the others.
 - Little rate limiting yet (emotes only).

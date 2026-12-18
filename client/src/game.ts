@@ -1,12 +1,12 @@
 import Phaser from "phaser";
 import {
-  CROPS, ITEMS, RAM_HP, REACH, TAP_ACTIONS, TILE, TILES, WORLD_H, WORLD_W, actionsAt, canAfford, isSolid,
+  CROPS, ITEMS, RAM_HP, REACH, TAP_ACTIONS, TILE, TILES, WORLD_H, WORLD_W, actionsAt, canAfford, isSolid, steer, LAND_MS, TICK_RATE,
   type ActionOption, type Notice, type Order, type Animal, type AnimalKind, type RecipeId, ANIMALS, type ParkedVehicle, type VehicleKind, type ClientMsg, type Crop, type Inventory, type ItemId, type PlayerState, type ServerMsg, type Stats, type Project,
 } from "@mpgame/shared";
 import { Ambient, darkness, dayTime } from "./ambient";
 import { animalTexture } from "./animals";
 import { SEA_COLOR, framePos, groundFrame, makeTileTexture, objectFrame } from "./tiles";
-import { FIGURE_SCALE, figureTexture, frameName, planeTexture, trailerTexture, type Facing } from "./figure";
+import { FIGURE_SCALE, figureTexture, frameName, planeTexture, tractorTexture, trailerTexture, type Facing } from "./figure";
 import { cropName, t } from "./i18n";
 import { engineLevel, engineOn, play } from "./sfx";
 import { cropSound, invSound, movedSound, rideSound, tileSound, type Ride } from "./soundRules";
@@ -15,6 +15,14 @@ import { calm } from "./motion";
 const T = 32; // pixels per tile on screen
 /** The figure's feet are a little below the middle of its tile. */
 const FEET = 0.8;
+/**
+ * Others are drawn this long in the past, gliding between the positions the server sent (20 a second), so they move
+ * evenly even when a message comes late. My own figure answers the stick at once (prediction, see update).
+ */
+const INTERP_MS = 100;
+const TICK_MS = 1000 / TICK_RATE;
+/** One position from the server, with the server time it belongs to. */
+type Snap = { t: number; p: PlayerState };
 
 export interface GameHandle {
   destroy(): void;
@@ -214,6 +222,17 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   let nextCropDraw = 0;
   let sentDir = { x: 9, y: 9 };
   let lastSend = 0;
+  /** local time minus server time (the quickest a message came), for drawing others a moment in the past */
+  let clockOffset: number | null = null;
+  /**
+   * Prediction: while I steer, my figure moves here at once by the same rules as on the server (shared steer), and
+   * the server's answer (which includes my steering up to its "ct") only nudges it. predHist: where it was when.
+   */
+  let predicting = false;
+  const pred = { x: 0, y: 0, vx: 0, vy: 0 };
+  let predHist: { t: number; x: number; y: number }[] = [];
+  /** vehicles as last seen standing (also after someone got in): to get in pointing the way it stood */
+  const lastParked = new Map<string, ParkedVehicle>();
   /** Tile the figure is walking to (the server does the walking); shown as a marker. */
   let routeTarget: { x: number; y: number } | null = null;
   let following = true;
@@ -241,7 +260,15 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   const minZoom = () => Math.min(0.5, window.innerWidth / MAP_W, window.innerHeight / MAP_H);
   let zoom = Math.min(MAX_ZOOM, Math.max(minZoom(), Number(localStorage.getItem("zoom")) || 1));
   const players = new Map<string, {
-    target: PlayerState; sprite: Phaser.GameObjects.Sprite; label: Phaser.GameObjects.Text; ride: Phaser.GameObjects.Text;
+    target: PlayerState; sprite: Phaser.GameObjects.Sprite; label: Phaser.GameObjects.Text; ride: Phaser.GameObjects.Image;
+    /** the last positions from the server (drawn INTERP_MS in the past); what is drawn now (tiles) and how fast */
+    buf: Snap[]; view: PlayerState; dx: number; dy: number; vx: number; vy: number;
+    /** a soft hand-over between prediction and the server's positions: what is still added, fading away */
+    offX: number; offY: number; predicted: boolean;
+    /** where the trailer is (pixels): it is pulled along behind, so it swings out in curves */
+    trailX?: number; trailY?: number;
+    /** the plane leaning into a turn */
+    bank: number;
     /** which way it looks, and how long it has been walking (for the walking frames) */
     facing: Facing; walkT: number;
     plane: Phaser.GameObjects.Image; shadow: Phaser.GameObjects.Ellipse; trail: Phaser.GameObjects.Image;
@@ -275,6 +302,8 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     create() {
       // for automated UI tests: where a world point is on screen
       (window as unknown as { __me: unknown }).__me = () => { const e = players.get(you); return e && { x: e.target.x, y: e.target.y, facing: e.facing, frame: e.sprite.frame.name, heading: e.heading, alt: e.alt }; };
+      // where my figure is drawn (tiles), and whether that is my own prediction (test hook)
+      (window as unknown as { __drawn: unknown }).__drawn = () => { const e = players.get(you); return e && { x: e.dx, y: e.dy, predicting, heading: e.heading }; };
       (window as unknown as { __toScreen: unknown }).__toScreen = (wx: number, wy: number) => { const c = this.cameras.main; return { x: (wx - c.worldView.x) * c.zoom, y: (wy - c.worldView.y) * c.zoom }; };
       scene = this;
       makeTileTexture(this, T);
@@ -395,6 +424,10 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     onMessage(m: ServerMsg) {
       if (m.t === "welcome") {
         if (lostAt) { lostAt = 0; cb.onReconnect(false); }
+        // (re)connected: the server's clock may have started anew; everybody is placed afresh
+        clockOffset = null;
+        predicting = false;
+        for (const e of players.values()) e.buf = [];
         you = m.you;
         tiles = m.world.tiles;
         lanterns = new Set(tiles.flatMap((v, i) => (v === TILE.LANTERN ? [i] : [])));
@@ -454,13 +487,20 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         if (m.hits) { damage.set(m.i, m.hits); if (this.nearMe(m.i)) play("ram"); } else damage.delete(m.i);
         nextCropDraw = 0;
       } else if (m.t === "vehicles") {
-        parked = m.list;
-        this.drawParked();
-        if (selected?.vehicle) { // keep the vehicle's buttons up to date (or close them: I got in)
-          const k = selected.vehicle.kind, v = parked.find((p) => p.owner === you && p.kind === k);
-          if (v) { selected = { ...selected, vehicle: v }; cb.onSelect(selected); } else deselect();
-        }
-        cb.onVehicles();
+        for (const v of m.list) lastParked.set(`${v.owner}/${v.kind}`, v);
+        // shown when the figures (drawn INTERP_MS in the past) get there, so nobody gets out next to a vehicle that
+        // already stands there, or into one that is already gone
+        const list = m.list;
+        setTimeout(() => {
+          if (!scene) return;
+          parked = list;
+          this.drawParked();
+          if (selected?.vehicle) { // keep the vehicle's buttons up to date (or close them: I got in)
+            const k = selected.vehicle.kind, v = parked.find((p) => p.owner === you && p.kind === k);
+            if (v) { selected = { ...selected, vehicle: v }; cb.onSelect(selected); } else deselect();
+          }
+          cb.onVehicles();
+        }, INTERP_MS);
       } else if (m.t === "moved") {
         movedAt = performance.now();
         play(movedSound(m.into));
@@ -514,6 +554,9 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         if (m.tile === TILE.LANTERN) lanterns.add(i); else lanterns.delete(i);
       } else if (m.t === "state") {
         const seen = new Set<string>();
+        // the server's clock: the quickest a message ever came is the best guess (slowly let go of, if it drifts)
+        const st = m.tick * TICK_MS, sample = performance.now() - st;
+        clockOffset = clockOffset === null || sample < clockOffset ? sample : clockOffset + (sample - clockOffset) * 0.02;
         for (const p of m.players) {
           seen.add(p.id);
           let e = players.get(p.id);
@@ -522,18 +565,27 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
             const sprite = this.add.sprite(p.x * T, p.y * T, figureTexture(this, p.id, p.look), frameName("down", 0))
               .setScale(FIGURE_SCALE).setOrigin(0.5, FEET).setDepth(2);
             const label = this.add.text(p.x * T, p.y * T - T * 0.7, p.name, { fontSize: "12px", color: "#fff", stroke: "#000", strokeThickness: 3 }).setOrigin(0.5).setDepth(3);
-            const ride = this.add.text(p.x * T, p.y * T, "🚜", { fontSize: "34px" }).setOrigin(0.5, 0.55).setDepth(1.9).setVisible(false);
+            const ride = this.add.image(p.x * T, p.y * T, tractorTexture(this, p.id, p.look)).setScale(0.5).setDepth(1.9).setVisible(false);
             const plane = this.add.image(p.x * T, p.y * T, planeTexture(this, p.id, p.look)).setScale(0.5).setDepth(7).setVisible(false);
             const shadow = this.add.ellipse(p.x * T, p.y * T, 30, 10, 0x000000, 0.3).setDepth(1.8).setVisible(false);
             const trail = this.add.image(p.x * T, p.y * T, trailerTexture(this)).setScale(0.5).setDepth(1.85).setVisible(false);
-            e = { target: p, sprite, label, ride, plane, shadow, trail, facing: "down", walkT: 0, alt: p.flying ? 1 : 0, heading: 0 };
+            e = {
+              target: p, sprite, label, ride, plane, shadow, trail, facing: "down", walkT: 0, alt: p.flying ? 1 : 0, heading: 0,
+              buf: [], view: p, dx: p.x, dy: p.y, vx: 0, vy: 0, offX: 0, offY: 0, predicted: false, bank: 0,
+            };
             players.set(p.id, e);
             if (mine) this.cameras.main.startFollow(sprite, true, 0.15, 0.15);
           }
           if ((p.look ?? 0) !== (e.target.look ?? 0)) { // a new look: new pictures, same frame
             e.sprite.setTexture(figureTexture(this, p.id, p.look), e.sprite.frame.name);
             e.plane.setTexture(planeTexture(this, p.id, p.look));
+            e.ride.setTexture(tractorTexture(this, p.id, p.look));
           }
+          // keep the last second of positions; a jump (back to the start, a crash) is not glided over
+          const prev = e.buf[e.buf.length - 1];
+          if (prev && Math.hypot(p.x - prev.p.x, p.y - prev.p.y) > 3) e.buf = [];
+          if (!prev || st > prev.t) e.buf.push({ t: st, p });
+          while (e.buf.length > 2 && e.buf[1].t < st - 1000) e.buf.shift();
           const label = p.level ? `${p.name} ⭐${p.level}` : p.name;
           if (e.label.text !== label) e.label.setText(label);
           e.target = p;
@@ -542,6 +594,11 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
           if (!seen.has(id)) { e.sprite.destroy(); e.label.destroy(); e.bubble?.destroy(); e.ride.destroy(); e.plane.destroy(); e.shadow.destroy(); e.trail.destroy(); players.delete(id); }
         }
         const meNow = players.get(you)?.target;
+        // my prediction: the server walks me by itself now (a route, landing), or nudge it toward the server's answer
+        if (meNow && predicting) {
+          if (meNow.landing || (m.auto && !this.steering())) predicting = false;
+          else if (m.ct !== undefined) this.reconcile(meNow, m.ct);
+        }
         const rideNow: Ride = { flying: !!meNow?.flying, tractor: !!meNow?.tractor, trailer: !!meNow?.trailer };
         if (meNow && (rideNow.flying !== ride.flying || rideNow.tractor !== ride.tractor || rideNow.trailer !== ride.trailer)) {
           const s = rideSound(ride, rideNow, performance.now() < crashedAt + 2000);
@@ -562,12 +619,14 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       for (const o of parkedObjs) o.destroy();
       parkedObjs = [];
       for (const v of parked) {
-        const x = v.x * T, y = v.y * T;
-        if (v.kind === "tractor") parkedObjs.push(this.add.text(x, y, "🚜", { fontSize: "34px" }).setOrigin(0.5, 0.55).setDepth(1.7));
-        else if (v.kind === "trailer") parkedObjs.push(this.add.image(x, y, trailerTexture(this)).setScale(0.5).setDepth(1.6));
+        // standing the way it was left, in its owner's colour, just as it looked while driven
+        const x = v.x * T, y = v.y * T, h = v.h ?? 0, look = players.get(v.owner)?.target.look;
+        if (v.kind === "tractor") {
+          parkedObjs.push(this.add.image(x + Math.cos(h) * T * 0.25, y - 2 + Math.sin(h) * T * 0.25, tractorTexture(this, v.owner, look)).setScale(0.5).setRotation(h).setDepth(1.7));
+        } else if (v.kind === "trailer") parkedObjs.push(this.add.image(x, y, trailerTexture(this)).setScale(0.5).setRotation(h).setDepth(1.6));
         else {
           parkedObjs.push(this.add.ellipse(x, y + 4, 30, 10, 0x000000, 0.25).setDepth(1.6));
-          parkedObjs.push(this.add.image(x, y - T * 0.15, planeTexture(this, v.owner)).setScale(0.36).setDepth(1.7));
+          parkedObjs.push(this.add.image(x, y - T * 0.15, planeTexture(this, v.owner, look)).setScale(0.36).setRotation(h).setDepth(1.7));
         }
         if (v.cargo) parkedObjs.push(this.add.text(x + T * 0.35, y - T * 0.35, "📦", { fontSize: "14px" }).setOrigin(0.5).setDepth(1.75));
         if (v.owner === you) parkedObjs.push(this.add.circle(x, y + T * 0.45, 3, 0xffd34d).setDepth(1.75)); // mine: a little dot
@@ -1100,53 +1159,87 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         o.lineStyle(2, 0xffffff, 0.6).strokeCircle(w.x, w.y, T * 0.45);
       }
 
-      // Smooth all figures toward the latest server position.
+      // Send direction changes, at most 20 per second (a stop is always sent at once), with my clock time: the
+      // server says which of my steering its positions include (state.ct), so the prediction can be checked.
+      if ((x !== sentDir.x || y !== sentDir.y) && (now - lastSend >= 50 || (!x && !y))) {
+        sentDir = { x, y };
+        lastSend = now;
+        send({ t: "input", dx: x, dy: y, ct: Math.round(now) });
+      }
+      const dt = Math.min(0.25, this.game.loop.delta / 1000);
+      if (me) this.predict(me, dt, now);
+
+      const rt = now - (clockOffset ?? 0) - INTERP_MS; // the server time others are drawn at
       for (const e of players.values()) {
+        // where to draw it: my prediction while I steer, else gliding between the server's positions
+        const mine = e === me && predicting;
+        const at = mine ? { x: pred.x, y: pred.y, p: e.target } : this.sampleAt(e, rt);
+        if (mine !== e.predicted) { e.offX = e.dx - at.x; e.offY = e.dy - at.y; e.predicted = mine; } // hand over softly
+        const fade = Math.exp(-dt * 10);
+        e.offX *= fade; e.offY *= fade;
+        const nx = at.x + e.offX, ny = at.y + e.offY;
+        e.vx = (nx - e.dx) / Math.max(0.001, dt); e.vy = (ny - e.dy) / Math.max(0.001, dt);
+        e.dx = nx; e.dy = ny;
+        this.rideChange(e, e.view, at.p);
+        e.view = at.p;
         const ox = e.sprite.x, oy = e.sprite.y;
-        e.sprite.x += (e.target.x * T - e.sprite.x) * 0.35;
-        e.sprite.y += (e.target.y * T - e.sprite.y) * 0.35;
+        e.sprite.setPosition(nx * T, ny * T);
         // walking frames: look the way it moves, step while moving
         const vx = e.sprite.x - ox, vy = e.sprite.y - oy;
-        const moving = Math.hypot(vx, vy) > 0.25;
+        const speed = Math.hypot(e.vx, e.vy); // tiles per second
+        const moving = speed > 0.4;
         if (moving) {
           e.facing = Math.abs(vx) > Math.abs(vy) ? (vx > 0 ? "right" : "left") : vy > 0 ? "down" : "up";
-          e.walkT += this.game.loop.delta / 1000;
+          e.walkT += dt * Math.min(1.5, Math.max(0.6, speed / 4)); // steps keep pace with the speed
         } else e.walkT = 0;
-        if (e === players.get(you)) { // my engine: silent while standing, louder the faster I go
-          const tilesPerS = Math.hypot(vx, vy) / T / Math.max(0.001, this.game.loop.delta / 1000);
-          const want = e.target.flying ? Math.max(0.3, Math.min(1, tilesPerS / 8)) : e.target.tractor ? Math.min(1, tilesPerS / 4) : 0;
+        const v = e.view, flying = !!v.flying, riding = !!v.tractor && !flying;
+        if (e === me) { // my engine: silent while standing, louder the faster I go
+          const want = flying ? Math.max(0.3, Math.min(1, speed / 8)) : riding ? Math.min(1, speed / 4) : 0;
           engineLoad += (want - engineLoad) * 0.1;
           engineLevel(engineLoad < 0.05 ? 0 : engineLoad);
         }
-        e.label.setPosition(e.sprite.x, e.sprite.y - T * 1.45);
-        // on a tractor: the tractor below, the figure as a small driver on top
-        const flying = !!e.target.flying, riding = !!e.target.tractor && !flying;
-        e.ride.setVisible(riding).setPosition(e.sprite.x, e.sprite.y + 2);
-        const hitched = riding && !!e.target.trailer;
-        e.trail.setVisible(hitched);
-        if (hitched) { // behind the tractor, turned the way it drives
-          e.trail.setRotation(e.heading).setPosition(e.sprite.x - Math.cos(e.heading) * T * 0.8, e.sprite.y + 2 - Math.sin(e.heading) * T * 0.8);
+        // the way it points: turns smoothly toward where it goes (a vehicle keeps it while standing)
+        let turn = 0;
+        if (speed > 0.6) {
+          let d = Math.atan2(vy, vx) - e.heading;
+          d = Math.atan2(Math.sin(d), Math.cos(d));
+          turn = d * Math.min(1, dt * (riding ? 7 : 9));
+          e.heading += turn;
         }
+        e.label.setPosition(e.sprite.x, e.sprite.y - T * 1.45);
+        // on a tractor: the tractor below (the seat at the back is where the figure is), the farmer small on top
+        const fx = Math.cos(e.heading), fy = Math.sin(e.heading);
+        const rumble = riding && moving ? Math.sin(now / 45) * 0.6 : 0;
+        e.ride.setVisible(riding).setRotation(e.heading).setPosition(e.sprite.x + fx * T * 0.25, e.sprite.y - 2 + fy * T * 0.25 + rumble);
+        const hitched = riding && !!v.trailer;
+        e.trail.setVisible(hitched);
+        if (hitched) { // pulled by its bar from the back of the tractor: swings out in curves, follows the track
+          const hx = e.sprite.x - fx * T * 0.3, hy = e.sprite.y - 2 - fy * T * 0.3, bar = T * 0.5;
+          if (e.trailX === undefined || e.trailY === undefined || Math.hypot(e.trailX - hx, e.trailY - hy) > T * 2) {
+            e.trailX = hx - fx * bar; e.trailY = hy - fy * bar;
+          }
+          const ddx = e.trailX - hx, ddy = e.trailY - hy, dd = Math.hypot(ddx, ddy) || 1;
+          e.trailX = hx + (ddx / dd) * bar; e.trailY = hy + (ddy / dd) * bar;
+          e.trail.setRotation(Math.atan2(hy - e.trailY, hx - e.trailX)).setPosition(e.trailX, e.trailY);
+        } else e.trailX = e.trailY = undefined;
         // on a tractor the farmer sits small on the seat and doesn't step; walking: 8 steps a second
         const step = moving && !riding ? Math.floor(e.walkT * 8) % 4 : 0;
+        if (riding) e.facing = Math.abs(fx) > Math.abs(fy) ? (fx > 0 ? "right" : "left") : fy > 0 ? "down" : "up";
         e.sprite.setFrame(frameName(e.facing, step));
         // a little dust at every footstep (more behind a tractor); none in the air or over water
-        if (moving && !flying && (riding ? Math.random() < 0.25 : step !== e.step && step % 2 === 1)) this.dust(e.sprite.x, e.sprite.y, riding);
+        if (moving && !flying && (riding ? Math.random() < 0.25 : step !== e.step && step % 2 === 1)) this.dust(e.sprite.x - (riding ? fx * T * 0.35 : 0), e.sprite.y - (riding ? fy * T * 0.35 : 0), riding);
         e.step = step;
-        e.sprite.setVisible(!flying).setScale(riding ? FIGURE_SCALE * 0.62 : FIGURE_SCALE).setOrigin(0.5, riding ? 1.02 : FEET);
-        // the plane: climbs after take-off and sinks before landing (alt), nose toward where it flies
-        const dt = this.game.loop.delta / 1000;
-        e.alt = Math.max(0, Math.min(1, e.alt + (flying ? dt : -dt) / 1.2));
-        if (Math.hypot(vx, vy) > 0.4) {
-          const want = Math.atan2(vy, vx);
-          let d = want - e.heading;
-          d = Math.atan2(Math.sin(d), Math.cos(d));
-          e.heading += d * Math.min(1, dt * 8); // turn smoothly
-        }
+        e.sprite.setScale(riding ? FIGURE_SCALE * 0.62 : FIGURE_SCALE).setOrigin(0.5, riding ? 1.02 : FEET);
+        // the plane: climbs after take-off, comes down while landing (alt), nose toward where it flies, leaning
+        // into turns
+        if (v.landing) e.alt = Math.max(0, e.alt - dt / (LAND_MS / 1000));
+        else e.alt = Math.max(0, Math.min(1, e.alt + (flying ? dt : -dt) / 1.2));
+        e.bank += (Math.max(-1, Math.min(1, turn / Math.max(0.001, dt) / 3)) - e.bank) * Math.min(1, dt * 6);
         const inAir = flying || e.alt > 0;
         const h = e.alt * e.alt * (3 - 2 * e.alt); // smooth start and end
-        e.plane.setVisible(inAir).setRotation(e.heading).setScale(0.36 + 0.18 * h)
-          .setPosition(e.sprite.x, e.sprite.y - T * 0.15 - T * 0.9 * h + (flying ? Math.sin(now / 300) * 2 * h : 0));
+        const cruise = flying && !v.landing ? Math.sin(now / 300) * 2 * h : 0;
+        e.plane.setVisible(inAir).setRotation(e.heading).setScale(0.36 + 0.18 * h, (0.36 + 0.18 * h) * (1 - 0.3 * Math.abs(e.bank) * h))
+          .setPosition(e.sprite.x, e.sprite.y - T * 0.15 - T * 0.9 * h + cruise);
         e.shadow.setVisible(inAir).setPosition(e.sprite.x, e.sprite.y + 4).setScale(1 - 0.35 * h).setAlpha(0.6 + 0.4 * (1 - h));
         e.sprite.setVisible(!inAir);
         if (inAir) e.label.setY(e.sprite.y - T * (0.9 + 0.9 * h));
@@ -1155,13 +1248,65 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
           else e.bubble.setPosition(e.label.x, e.label.y - T * 0.75);
         }
       }
+    }
 
-      // Send direction changes, at most 20 per second (a stop is always sent at once).
-      if ((x !== sentDir.x || y !== sentDir.y) && (now - lastSend >= 50 || (!x && !y))) {
-        sentDir = { x, y };
-        lastSend = now;
-        send({ t: "input", dx: x, dy: y });
+    /** Is the player steering by hand right now (stick, finger or keys)? */
+    steering() { return sentDir.x !== 9 && (sentDir.x !== 0 || sentDir.y !== 0); }
+
+    /** My figure while I steer: moved here at once by the server's own rules; remembered for reconcile. */
+    predict(me: NonNullable<ReturnType<typeof players.get>>, dt: number, now: number) {
+      if (!predicting && this.steering() && !me.target.landing) {
+        predicting = true;
+        Object.assign(pred, { x: me.dx, y: me.dy, vx: me.vx, vy: me.vy }); // from where it is drawn now
+        predHist = [];
       }
+      if (!predicting) return;
+      const d = this.steering() ? sentDir : { x: 0, y: 0 };
+      steer(pred, d.x, d.y, { flying: !!me.target.flying, tractor: !!me.target.tractor }, dt, canWalk);
+      predHist.push({ t: now, x: pred.x, y: pred.y });
+      while (predHist.length > 2 && predHist[0].t < now - 2000) predHist.shift();
+    }
+
+    /**
+     * The server's position of me includes my steering up to my clock time `ct`: compare it with where my prediction
+     * was then, and move the prediction (and its past) part of the way, so a difference melts away unseen. A big
+     * one (a wall the server knew about, being pushed back) is taken over at once.
+     */
+    reconcile(server: PlayerState, ct: number) {
+      const k = predHist.findIndex((h) => h.t >= ct);
+      if (k <= 0) return; // too old or too new: nothing to compare with
+      const a = predHist[k - 1], b = predHist[k], f = (ct - a.t) / Math.max(1, b.t - a.t);
+      const ex = server.x - (a.x + (b.x - a.x) * f), ey = server.y - (a.y + (b.y - a.y) * f);
+      const err = Math.hypot(ex, ey);
+      if (err < 0.02) return;
+      const part = err > 2 ? 1 : 0.25;
+      pred.x += ex * part; pred.y += ey * part;
+      for (const h of predHist) { h.x += ex * part; h.y += ey * part; }
+    }
+
+    /** Where a figure was at server time `rt`: between the two positions around it (or the nearest one). */
+    sampleAt(e: NonNullable<ReturnType<typeof players.get>>, rt: number): { x: number; y: number; p: PlayerState } {
+      const b = e.buf;
+      if (!b.length) return { x: e.target.x, y: e.target.y, p: e.target };
+      if (rt <= b[0].t) return { x: b[0].p.x, y: b[0].p.y, p: b[0].p };
+      for (let i = b.length - 2; i >= 0; i--) {
+        if (b[i].t > rt) continue;
+        const f = (rt - b[i].t) / (b[i + 1].t - b[i].t), p = b[i].p, q = b[i + 1].p;
+        return { x: p.x + (q.x - p.x) * f, y: p.y + (q.y - p.y) * f, p };
+      }
+      const last = b[b.length - 1].p; // a message is late: wait there
+      return { x: last.x, y: last.y, p: last };
+    }
+
+    /** Getting in: the vehicle points the way it stood; a hitched trailer starts where it stood. */
+    rideChange(e: NonNullable<ReturnType<typeof players.get>>, was: PlayerState, now: PlayerState) {
+      const near = (kind: string) => {
+        const v = lastParked.get(`${now.id}/${kind}`);
+        return v && Math.hypot(v.x - now.x, v.y - now.y) < 2 ? v : undefined;
+      };
+      if (now.tractor && !was.tractor) { const v = near("tractor"); if (v?.h !== undefined) e.heading = v.h; }
+      if (now.flying && !was.flying) { const v = near("plane"); if (v?.h !== undefined) e.heading = v.h; }
+      if (now.trailer && !was.trailer) { const v = near("trailer"); if (v) { e.trailX = v.x * T; e.trailY = v.y * T; } }
     }
   }
 

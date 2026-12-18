@@ -2,6 +2,20 @@
 
 Neueste Änderungen oben. Technische Einzelheiten stehen in den Commit-Nachrichten.
 
+## 2026-12-18 (5) – Bewegung
+- **Die Figur folgt sofort:** Wer mit dem Finger oder den Pfeiltasten steuert, sieht die Figur ohne Verzögerung
+  loslaufen; die anderen Spieler gleiten gleichmäßig statt ruckelnd.
+- **Natürliche Wege:** Tippt man irgendwo hin, geht die Figur in einer geraden Linie dorthin, statt im Zickzack
+  über die Kacheln (und ohne erst einen Schritt zurück in die Mitte ihres Feldes).
+- **Ein richtiger Traktor:** von oben gezeichnet, in deiner Farbe, dreht sich in Fahrtrichtung (er fährt nicht mehr
+  rückwärts), rollt sanft an und bremst; der Anhänger schwenkt in Kurven hinterher.
+- **Ein- und Aussteigen:** Man geht bis zum Traktor oder Flugzeug und steigt dort ein, statt hineinzuspringen;
+  beim Aussteigen klettert die Figur sichtbar zur Seite. Fahrzeuge bleiben genau so stehen, wie man sie verlassen
+  hat.
+- **Fliegen:** Das Flugzeug rollt an, fliegt gerade Linien und weiche Kurven, legt sich in die Kurve, gleitet vor
+  dem Ziel aus, setzt auf und rollt aus – erst dann steigt man aus, und zwar auf der Seite, wo man hinwollte (z. B.
+  neben dem Lagerhaus).
+
 ## 2026-12-18 (4) – Feinschliff
 - **Kein Rauswurf mehr bei Updates:** Startet der Server neu oder ist das Netz kurz weg, zeigt das Spiel
   „📡 Verbindung weg – verbinde neu …“ und spielt danach einfach weiter, statt in die Weltenliste zu springen.

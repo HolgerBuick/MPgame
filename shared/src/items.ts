@@ -116,4 +116,5 @@ export function canAfford(inv: Inventory, cost: Inventory): boolean {
 export type VehicleKind = "tractor" | "plane" | "trailer";
 export const VEHICLES: VehicleKind[] = ["tractor", "plane", "trailer"];
 /** A vehicle nobody sits in (a trailer not behind a driven tractor), with what is loaded in it. */
-export interface ParkedVehicle { owner: string; kind: VehicleKind; x: number; y: number; cargo?: Inventory }
+/** `h`: the way it points (radians, 0 = right), so it stands as it was left. */
+export interface ParkedVehicle { owner: string; kind: VehicleKind; x: number; y: number; h?: number; cargo?: Inventory }

@@ -281,4 +281,6 @@ Jede Runde ist ein Prompt groß und für sich spielbar. Am meisten Wirkung für 
 4. ✅ **Runde 4 – Miteinander:** Geschenke, Welt-Ticker, gemeinsames Weltprojekt (8).
 5. ✅ **Runde 5 – Gestalten:** Deko, Haus, Figur anpassen (9).
 6. ✅ **Runde 6 – Tiefe:** Werkzeug-Stufen, Angel-Moment, Rezeptketten (10), Balance-Test (11).
-7. **Laufend:** Leistung (15), Feinschliff (16), Messen (17), Jahreszeiten (7), Push (12).
+7. ✅ **Runde 7 – Bewegung:** Vorhersage der eigenen Figur, gleitende Mitspieler, gerade Wege, Anfahren und Bremsen,
+   gezeichneter Traktor mit schwenkendem Anhänger, Ein-/Aussteigen ohne Sprünge, Landeanflug.
+8. **Laufend:** Leistung (15), Feinschliff (16), Messen (17), Jahreszeiten (7), Push (12).

@@ -195,6 +195,56 @@ export function planeTexture(scene: Phaser.Scene, playerId: string, code = 0): s
   return key;
 }
 
+/**
+ * A small tractor seen from above, bonnet pointing right (rotate it to the heading), in the player's colour: big rear
+ * wheels, small front wheels, the seat at the back (where the farmer sits). 80 × 56 texture pixels (40 × 28 units).
+ */
+export function tractorTexture(scene: Phaser.Scene, playerId: string, code = 0): string {
+  const h = hash(playerId);
+  const body = code ? SHIRTS[(code - 1) % SHIRTS.length] : SHIRTS[h % SHIRTS.length];
+  const key = `tractor-${body}`;
+  if (scene.textures.exists(key)) return key;
+  const tex = scene.textures.createCanvas(key, 80, 56)!;
+  const c = tex.getContext();
+  c.scale(2, 2);
+  const main = hex(body), dark = hex(darker(body));
+  const rect = (x: number, y: number, w: number, hh: number, color: string, r = 1.5) => {
+    c.fillStyle = color; // (by hand: older phones lack ctx.roundRect)
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + hh, r);
+    c.arcTo(x + w, y + hh, x, y + hh, r);
+    c.arcTo(x, y + hh, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
+    c.fill();
+  };
+  // wheels, with tread
+  for (const y of [0.5, 20.5]) {
+    rect(3, y, 13, 7, "#2a2a2a", 2);
+    c.fillStyle = "#4a4a4a";
+    for (let x = 4.5; x < 15; x += 2.5) c.fillRect(x, y + 0.5, 1, 6);
+  }
+  for (const y of [3.5, 19.5]) rect(28, y, 8, 5, "#2a2a2a", 1.5);
+  c.fillStyle = "#555";
+  c.fillRect(30.5, 8, 2, 12); // front axle
+  rect(2, 7, 16, 14, dark, 2); // the back with the fenders
+  rect(15, 9.5, 21, 9, main, 3); // bonnet
+  c.fillStyle = "rgba(255,255,255,0.35)";
+  c.fillRect(17, 10.5, 17, 2); // shine on the bonnet
+  c.fillStyle = "#333";
+  c.fillRect(35, 11, 1.5, 6); // grille
+  c.beginPath();
+  c.arc(22, 12, 1.4, 0, Math.PI * 2); // exhaust pipe
+  c.fill();
+  rect(5, 10, 7, 8, "#3b2a1a", 2); // seat
+  c.strokeStyle = "rgba(0,0,0,0.55)";
+  c.lineWidth = 0.8;
+  c.strokeRect(15, 9.5, 21, 9);
+  tex.refresh();
+  return key;
+}
+
 /** A small wooden trailer seen from above, drawbar pointing right (rotate it to the heading). 64 × 48 px. */
 export function trailerTexture(scene: Phaser.Scene): string {
   const key = "trailer";

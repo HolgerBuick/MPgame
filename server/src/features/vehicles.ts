@@ -2,24 +2,45 @@
 // Functions of a running World (server/src/world.ts), split out by topic; `w` is the world.
 import {
   AREA_ACTIONS, DRIVE_UNDER, TILE, WORLD_H, WORLD_W, HEAL_EVERY_MS, VEHICLES, type ParkedVehicle, type VehicleKind,
-  RAM_EVERY_MS, RAM_HP, loadOf, takesRoom, type FailReason, type Inventory, type ItemId,
+  RAM_EVERY_MS, RAM_HP, loadOf, takesRoom, type FailReason, type Inventory, type ItemId, LAND_MS, clearLine,
 } from "@mpgame/shared";
 import type { Conn, World } from "../world.js";
 import { round, SPAWN } from "../util.js";
 
 // ---- flying ----
 export function fly(w: World, c: Conn, on: boolean) {
-  if (on === c.flying) return;
+  if (on === c.flying || c.landing !== undefined) return;
   if (on) return board(w, c, "plane"); // walks to the plane first if it stands elsewhere
   if (w.blocked(c.user.id, c.x, c.y)) return w.fail(c, "cantLand"); // over water, a fence, a tree…
-  c.flying = false;
-  c.x = Math.floor(c.x) + 0.5;
-  c.y = Math.floor(c.y) + 0.5;
-  park(w, c, "plane", c.x, c.y); // the plane stands here now, with what doesn't fit in the backpack
-  stepAside(w, c);
+  // come down here: the plane glides to the middle of the tile and rolls out (stepLanding), then the pilot gets out
+  c.landing = Date.now() + LAND_MS;
+  c.landToward = c.route?.land ? c.route.toward : undefined;
   c.queue = [];
   w.sendQueue(c);
   if (c.route && !c.route.land) w.endRoute(c, "cancelled");
+}
+
+/** While the plane comes down: it slows to a stop in the middle of its tile; when down, the pilot gets out. */
+export function stepLanding(w: World, c: Conn, dt: number) {
+  const k = Math.min(1, dt * 5), x0 = c.x, y0 = c.y;
+  c.x += (Math.floor(c.x) + 0.5 - c.x) * k; // stays inside its tile, which it can stand on (checked in fly)
+  c.y += (Math.floor(c.y) + 0.5 - c.y) * k;
+  c.vx = (c.x - x0) / dt; c.vy = (c.y - y0) / dt;
+  if (Date.now() >= (c.landing ?? 0)) touchDown(w, c, true);
+}
+
+/** Down: the plane stands here now (with what doesn't fit in the backpack), the pilot gets out (walks or hops). */
+function touchDown(w: World, c: Conn, walk: boolean) {
+  const toward = c.landToward;
+  c.landing = c.landToward = undefined;
+  c.flying = false;
+  c.vx = c.vy = 0;
+  c.x = Math.floor(c.x) + 0.5;
+  c.y = Math.floor(c.y) + 0.5;
+  park(w, c, "plane", c.x, c.y);
+  c.queue = [];
+  w.sendQueue(c);
+  getOff(w, c, walk, toward);
 }
 
 // ---- vehicles: they stand somewhere in the world; get in, get out, hitch the trailer ----
@@ -30,14 +51,17 @@ export function parkedOf(w: World, c: Conn, kind: VehicleKind) { return parkedAl
 export function vehicleList(w: World): ParkedVehicle[] {
   return Object.entries(parkedAll(w)).map(([k, v]) => {
     const [owner, kind] = k.split("/") as [string, VehicleKind];
-    return { owner, kind, x: v.x, y: v.y, ...(v.cargo && Object.keys(v.cargo).length ? { cargo: { ...v.cargo } } : {}) };
+    return { owner, kind, x: v.x, y: v.y, ...(v.h !== undefined ? { h: v.h } : {}), ...(v.cargo && Object.keys(v.cargo).length ? { cargo: { ...v.cargo } } : {}) };
   });
 }
 
 export function sendVehicles(w: World) { w.dirty = true; w.broadcast({ t: "vehicles", list: vehicleList(w) }); }
 
-/** Leave vehicle `kind` standing at (x, y); what no longer fits in what I carry stays in it (biggest piles first). */
-export function park(w: World, c: Conn, kind: VehicleKind, x: number, y: number) {
+/**
+ * Leave vehicle `kind` standing at (x, y), pointing `h`; what no longer fits in what I carry stays in it (biggest
+ * piles first).
+ */
+export function park(w: World, c: Conn, kind: VehicleKind, x: number, y: number, h = c.heading) {
   const inv = w.inventory(c.user.id), cargo: Inventory = {};
   let over = loadOf(inv) - w.cap(c);
   for (const k of (Object.keys(inv) as ItemId[]).filter(takesRoom).sort((a, b) => (inv[b] ?? 0) - (inv[a] ?? 0))) {
@@ -48,7 +72,7 @@ export function park(w: World, c: Conn, kind: VehicleKind, x: number, y: number)
     cargo[k] = m;
     over -= m;
   }
-  parkedAll(w)[`${c.user.id}/${kind}`] = { x: round(x), y: round(y), ...(Object.keys(cargo).length ? { cargo } : {}) };
+  parkedAll(w)[`${c.user.id}/${kind}`] = { x: round(x), y: round(y), h: round(h), ...(Object.keys(cargo).length ? { cargo } : {}) };
   sendVehicles(w);
   w.sendInv(c);
 }
@@ -63,18 +87,30 @@ export function unpark(w: World, c: Conn, kind: VehicleKind) {
   w.sendInv(c);
 }
 
-/** Get on the tractor / into the plane / hitch the trailer; if it stands further away, go there first. */
-export function board(w: World, c: Conn, kind: VehicleKind) {
+/**
+ * Get on the tractor / into the plane / hitch the trailer. One walks (or drives) right up to the vehicle and gets in
+ * where it stands, instead of jumping into it; `walked`: already went there (then a small last gap is fine).
+ */
+export function board(w: World, c: Conn, kind: VehicleKind, walked = false) {
   if (w.count(c, kind) < 1) return;
   if (c.flying) return w.fail(c, "flying");
   if (kind === "tractor" && c.driving) return;
   if (kind === "trailer" && (c.hitched || !c.driving)) return;
   const v = parkedOf(w, c, kind);
   if (!v) return;
-  if (Math.hypot(v.x - c.x, v.y - c.y) > 1.6) return w.goNear(c, Math.floor(v.x), Math.floor(v.y), () => board(w, c, kind), kind !== "trailer");
-  if (kind === "trailer") { c.hitched = true; unpark(w, c, "trailer"); return; }
+  const d = Math.hypot(v.x - c.x, v.y - c.y), again = () => board(w, c, kind, true);
+  if (kind === "trailer") { // back up next to it and hitch it on
+    if (d > 1.6) return walked ? undefined : w.goNear(c, Math.floor(v.x), Math.floor(v.y), again);
+    c.hitched = true;
+    unpark(w, c, "trailer");
+    return;
+  }
+  if (d > 0.05 && !walked) return w.goNear(c, Math.floor(v.x), Math.floor(v.y), again, true, { x: v.x, y: v.y });
+  if (d > 1.6) return; // couldn't get there after all
+  c.vx = c.vy = 0;
+  if (v.h !== undefined) c.heading = v.h; // it drives off the way it stood
   if (kind === "plane") {
-    leaveTractor(w, c); // the tractor (and trailer) stay here
+    leaveTractor(w, c, "stay"); // the tractor (and trailer) stay here
     c.x = v.x; c.y = v.y;
     c.flying = true;
     unpark(w, c, "plane");
@@ -91,41 +127,66 @@ export function board(w: World, c: Conn, kind: VehicleKind) {
   if (t && Math.hypot(t.x - c.x, t.y - c.y) <= 1.6) { c.hitched = true; unpark(w, c, "trailer"); }
 }
 
-export function leaveTractor(w: World, c: Conn) {
+/**
+ * Get off the tractor: it stays exactly where it stands, pointing the way it drove. "walk": the farmer climbs down
+ * and walks a step aside; "jump": stands beside it at once (leaving the game); "stay": stays (gets into the plane).
+ */
+export function leaveTractor(w: World, c: Conn, how: "walk" | "jump" | "stay" = "walk") {
   if (!c.driving) return;
   unhitch(w, c);
   c.driving = false;
-  park(w, c, "tractor", Math.floor(c.x) + 0.5, Math.floor(c.y) + 0.5);
-  stepAside(w, c);
+  c.vx = c.vy = 0;
+  park(w, c, "tractor", c.x, c.y);
+  if (how !== "stay") getOff(w, c, how === "walk");
 }
 
-/** Getting out: the figure steps next to the vehicle (onto a free tile without another vehicle of mine). */
-export function stepAside(w: World, c: Conn) {
-  const taken = (x: number, y: number) => vehicleList(w).some((v) => v.owner === c.user.id && Math.floor(v.x) === Math.floor(x) && Math.floor(v.y) === Math.floor(y));
+/**
+ * Getting out: the figure goes one step to the side of the vehicle – to its left first, as a driver climbs out, or
+ * toward `toward` (where the player tapped) – onto a free spot without another vehicle of mine. `walk`: it walks
+ * there (one sees it climb out), else it stands there at once.
+ */
+export function getOff(w: World, c: Conn, walk: boolean, toward?: { x: number; y: number }) {
+  const mine = vehicleList(w).filter((v) => v.owner === c.user.id);
+  const free = (x: number, y: number) => !w.blocked(c.user.id, x, y) && !mine.some((v) => Math.hypot(v.x - x, v.y - y) < 0.8);
+  const pass = (i: number) => w.passable(c.user.id, i);
+  const h = c.heading, q = Math.PI / 4;
+  let dirs = [h - 2 * q, h + 2 * q, h + 4 * q, h, h - 3 * q, h + 3 * q, h - q, h + q];
+  if (toward && Math.hypot(toward.x - c.x, toward.y - c.y) > 0.5) { // the side closest to where one wanted to go
+    const t = Math.atan2(toward.y - c.y, toward.x - c.x), off = (a: number) => Math.abs(Math.atan2(Math.sin(a - t), Math.cos(a - t)));
+    dirs = dirs.sort((a, b) => off(a) - off(b));
+  }
+  for (const a of dirs) {
+    const x = c.x + Math.cos(a), y = c.y + Math.sin(a);
+    if (!free(x, y) || !clearLine(pass, c.x, c.y, x, y)) continue;
+    if (walk) c.route = { path: [{ x: round(x), y: round(y) }], idx: 0, act: false };
+    else { c.x = round(x); c.y = round(y); }
+    return;
+  }
+  // cramped: the nearest free tile around (as before vehicles had a direction)
   const bx = Math.floor(c.x) + 0.5, by = Math.floor(c.y) + 0.5;
   for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
-    const x = bx + dx, y = by + dy;
-    if (!w.blocked(c.user.id, x, y) && !taken(x, y)) { c.x = x; c.y = y; return; }
+    if (free(bx + dx, by + dy)) { c.x = bx + dx; c.y = by + dy; return; }
   }
 }
 
-/** Leave the trailer standing behind the tractor (or right here). */
+/** Leave the trailer standing where it is pulled: right behind the tractor (or else beside it). */
 export function unhitch(w: World, c: Conn) {
   if (!c.hitched) return;
   c.hitched = false;
-  const back = [[0, 1], [0, -1], [1, 0], [-1, 0]].map(([dx, dy]) => ({ x: c.x + dx, y: c.y + dy }))
+  const h = c.heading;
+  const back = [{ x: c.x - Math.cos(h) * 0.8, y: c.y - Math.sin(h) * 0.8 },
+    ...[[0, 1], [0, -1], [1, 0], [-1, 0]].map(([dx, dy]) => ({ x: Math.floor(c.x) + 0.5 + dx, y: Math.floor(c.y) + 0.5 + dy }))]
     .find((p) => !w.blocked(c.user.id, p.x, p.y)) ?? { x: c.x, y: c.y };
-  park(w, c, "trailer", Math.floor(back.x) + 0.5, Math.floor(back.y) + 0.5);
+  park(w, c, "trailer", back.x, back.y, h);
 }
 
-/** Out of every vehicle (leaving the game): a plane comes down on the nearest land. */
+/** Out of every vehicle at once (leaving the game): a plane comes down on the nearest land. */
 export function getOut(w: World, c: Conn) {
   if (c.flying) {
-    const spot = landSpot(w, c.x, c.y);
-    c.x = spot.x; c.y = spot.y;
-    fly(w, c, false);
+    if (c.landing === undefined) { const spot = landSpot(w, c.x, c.y); c.x = spot.x; c.y = spot.y; }
+    touchDown(w, c, false);
   }
-  leaveTractor(w, c);
+  leaveTractor(w, c, "jump");
 }
 
 /** The middle of the nearest tile one could stand on. */

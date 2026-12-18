@@ -43,6 +43,8 @@ export function fire(w: World, x: number, y: number, target: Conn, chance: numbe
 export function crash(w: World, c: Conn) {
   delete w.data.planeDamage![c.user.id];
   c.flying = false;
+  c.landing = undefined;
+  c.vx = c.vy = 0;
   c.route = null;
   c.queue = [];
   w.take(c, { plane: 1 });

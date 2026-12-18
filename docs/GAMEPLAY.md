@@ -17,10 +17,16 @@ Everything is done by tapping, there is no tool to pick:
 - **Backpack 🎒 and storehouses 🏚:** the backpack holds 50 things (`BAG_SIZE`; coins and vehicles take no room; 🗑 throws things away);
   sitting in a plane adds 150, driving a tractor with the trailer hitched 100. A storehouse (12 wood + 6 stone) keeps up to
   500; only its builder can open it, and only an empty one can be taken down. So goods have to be carried: walk, drive, or fly.
+- **Moving (`shared/src/movement.ts`):** tapped routes are straightened (`smoothPath`: straight to the furthest point
+  in sight); figures and vehicles speed up and brake (`steer`, `routeSpeed`): on foot nearly at once, a tractor rolls
+  off and stops within half a tile, a plane rolls, flies curves and glides in. The client predicts its own figure
+  while steering and draws others 100 ms in the past (see ARCHITECTURE, "Movement on the client").
 - **Vehicles 🚜🛞✈️:** tractor, trailer (120 coins or 8 wood + 4 iron) and plane stand somewhere in the world
-  (`parked` in the save: "userId/kind" → position and load). Get on / take off walks there first; getting off or
-  landing leaves the vehicle where it is, with whatever no longer fits in the backpack loaded in it (`park`), and the
-  figure steps beside it. Getting back in brings the load along. A parked vehicle can be loaded/unloaded by hand
+  (`parked` in the save: "userId/kind" → position, heading `h` and load). Get on / take off walks (drives) right up
+  to the vehicle and gets in where it stands; getting off leaves it exactly there, pointing the way it went, with
+  whatever no longer fits in the backpack loaded in it (`park`), and the figure climbs off to its left and walks a
+  step (`getOff`; after a landing toward the tapped spot). The trailer is left right behind the tractor. Landing
+  takes `LAND_MS` (`landing` in the player state: the plane comes down and rolls out) before the pilot gets out. Getting back in brings the load along. A parked vehicle can be loaded/unloaded by hand
   (`cargo` message), and one standing within 3 tiles of a storehouse can be emptied straight into it (`store` with
   `from`). Leaving the game gets you out (a plane lands on the nearest ground). Old saves: an owned tractor is driven,
   an owned plane is placed next to the player.
@@ -50,8 +56,8 @@ Everything is done by tapping, there is no tool to pick:
 - **Plane ✈️:** workshop, 20 wood + 20 iron + 10 gold (or 1500 coins). "Take off" (top bar): fly anywhere at
   `PLANE_SPEED` over water and everything, no work while flying. A tapped target is flown to and the plane lands by
   itself – on the spot, or on the nearest free tile within 6 (tap your storehouse or the market to land beside it and
-  open it); over open water it stays up. Drawn from above (`planeTexture`), turned to its heading, climbing after
-  take-off and sinking before landing; engine hum (also for the tractor, pitched high enough for phone speakers),
+  open it); over open water it stays up. Drawn from above (`planeTexture`, the tractor likewise with `tractorTexture`, both in the
+  player's colour), turned to its heading and leaning into turns, climbing after take-off and sinking while landing; engine hum (also for the tractor, pitched high enough for phone speakers),
   take-off and landing sounds.
 - **Rockets 🚀 / anti-aircraft:** rockets cost 20 coins; tapping another player's plane within `ROCKET_RANGE` (10)
   fires one (`ROCKET_HIT` 75 %). An anti-aircraft gun (10 stone + 5 iron) fires every 4 s at the nearest other

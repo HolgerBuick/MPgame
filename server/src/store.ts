@@ -40,7 +40,7 @@ export interface SavedWorld {
   /** hits on each player's plane */
   planeDamage?: Record<string, number>;
   /** vehicles nobody sits in: "userId/tractor" -> where it stands */
-  parked?: Record<string, { x: number; y: number; cargo?: Inventory }>;
+  parked?: Record<string, { x: number; y: number; h?: number; cargo?: Inventory }>;
   /** the market orders everyone can deliver, and the id the next one gets */
   orders?: Order[];
   nextOrder?: number;

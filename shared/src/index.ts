@@ -9,4 +9,5 @@ export * from "./market.ts";
 export * from "./daily.ts";
 export * from "./together.ts";
 export * from "./path.ts";
+export * from "./movement.ts";
 export * from "./protocol.ts";

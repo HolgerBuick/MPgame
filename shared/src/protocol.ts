@@ -18,6 +18,7 @@ export interface PlayerState {
   tractor?: boolean; // drives a tractor
   trailer?: boolean; // …with the trailer behind it
   flying?: boolean; // in a plane
+  landing?: boolean; // the plane is coming down (LAND_MS), then the pilot gets out
   level?: number; // experience level
   look?: number; // chosen shirt and hat colour (lookCode; missing: from the id)
 }
@@ -32,7 +33,8 @@ export interface WorldInfo {
 
 // ---- Client -> server (WebSocket) ----
 export type ClientMsg =
-  | { t: "input"; dx: number; dy: number } // direction, each -1..1
+  // direction, each -1..1; ct: the client's clock (ms) when it was sent, echoed back in "state" (see there)
+  | { t: "input"; dx: number; dy: number; ct?: number }
   // walk there (clears waiting actions); with an action: add it to the waiting actions (same tile again: remove it)
   | { t: "goto"; x: number; y: number; action: string | null }
   | { t: "sell"; item: ItemId; n: number }
@@ -110,7 +112,12 @@ export type ServerMsg =
     }
   | { t: "inv"; items: Inventory; stats: Stats }
   | { t: "crop"; i: number; crop: Crop | null }
-  | { t: "state"; tick: number; players: PlayerState[] }
+  /**
+   * Everybody nearby, 20 times a second. For the receiver only: ct = the client clock time whose steering this
+   * position includes (so the client can compare it with its own prediction); auto = the figure moves by itself
+   * (walking a route, landing), not by the stick.
+   */
+  | { t: "state"; tick: number; players: PlayerState[]; ct?: number; auto?: boolean }
   | { t: "tile"; x: number; y: number; tile: number; by: string | null }
   /** the player's waiting actions (tile indices), done one after another */
   | { t: "queue"; tiles: number[] }

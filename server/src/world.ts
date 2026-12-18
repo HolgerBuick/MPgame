@@ -1,19 +1,19 @@
 import type { WebSocket } from "ws";
 import {
-  AREA_ACTIONS, CROPS, INTEREST_RADIUS, TRACTOR_SPEED, MAX_PLAYERS_PER_WORLD, MAX_STACK, PLAYER_SPEED, START_ITEMS,
-  TICK_RATE, TILE, WORLD_H, WORLD_W, actionsAt, canAfford, inReach, isBuilt, isSolid, planRoute, findPath,
-  PLANE_SPEED, capacityOf, fits, loadOf, type FailReason, type Notice, type ActionOption, EMOTES, levelOf,
+  AREA_ACTIONS, CROPS, INTEREST_RADIUS, MAX_PLAYERS_PER_WORLD, MAX_STACK, START_ITEMS, HALF, blockedAt, clearLine,
+  TICK_RATE, TILE, WORLD_H, WORLD_W, actionsAt, canAfford, inReach, isBuilt, isSolid, planRoute, smoothPath, steer,
+  routeSpeed, speedOf, type Point, type Ride, capacityOf, fits, loadOf, type FailReason, type Notice, type ActionOption, EMOTES, levelOf,
   levelReward, type ClientMsg, type Crop, type CropState, type Inventory, type ItemId, type PlayerState,
   type ServerMsg, type Stats, type Tile, plantedAt, eventAt, ITEMS, isLook, toolBonus, hasTool, HOME,
 } from "@mpgame/shared";
 import type { SavedWorld } from "./store.js";
 import type { User } from "./auth.js";
-import { round, HALF, SPAWN } from "./util.js";
+import { round, SPAWN } from "./util.js";
 import { claimDaily, claimGoal, grant, lucky, offerDaily } from "./features/rewards.js";
 import { craft, deliver, fish, orders, reel, stepFishing, trade } from "./features/market.js";
 import { animalCmd, animals, buyAnimal, cook, stepAnimals } from "./features/farm.js";
 import { cargo, cargoAll, drop, spill, spillRoom, store, storeAll } from "./features/storage.js";
-import { board, checkVehicles, drive, fly, getOut, heal, leaveTractor, pushAgainst, ram, unhitch, vehicleList } from "./features/vehicles.js";
+import { board, checkVehicles, drive, fly, getOut, heal, leaveTractor, pushAgainst, ram, stepLanding, unhitch, vehicleList } from "./features/vehicles.js";
 import { flak, shoot } from "./features/combat.js";
 import { albumSeen, ensureTasks, taskProgress } from "./features/daily.js";
 import { contribute, gift, news, project } from "./features/together.js";
@@ -23,11 +23,25 @@ export interface Conn {
   ws: WebSocket;
   x: number;
   y: number;
+  /** the direction steered by hand (stick, finger, keys), each -1..1 */
   dx: number;
   dy: number;
-  /** walking to a tapped spot: tile centres to pass; `act`: do queue[0] on arrival */
+  /** current speed (tiles/s): figures and vehicles speed up and slow down (see shared/src/movement.ts) */
+  vx: number;
+  vy: number;
+  /** the way it last moved (radians, 0 = right): a vehicle is parked pointing that way, one gets out to its left */
+  heading: number;
+  /** walking to a tapped spot: the points to pass (straightened, see smoothPath); `act`: do queue[0] on arrival */
   /** land: land on arrival (flying); then: what to do on arrival (get in, load, store…) */
-  route: { path: Tile[]; idx: number; act: boolean; land?: boolean; then?: () => void } | null;
+  /** toward: the tapped spot (after landing one gets out on that side, e.g. next to the storehouse) */
+  route: { path: Point[]; idx: number; act: boolean; land?: boolean; toward?: Point; then?: () => void } | null;
+  /** the plane is coming down: when it touches down (Date.now() ms), and which side to get out; see stepLanding */
+  landing?: number;
+  landToward?: Point;
+  /** the client's clock (ms) of the last steering input and the tick it started to count in (for "state".ct) */
+  inT?: number;
+  inTick?: number;
+  inNew?: boolean;
   /** waiting actions, done one after another (the first one is being walked to) */
   queue: { x: number; y: number; action: string }[];
   /** chosen repeat-mode action (a tractor does it while driving), the last tile worked from, "out of x" told */
@@ -77,19 +91,14 @@ export class World {
   get isFull() { return this.conns.size >= MAX_PLAYERS_PER_WORLD; }
 
   /** Can this player walk on tile i? Their own gates let them through. */
-  private passable(userId: string, i: number, flying = false) {
+  passable(userId: string, i: number, flying = false) {
     if (flying) return true; // over everything
     const tile = this.data.tiles[i];
     return !isSolid(tile) || (tile === TILE.GATE && this.data.builtBy[i] === userId);
   }
 
   blocked(userId: string, x: number, y: number, flying = false): boolean {
-    for (const [cx, cy] of [[x - HALF, y - HALF], [x + HALF, y - HALF], [x - HALF, y + HALF], [x + HALF, y + HALF]]) {
-      const tx = Math.floor(cx), ty = Math.floor(cy);
-      if (tx < 0 || ty < 0 || tx >= WORLD_W || ty >= WORLD_H) return true;
-      if (!this.passable(userId, ty * WORLD_W + tx, flying)) return true;
-    }
-    return false;
+    return blockedAt((i) => this.passable(userId, i, flying), x, y);
   }
 
   join(user: User, ws: WebSocket): boolean {
@@ -100,7 +109,7 @@ export class World {
 
     const saved = this.data.positions[user.id];
     const p = saved && !this.blocked(user.id, saved.x, saved.y) ? saved : SPAWN;
-    this.conns.set(user.id, { user, ws, x: p.x, y: p.y, dx: 0, dy: 0, route: null, queue: [], implement: null, workedFrom: -1, toldFail: false, flying: false, driving: false, hitched: false, ramAt: 0,
+    this.conns.set(user.id, { user, ws, x: p.x, y: p.y, dx: 0, dy: 0, vx: 0, vy: 0, heading: 0, route: null, queue: [], implement: null, workedFrom: -1, toldFail: false, flying: false, driving: false, hitched: false, ramAt: 0,
     });
     if (!this.data.members.includes(user.id)) { this.data.members.push(user.id); this.dirty = true; }
     ensureTasks(this, this.conns.get(user.id)!); // today's tasks, in the welcome's stats
@@ -147,6 +156,7 @@ export class World {
       const dy = Math.max(-1, Math.min(1, Number(msg.dy) || 0));
       const len = Math.hypot(dx, dy) || 1;
       c.dx = dx / Math.max(1, len); c.dy = dy / Math.max(1, len);
+      if (Number.isFinite(msg.ct)) { c.inT = Number(msg.ct); c.inNew = true; }
       if ((c.dx || c.dy) && (c.route || c.queue.length)) { // steering by hand wins
         c.queue = [];
         this.sendQueue(c);
@@ -250,15 +260,31 @@ export class World {
     this.send(c.ws, { t: "inv", items: { ...this.inventory(c.user.id) }, stats: { ...this.stats(c.user.id) } });
   }
   /** Go next to tile (x, y) (onto it: `onto`), then do `then`; right away if already there. */
-  goNear(c: Conn, x: number, y: number, then: () => void, onto = false) {
+  /** `end`: an exact spot to finish on (where a vehicle stands), if it can be reached in a straight line. */
+  goNear(c: Conn, x: number, y: number, then: () => void, onto = false, end?: Point) {
     if (c.flying) return this.fail(c, "flying");
     c.queue = [];
     this.sendQueue(c);
     const path = planRoute(this.data.tiles, { x: Math.floor(c.x), y: Math.floor(c.y) }, x, y, !onto, (i) => this.passable(c.user.id, i));
     if (!path) return this.endRoute(c, "noPath");
-    c.route = { path: [{ x: Math.floor(c.x), y: Math.floor(c.y) }, ...path], idx: 0, act: false, then };
+    this.setRoute(c, path, { then, end });
+  }
+
+  /**
+   * Start going along a path of tiles: from where the figure stands straight to the furthest point it can see
+   * (smoothPath), so it walks in natural lines instead of along the grid. `end`: an exact last point.
+   */
+  setRoute(c: Conn, path: Tile[], opts: { act?: boolean; land?: boolean; toward?: Point; then?: () => void; end?: Point } = {}) {
+    const start = { x: Math.floor(c.x), y: Math.floor(c.y) };
+    const pass = (i: number) => this.passable(c.user.id, i, c.flying);
+    const pts = smoothPath(pass, c, [start, ...path].map((t) => ({ x: t.x + 0.5, y: t.y + 0.5 })));
+    const last = pts[pts.length - 1];
+    if (opts.end && clearLine(pass, last.x, last.y, opts.end.x, opts.end.y)) pts.push({ x: opts.end.x, y: opts.end.y });
+    c.route = { path: pts, idx: 0, act: !!opts.act, land: opts.land, toward: opts.toward, then: opts.then };
     c.dx = c.dy = 0;
   }
+
+  ride(c: Conn): Ride { return { flying: c.flying, tractor: c.driving }; }
 
   nameOf(userId: string | undefined) {
     return (userId && this.conns.get(userId)?.user.name) || "🎯";
@@ -374,6 +400,7 @@ export class World {
 
   // ---- walking to a tapped spot (done here, so network delay can't make the figure overshoot) ----
   private goto(c: Conn, msg: Extract<ClientMsg, { t: "goto" }>) {
+    if (c.landing !== undefined) return; // coming down: first get out
     const x = Math.floor(msg.x), y = Math.floor(msg.y);
     if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H) return;
     let action = typeof msg.action === "string" && msg.action.length < 40 ? msg.action : null;
@@ -397,11 +424,8 @@ export class World {
         }
       }
       const to = spot ?? { x, y };
-      const path = findPath(this.data.tiles, { x: Math.floor(c.x), y: Math.floor(c.y) }, (gx, gy) => gx === to.x && gy === to.y, () => true);
-      if (!path) return this.endRoute(c, "noPath");
       const land = !!spot && this.data.tiles[to.y * WORLD_W + to.x] !== TILE.WATER;
-      c.route = { path: [{ x: Math.floor(c.x), y: Math.floor(c.y) }, ...path], idx: 0, act: false, land };
-      c.dx = c.dy = 0;
+      this.setRoute(c, [to], { land, toward: { x: x + 0.5, y: y + 0.5 } }); // in the air: one straight line
       return;
     }
     if (!action) { // plain walking: forget waiting actions
@@ -409,8 +433,7 @@ export class World {
       this.sendQueue(c);
       const path = planRoute(this.data.tiles, { x: Math.floor(c.x), y: Math.floor(c.y) }, x, y, false, (i) => this.passable(c.user.id, i, c.flying));
       if (!path) return this.endRoute(c, "noPath");
-      c.route = { path: [{ x: Math.floor(c.x), y: Math.floor(c.y) }, ...path], idx: 0, act: false };
-      c.dx = c.dy = 0;
+      this.setRoute(c, path);
       return;
     }
     // An action joins the waiting list; the same tile again takes it off.
@@ -439,9 +462,7 @@ export class World {
       const start = { x: Math.floor(c.x), y: Math.floor(c.y) };
       const path = planRoute(this.data.tiles, start, q.x, q.y, true, (i) => this.passable(c.user.id, i, c.flying));
       if (!path) { c.queue.shift(); this.send(c.ws, { t: "routeEnd", reason: "noPath" }); continue; }
-      // first go to the centre of the current tile, then from centre to centre
-      c.route = { path: [start, ...path], idx: 0, act: true };
-      c.dx = c.dy = 0;
+      this.setRoute(c, path, { act: true });
     }
     this.sendQueue(c);
   }
@@ -466,24 +487,33 @@ export class World {
     if (reason !== "cancelled") this.next(c);
   }
 
-  /** Moves along the route at walking speed; exact, so it never overshoots a corner. */
+  /**
+   * Moves along the route; exact, so it never overshoots a corner. Speeds up at the start and slows down toward the
+   * end (a plane glides in, a tractor rolls to a stop; on foot it is nearly instant).
+   */
   private walkRoute(c: Conn, dt: number) {
     const r = c.route!;
-    let budget = this.speed(c) * dt;
+    let left = 0;
+    for (let k = r.idx, px = c.x, py = c.y; k < r.path.length; k++) {
+      left += Math.hypot(r.path[k].x - px, r.path[k].y - py);
+      px = r.path[k].x; py = r.path[k].y;
+    }
+    let budget = routeSpeed(Math.hypot(c.vx, c.vy), left, this.ride(c), dt) * dt;
+    const x0 = c.x, y0 = c.y;
     while (budget > 0) {
       const wp = r.path[r.idx];
-      if (!wp) return this.endRoute(c, "arrived");
-      const tx = wp.x + 0.5, ty = wp.y + 0.5;
-      const d = Math.hypot(tx - c.x, ty - c.y);
+      if (!wp) break;
+      const d = Math.hypot(wp.x - c.x, wp.y - c.y);
       const step = Math.min(d, budget);
-      const nx = d > 0 ? c.x + ((tx - c.x) / d) * step : tx, ny = d > 0 ? c.y + ((ty - c.y) / d) * step : ty;
-      if (this.blocked(c.user.id, nx, ny, c.flying)) return this.endRoute(c, "blocked"); // e.g. a fence was put up on the way
+      const nx = d > 0 ? c.x + ((wp.x - c.x) / d) * step : wp.x, ny = d > 0 ? c.y + ((wp.y - c.y) / d) * step : wp.y;
+      if (this.blocked(c.user.id, nx, ny, c.flying)) { c.vx = c.vy = 0; return this.endRoute(c, "blocked"); } // e.g. a fence was put up on the way
       c.x = nx;
       c.y = ny;
       budget -= step;
       if (step === d) r.idx++;
     }
-    if (!r.path[r.idx]) this.endRoute(c, "arrived");
+    c.vx = (c.x - x0) / dt; c.vy = (c.y - y0) / dt; // so taking the stick afterwards goes on smoothly
+    if (!r.path[r.idx]) { c.vx = c.vy = 0; this.endRoute(c, "arrived"); }
   }
 
   /** Crops that turn into a tile when grown (saplings -> trees). Skips tiles someone stands on. */
@@ -499,7 +529,7 @@ export class World {
     }
   }
 
-  speed(c: Conn) { return c.flying ? PLANE_SPEED : this.hasTractor(c) ? TRACTOR_SPEED : PLAYER_SPEED; }
+  speed(c: Conn) { return speedOf(this.ride(c)); }
 
   private step(dt: number) {
     this.tick++;
@@ -508,33 +538,30 @@ export class World {
     stepAnimals(this, dt);
     for (const c of this.conns.values()) {
       if (c.bite) stepFishing(this, c);
-      if (c.route) this.walkRoute(c, dt);
+      const x0 = c.x, y0 = c.y;
+      if (c.landing !== undefined) stepLanding(this, c, dt);
+      else if (c.route) this.walkRoute(c, dt);
       else {
-        const nx = c.x + c.dx * this.speed(c) * dt, ny = c.y + c.dy * this.speed(c) * dt;
-        const bx = this.blocked(c.user.id, nx, c.y, c.flying);
-        if (!bx) c.x = nx; // axis-separated so players slide along walls
-        const by = this.blocked(c.user.id, c.x, ny, c.flying);
-        if (!by) c.y = ny;
-        if (bx || by) pushAgainst(this, c);
-        // Tractor driving straight along a row: keep it in the middle of the row (straight fields).
-        if (this.hasTractor(c) && !c.flying) {
-          const pull = 2.5 * dt;
-          const toward = (v: number) => { const m = Math.floor(v) + 0.5; return Math.abs(m - v) <= pull ? m : v + Math.sign(m - v) * pull; };
-          if (c.dx && !c.dy) { const ny2 = toward(c.y); if (!this.blocked(c.user.id, c.x, ny2)) c.y = ny2; }
-          if (c.dy && !c.dx) { const nx2 = toward(c.x); if (!this.blocked(c.user.id, nx2, c.y)) c.x = nx2; }
-        }
+        // steering by hand: the same step the player's client runs to answer the stick at once
+        if (c.inNew) { c.inNew = false; c.inTick = this.tick - 1; } // the new direction counts from this tick on
+        if (steer(c, c.dx, c.dy, this.ride(c), dt, (i) => this.passable(c.user.id, i, c.flying))) pushAgainst(this, c);
       }
+      if (Math.hypot(c.x - x0, c.y - y0) > 0.001) c.heading = Math.atan2(c.y - y0, c.x - x0);
       drive(this, c);
     }
     // Area of interest: each client only gets players near them.
     const all: PlayerState[] = [...this.conns.values()].map((c) => ({
-      id: c.user.id, name: c.user.name, x: round(c.x), y: round(c.y), ...(c.driving ? { tractor: true } : {}), ...(c.driving && c.hitched ? { trailer: true } : {}), ...(c.flying ? { flying: true } : {}),
+      id: c.user.id, name: c.user.name, x: round(c.x), y: round(c.y), ...(c.driving ? { tractor: true } : {}), ...(c.driving && c.hitched ? { trailer: true } : {}), ...(c.flying ? { flying: true } : {}), ...(c.landing !== undefined ? { landing: true } : {}),
       ...(c.level && c.level > 1 ? { level: c.level } : {}),
       ...(this.data.stats[c.user.id]?.look ? { look: this.data.stats[c.user.id].look } : {}),
     }));
     for (const c of this.conns.values()) {
       const near = all.filter((p) => Math.hypot(p.x - c.x, p.y - c.y) <= INTEREST_RADIUS);
-      this.send(c.ws, { t: "state", tick: this.tick, players: near });
+      // ct: the client clock time whose steering this position includes (one tick = 1000 / TICK_RATE ms)
+      const ct = c.inT !== undefined && c.inTick !== undefined ? Math.round(c.inT + ((this.tick - c.inTick) * 1000) / TICK_RATE) : undefined;
+      this.send(c.ws, {
+        t: "state", tick: this.tick, players: near, ...(ct !== undefined ? { ct } : {}), ...(c.route || c.landing !== undefined ? { auto: true } : {}),
+      });
     }
   }
 
@@ -548,7 +575,7 @@ export class World {
     c.queue = [];
     this.sendQueue(c);
     if (c.route) this.endRoute(c, "cancelled");
-    c.dx = c.dy = 0;
+    c.dx = c.dy = c.vx = c.vy = 0;
     for (let r = 0; r <= 8; r++) {
       for (let y = HOME.y - r; y <= HOME.y + r; y++) for (let x = HOME.x - r; x <= HOME.x + r; x++) {
         if (Math.max(Math.abs(x - HOME.x), Math.abs(y - HOME.y)) !== r || this.blocked(c.user.id, x + 0.5, y + 0.5)) continue;
