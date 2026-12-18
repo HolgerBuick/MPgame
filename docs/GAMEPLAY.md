@@ -39,6 +39,10 @@ Everything is done by tapping, there is no tool to pick:
   market) and a button: "🏚 All into the storehouse" (nearest own storehouse, `storeAll`) or "🎒 Open backpack". Tapping my storehouse: 📥 store everything (backpack + my loaded vehicles
   within 3 tiles, `storeAll`) or open it to take things out. Bottom bar: 🎒 Backpack (also lists where my vehicles
   stand) · 🏪 Market · 🏚 Store. The top button is the vehicle action of the moment (get off / land / take off).
+- **Taken down by mistake:** every "remove" is noted (`noteRemoved` in `server/src/features/storage.ts`: the tile, its
+  owner, a beehive's honey, what it gave back); removals without a pause of `UNDO_MS` count as one row. The `removed`
+  message shows one toast ("🔨 3 taken down: +3 🪵 · ↩ Undo"); `unremove` puts back, newest first, every piece whose
+  spot is still as it was left and nobody stands on, as long as the materials are still in the backpack.
 - **Whose is what:** a world keeps its members' names (`names` in the save, filled on joining, removed with the
   account); the welcome sends `owners` (name and look of every builder), so "not yours" names the builder even while
   they are away. With more than one builder on an island, built things get a thin edge in their builder's shirt colour

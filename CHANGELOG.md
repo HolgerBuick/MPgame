@@ -2,6 +2,11 @@
 
 Neueste Änderungen oben. Technische Einzelheiten stehen in den Commit-Nachrichten.
 
+## 2026-12-18 (13) – Abbauen rückgängig machen ↩
+- Wer etwas abbaut, sieht jetzt kurz, was zurückkam, mit dem Knopf **„↩ Rückgängig“** (30 Sekunden lang). Er stellt
+  alles wieder hin, was man gerade abgebaut hat – auch eine ganze Zaunreihe, die man mit dem Finger überwischt hat,
+  und einen Bienenstock samt dem Honig, der schon halb fertig war. Das Material geht dafür wieder aus dem Rucksack.
+
 ## 2026-12-18 (12) – Abzeichen und „Diese Woche“ 🏅🏆
 - **Zwölf Abzeichen** im ☰-Menü: Ernte, Holz, Gestein, Angeln, Kochen, Aufträge, Bauen, Tiere, Gießen, Schenken,
   Glück und Fliegen. Jedes hat drei Stufen – 🥉 Bronze, 🥈 Silber, 🥇 Gold – und jede Stufe bringt einmal Münzen

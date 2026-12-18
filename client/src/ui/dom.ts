@@ -32,4 +32,5 @@ export function toastAction(text: string, label: string, onTap: () => void, ms =
   box.append(d);
   while (box.children.length > 3) box.firstElementChild!.remove();
   setTimeout(() => { d.style.opacity = "0"; setTimeout(() => d.remove(), 400); }, ms);
+  return d;
 }

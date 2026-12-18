@@ -61,6 +61,8 @@ export type ClientMsg =
   | { t: "drop"; item: ItemId; n: number }
   /** take back what was thrown away last (within UNDO_MS) */
   | { t: "undrop" }
+  /** put back what I took down last (within UNDO_MS), giving the materials back */
+  | { t: "unremove" }
   // fire a rocket at another player's plane
   | { t: "shoot"; at: string }
   /** hand in a market order (standing at the market) */
@@ -137,6 +139,8 @@ export type ServerMsg =
   | { t: "vehicles"; list: ParkedVehicle[] }
   /** things moved for me: into a vehicle (the backpack was full), the storehouse, the backpack, or thrown away */
   | { t: "moved"; items: Inventory; into: VehicleKind | "store" | "bag" | "gone" }
+  /** I took something down: n things since the last pause, which gave these materials (can be undone: "unremove") */
+  | { t: "removed"; n: number; gives: Inventory }
   /** a rocket (from a player or an anti-aircraft gun at x, y) flies at a plane; hit or not; down: it crashed */
   | { t: "shot"; x: number; y: number; tx: number; ty: number; at: string; hit: boolean; down: boolean }
   /** the market orders (all of them); done: who just delivered which one */

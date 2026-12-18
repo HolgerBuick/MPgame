@@ -41,6 +41,8 @@ export interface GameHandle {
   drop(item: ItemId, n: number): void;
   /** Takes back what was just thrown away (for a little while). */
   undrop(): void;
+  /** Put back what was taken down last. */
+  unremove(): void;
   /** Height (screen px) covered by menus at the bottom: the figure is kept in view above them. */
   setBottomInset(px: number): void;
   /** Make the camera follow the figure again. */
@@ -165,6 +167,8 @@ interface Callbacks {
   onVehicles(): void;
   /** Things were moved for me (into a vehicle, the storehouse or the backpack). */
   onMoved(items: Inventory, into: VehicleKind | "store" | "bag" | "gone"): void;
+  /** I took something down (n since the last pause, giving these materials back): it can be undone */
+  onRemoved(n: number, gives: Inventory): void;
   /** The market orders changed (done: someone just delivered one). */
   onOrders(list: Order[], done?: { who: string; name: string; order: Order }): void;
   /** Something nice for me (a level, a goal, the daily gift, a lucky find). */
@@ -545,6 +549,8 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
           }
           cb.onVehicles();
         }, INTERP_MS);
+      } else if (m.t === "removed") {
+        cb.onRemoved(m.n, m.gives);
       } else if (m.t === "moved") {
         movedAt = performance.now();
         play(movedSound(m.into));
@@ -1831,6 +1837,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     craft(item) { send({ t: "craft", item }); },
     drop(item, n) { send({ t: "drop", item, n }); },
     undrop() { send({ t: "undrop" }); },
+    unremove() { send({ t: "unremove" }); },
     recenter() { lastTapAt = -1e9; setFollow(true); },
     fly(on) { send({ t: "fly", on }); },
     flying: () => !!players.get(you)?.target.flying,

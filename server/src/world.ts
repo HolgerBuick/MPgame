@@ -13,7 +13,7 @@ import { round, SPAWN } from "./util.js";
 import { claimDaily, claimGoal, grant, lucky, offerDaily, payBadges } from "./features/rewards.js";
 import { craft, deliver, fish, orders, reel, stepFishing, trade } from "./features/market.js";
 import { animalCmd, animals, buyAnimal, cook, stepAnimals } from "./features/farm.js";
-import { cargo, cargoAll, drop, spill, spillRoom, store, storeAll, undrop } from "./features/storage.js";
+import { cargo, cargoAll, drop, noteRemoved, spill, spillRoom, store, storeAll, undrop, unremove, type Removed } from "./features/storage.js";
 import { board, checkVehicles, drive, fly, getOut, heal, leaveTractor, pushAgainst, ram, stepLanding, unhitch, vehicleList } from "./features/vehicles.js";
 import { flak, shoot } from "./features/combat.js";
 import { albumSeen, ensureTasks, taskProgress } from "./features/daily.js";
@@ -48,6 +48,8 @@ export interface Conn {
   inNew?: boolean;
   /** what was thrown away last, and when (it can be taken back for UNDO_MS) */
   dropped?: { items: Inventory; at: number };
+  /** what was taken down last (one after another, without a pause of UNDO_MS): it can be put back */
+  removed?: { at: number; list: Removed[] };
   /** waiting actions, done one after another (the first one is being walked to) */
   queue: { x: number; y: number; action: string }[];
   /** chosen repeat-mode action (a tractor does it while driving), the last tile worked from, "out of x" told */
@@ -195,6 +197,8 @@ export class World {
       drop(this, c, msg.item, msg.n);
     } else if (msg.t === "undrop") {
       undrop(this, c);
+    } else if (msg.t === "unremove") {
+      unremove(this, c);
     } else if (msg.t === "shoot") {
       shoot(this, c, msg.at);
     } else if (msg.t === "craft") {
@@ -353,12 +357,12 @@ export class World {
       (x, y) => (inside(x, y) ? (this.data.crops[y * WORLD_W + x] as Crop | undefined) : undefined), x, y);
     return { type: "honey", at: hiveStart(Date.now(), flowers) };
   }
-  private setCrop(i: number, crop: Crop | null) {
+  setCrop(i: number, crop: Crop | null) {
     if (crop) this.data.crops[i] = crop; else delete this.data.crops[i];
     this.dirty = true;
     this.broadcast({ t: "crop", i, crop });
   }
-  private someoneOn(x: number, y: number) {
+  someoneOn(x: number, y: number) {
     for (const o of this.conns.values()) if (Math.abs(o.x - (x + 0.5)) < 0.5 + HALF && Math.abs(o.y - (y + 0.5)) < 0.5 + HALF) return true;
     return false;
   }
@@ -404,6 +408,7 @@ export class World {
     if (opt.tile !== undefined && isSolid(opt.tile) && this.someoneOn(x, y)) return "inTheWay";
     if (opt.id === "fish") return fish(this, c, x, y);
 
+    if (opt.id === "remove") noteRemoved(this, c, i, opt);
     this.take(c, opt.cost);
     this.give(c, opt.gives);
     const better = toolBonus(opt.id, this.inventory(c.user.id)); // a better tool brings a little more

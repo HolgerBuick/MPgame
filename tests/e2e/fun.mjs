@@ -50,10 +50,9 @@ for (const t of water.slice(0, 12)) { send(a, { t: "goto", x: t.x, y: t.y, actio
 for (let k = 0; k < 600 && (a.splash?.length ?? 0) < casts; k++) await sleep(100); await sleep(300);
 ok("splash per cast", (a.splash?.length ?? 0) === casts);
 ok("B sees splashes too", (b.splash?.length ?? 0) === casts);
-console.log("dbg", JSON.stringify(a.fails), JSON.stringify(a.me), JSON.stringify(water.slice(0,4)), a.queue.length);
-const caught = a.splash.filter((s) => s.caught).length; console.log("splash", a.splash.length, casts, JSON.stringify(a.stats), JSON.stringify(a.splash.map(s=>[s.x,s.y,s.caught])));
+const caught = a.splash.filter((s) => s.caught).length;
 ok(`some catches (${caught}/${casts})`, caught > 0);
-ok("fish stat counts fish", (a.stats.fish ?? 0) === a.splash.filter((s) => s.caught && (s.caught.fish || s.caught.bigFish)).length && a.stats.cast === casts);
+ok("fish stat counts fish", (a.stats.fish ?? 0) === a.splash.filter((s) => s.caught && (s.caught.fish || s.caught.bigFish || s.caught.nightFish)).length && a.stats.cast === casts);
 // same tile again right away: nothing bites
 const before = a.splash.length;
 send(a, { t: "goto", x: water[11].x, y: water[11].y, action: "fish" }); for (let k = 0; k < 400 && a.splash.length === before; k++) await sleep(100);

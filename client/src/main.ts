@@ -69,6 +69,9 @@ export async function showLobby(message = "") {
   }
 }
 
+/** The "taken down – undo" toast showing now (replaced by the next one). */
+let removedToast: HTMLElement | null = null;
+
 export function play(code: string) {
   code = code.trim().toUpperCase();
   if (!code) return;
@@ -145,6 +148,11 @@ export function play(code: string) {
       setOrders(list);
       if (done) toast(done.who === account?.id ? t("youDelivered", done.order.reward) : t("orderDone", done.name, `${done.order.n} ${ITEMS[done.order.item].icon}`, done.order.reward));
       if (sheet === "market") renderSheet();
+    },
+    onRemoved: (n, gives) => {
+      // one toast for a whole row taken down: the newest replaces the one before
+      removedToast?.remove();
+      removedToast = toastAction(n > 1 ? t("removedN", n, list(gives)) : t("removed1", list(gives)), t("undo"), () => game?.unremove(), 8000);
     },
     onMoved: (items, into) => {
       const where = into === "store" ? "🏚" : into === "bag" ? "🎒" : into === "gone" ? "🗑" : ITEMS[into].icon;

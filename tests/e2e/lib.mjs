@@ -90,6 +90,7 @@ export async function join(token, code) {
     if (m.t === "news") (st.news ??= []).push(m);
     if (m.t === "project") st.project = m.project;
     if (m.t === "ranks") st.ranks = m;
+    if (m.t === "removed") st.removed = m;
     if (m.t === "state") st.me = m.players.find((p) => p.id === st.you) ?? st.me;
   });
   await new Promise((r) => ws.on("open", r));

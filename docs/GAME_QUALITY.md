@@ -271,9 +271,9 @@ sichert regelmäßig.
 (z. B. eingeschlossen hinter eigenem Zaun ohne Tor), Rückgängig für Missgeschicke.
 
 **Aufgaben:**
-- [ ] „Rückgängig“ für das zuletzt Abgerissene/Weggeworfene (ein paar Sekunden lang, als Knopf im Toast).
-      *Teil erledigt:* Weggeworfenes – ohne Rückfrage, dafür 30 s lang „↩ Rückgängig“ im Toast (`undrop`).
-      Abgerissenes gibt ohnehin alles zurück.
+- [x] „Rückgängig“ für das zuletzt Abgerissene/Weggeworfene (ein paar Sekunden lang, als Knopf im Toast).
+      *Erledigt:* Weggeworfenes – ohne Rückfrage, dafür 30 s lang „↩ Rückgängig“ im Toast (`undrop`).
+      Abgebautes ebenso, auch eine ganze gewischte Reihe und ein Bienenstock samt Honig (`unremove`).
 - [x] Sackgassen-Prüfung: Spieler steckt fest → „🏠 Nach Hause“ im Menü teleportiert zum Start.
       *Erledigt:* „🏠 Zurück zum Start“ im ☰-Menü (`home` in `server/src/world.ts`).
 - [x] Inselgenerator: vom Startplatz muss ein freier Weg zum Ufer führen (ein Test fand Inseln, auf denen Bäume
