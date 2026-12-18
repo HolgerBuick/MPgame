@@ -231,6 +231,8 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   let predicting = false;
   const pred = { x: 0, y: 0, vx: 0, vy: 0 };
   let predHist: { t: number; x: number; y: number }[] = [];
+  /** since when my predicted figure stands still without steering (then the server's position takes over again) */
+  let stillSince: number | null = null;
   /** vehicles as last seen standing (also after someone got in): to get in pointing the way it stood */
   const lastParked = new Map<string, ParkedVehicle>();
   /** Tile the figure is walking to (the server does the walking); shown as a marker. */
@@ -1265,6 +1267,9 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       steer(pred, d.x, d.y, { flying: !!me.target.flying, tractor: !!me.target.tractor }, dt, canWalk);
       predHist.push({ t: now, x: pred.x, y: pred.y });
       while (predHist.length > 2 && predHist[0].t < now - 2000) predHist.shift();
+      // let go and standing: the server's position takes over again (softly), so nothing can stay off
+      if (this.steering() || pred.vx || pred.vy) stillSince = null;
+      else if ((stillSince ??= now) < now - 400) predicting = false;
     }
 
     /**
@@ -1274,9 +1279,16 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
      */
     reconcile(server: PlayerState, ct: number) {
       const k = predHist.findIndex((h) => h.t >= ct);
-      if (k <= 0) return; // too old or too new: nothing to compare with
-      const a = predHist[k - 1], b = predHist[k], f = (ct - a.t) / Math.max(1, b.t - a.t);
-      const ex = server.x - (a.x + (b.x - a.x) * f), ey = server.y - (a.y + (b.y - a.y) * f);
+      if (k === 0 || !predHist.length) return; // older than what is remembered: nothing to compare with
+      let px: number, py: number;
+      if (k < 0) { // newer than the last frame (a slow phone draws seldom): from there on at the current speed
+        const last = predHist[predHist.length - 1], ahead = Math.min(0.25, (ct - last.t) / 1000);
+        px = last.x + pred.vx * ahead; py = last.y + pred.vy * ahead;
+      } else {
+        const a = predHist[k - 1], b = predHist[k], f = (ct - a.t) / Math.max(1, b.t - a.t);
+        px = a.x + (b.x - a.x) * f; py = a.y + (b.y - a.y) * f;
+      }
+      const ex = server.x - px, ey = server.y - py;
       const err = Math.hypot(ex, ey);
       if (err < 0.02) return;
       const part = err > 2 ? 1 : 0.25;

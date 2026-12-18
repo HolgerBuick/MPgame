@@ -94,6 +94,14 @@ await p.keyboard.up("ArrowLeft");
 await sleep(700);
 const d2 = await p.evaluate(() => window.__drawn()), s2 = await p.evaluate(() => window.__me());
 ok(`after letting go the drawn figure stands where the server has it (${d2.x.toFixed(2)} / ${s2.x.toFixed(2)})`, Math.hypot(d2.x - s2.x, d2.y - s2.y) < 0.1 && d0.x - d2.x > 2);
+// the same on a slow phone (the CPU slowed down 6×, few frames a second)
+const cdp = await ctx.newCDPSession(p);
+await cdp.send("Emulation.setCPUThrottlingRate", { rate: 6 });
+await p.keyboard.down("ArrowUp"); await sleep(900); await p.keyboard.up("ArrowUp");
+await sleep(1000);
+const d3 = await p.evaluate(() => window.__drawn()), s3 = await p.evaluate(() => window.__me());
+ok(`slow phone: after letting go it stands where the server has it (${d3.y.toFixed(2)} / ${s3.y.toFixed(2)})`, Math.hypot(d3.x - s3.x, d3.y - s3.y) < 0.1 && d2.y - d3.y > 1);
+await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
 b = await join(tb, w.code);
 send(b, { t: "drive", on: true }); await sleep(400);
 send(b, { t: "hitch", on: true }); await sleep(300);
