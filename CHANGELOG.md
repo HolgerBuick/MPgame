@@ -8,6 +8,7 @@ Neueste Änderungen oben. Technische Einzelheiten stehen in den Commit-Nachricht
 - **Wer hat was gebaut?** Sobald mehrere auf einer Insel bauen, hat alles Gebaute einen feinen Rand in der Farbe des
   Erbauers (seine Hemdfarbe). Fremdes ist etwas deutlicher umrandet als Eigenes.
 - Statt „Das hat jemand anderes gebaut“ steht jetzt der Name da – auch wenn der andere gerade nicht spielt.
+- **Fremde Tore** haben jetzt neben dem roten Knauf ein kleines 🔒 Schloss – auch ohne Farben erkennbar.
 
 ## 2026-12-18 (9) – Voller Rucksack verständlich
 - **„Kein Platz mehr im Rucksack“** sagt jetzt, wie voll er ist und was genau hilft: Auf dem Traktor ohne Anhänger

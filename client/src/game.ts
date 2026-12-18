@@ -1104,10 +1104,17 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       const g = this.cropsG;
       g.clear();
       this.drawOwners(g);
-      // gates: a green knob on mine (I can go through), a red one on other players' gates
+      // gates: a green knob on mine (I can go through), a red one and a little padlock on other players' gates
+      // (the lock says it without colour, too)
       for (const [i, by] of builtBy) {
         if (tiles[i] !== TILE.GATE) continue;
-        g.fillStyle(by === you ? 0x3fd65a : 0xe04848).fillCircle((i % WORLD_W) * T + 20, Math.floor(i / WORLD_W) * T + 17, 2.5);
+        const gx = (i % WORLD_W) * T, gy = Math.floor(i / WORLD_W) * T;
+        g.fillStyle(by === you ? 0x3fd65a : 0xe04848).fillCircle(gx + 20, gy + 17, 2.5);
+        if (by !== you) {
+          g.lineStyle(1.5, 0x2b2b2b).strokeCircle(gx + 16, gy + 22, 2.2); // shackle (its lower half hides behind the body)
+          g.fillStyle(0xd9b44a).fillRect(gx + 13, gy + 22, 6, 5);
+          g.fillStyle(0x2b2b2b).fillRect(gx + 15.5, gy + 23.5, 1, 2); // keyhole
+        }
       }
       // rammed wooden buildings: cracks, more with every hit
       for (const [i, hits] of damage) {

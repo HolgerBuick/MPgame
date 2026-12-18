@@ -235,7 +235,9 @@ und nichts schnelle Reaktionen verlangt.
 - [ ] Schriftgröße im Menü einstellbar (klein/mittel/groß); alle Tippflächen mindestens 44 px.
       *Teil erledigt:* „🔠 Schriftgröße: normal/groß“ im ☰-Menü vergrößert die ganze Bedienung (`ui/comfort.ts`).
 - [x] „Weniger Bewegung“ (Konfetti, Wackeln aus) – auch automatisch bei `prefers-reduced-motion`.
-- [ ] Zustände nicht nur über Farbe zeigen (z. B. reif = Glitzern *und* Symbol).
+- [x] Zustände nicht nur über Farbe zeigen (z. B. reif = Glitzern *und* Symbol).
+      *Erledigt:* Reifes funkelt (Form und Bewegung), Tiere tragen Symbole; fremde Tore haben zum roten Knauf ein
+      kleines Schloss.
 
 ## 15. Leistung und Verlässlichkeit
 
@@ -310,4 +312,4 @@ Jede Runde ist ein Prompt groß und für sich spielbar. Am meisten Wirkung für 
     langsamen Handys (15), Admin-Bereich wieder erreichbar.
 11. ✅ **Runde 11 – Klarheit:** voller Rucksack erklärt sich mit „Alles ins Lagerhaus“ (16), „Was ist das?“ per
     Finger halten und Ränder in der Farbe des Erbauers (5), Namen statt „jemand anderes“.
-12. **Laufend:** Feinschliff (16), Zustände nicht nur über Farbe (14), Push (12).
+12. **Laufend:** Feinschliff (16), Push (12).

@@ -18,7 +18,7 @@ editSave(w.id, (save) => {
     const i = y * W + x;
     if (save.tiles[i] !== 13) { save.tiles[i] = 0; delete save.crops[i]; delete save.builtBy[i]; }
   }
-  for (const x of [30, 31, 32]) { save.tiles[50 * W + x] = 6; save.builtBy[50 * W + x] = idb; } // Ben's fence
+  for (const x of [30, 31, 32]) { save.tiles[50 * W + x] = x === 32 ? 10 : 6; save.builtBy[50 * W + x] = idb; } // Ben's fence and gate
   for (const x of [30, 31, 32]) { save.tiles[52 * W + x] = 9; save.builtBy[52 * W + x] = ida; } // Anna's path
   save.tiles[47 * W + 33] = 4; // a tree
   save.positions[ida] = { x: 31.5, y: 48.5 };
