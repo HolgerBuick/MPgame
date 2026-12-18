@@ -6,7 +6,7 @@ import {
   actionsAt, canAfford, capacityOf, findPath, fits, loadOf, makeOrder, planRoute, rollCatch, takesRoom, type ItemId,
   CROPS, FIRST_CROP_MS, nextStreak, plantedAt, ALBUM, TASKS, TASKS_PER_DAY, pickTasks, wantedItems, sellPrice, eventAt,
   EVENT_SLOT_MS, endlessGoal, XP, PROJECT_STAGES, projectMissing, projectShare, giftable, lookCode, isLook, SHIRT_COUNT,
-  HAT_COUNT, DECO_BUILDS, TILES, SEASONS, SEASON_CROP, seasonAt, seasonEnds, isNight, DAY_MS,
+  HAT_COUNT, DECO_BUILDS, TILES, watered, thirsty, WATER_SAVE, SEASONS, SEASON_CROP, seasonAt, seasonEnds, isNight, DAY_MS,
 } from "@mpgame/shared";
 import { generateWorld } from "../server/src/worldgen.ts";
 
@@ -51,9 +51,14 @@ test("tiles offer the right actions", () => {
   assert.ok(actionsAt(TILE.WATER, undefined, 0, (dx) => (dx === 1 ? TILE.SAND : TILE.WATER)).some((o) => o.id === "build:bridge"));
 });
 
-test("crops: nothing to do while growing, harvest when ripe", () => {
+test("crops: only watering while growing (once), harvest when ripe", () => {
   const crop = { type: "wheat" as const, at: 0 };
-  assert.deepEqual(actionsAt(TILE.SOIL, crop, 1000), []);
+  assert.deepEqual(actionsAt(TILE.SOIL, crop, 1000).map((o) => [o.id, o.needs]), [["water", "can"]]);
+  const wet = watered(crop);
+  assert.ok(wet.wet && wet.at === -Math.round(WATER_SAVE * CROPS.wheat.growMs), "ripe a quarter sooner");
+  assert.deepEqual(actionsAt(TILE.SOIL, wet, 1000), [], "watered once is enough");
+  assert.equal(actionsAt(TILE.SOIL, wet, CROPS.wheat.growMs * (1 - WATER_SAVE) + 1)[0]?.id, "harvest");
+  assert.ok(!thirsty({ type: "tree", at: 0 }, 1000), "saplings need no can");
   const ripe = actionsAt(TILE.SOIL, crop, 10 * 60_000);
   assert.equal(ripe[0]?.id, "harvest");
   assert.ok((ripe[0].gives.seeds ?? 0) >= 1, "one seed always comes back");

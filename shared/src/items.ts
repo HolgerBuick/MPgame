@@ -7,7 +7,7 @@ export type ItemId =
   | "gold" | "tractor" | "plane" | "trailer" | "rocket" | "rod" | "fish" | "bigFish"
   | "egg" | "wool" | "milk" | "bread" | "soup" | "cheese" | "cake"
   | "axe" | "pickaxe" | "fineRod" | "sandwich" | "feast"
-  | "seasonSeeds" | "strawberry" | "sunflower" | "corn" | "cabbage" | "nightFish";
+  | "seasonSeeds" | "strawberry" | "sunflower" | "corn" | "cabbage" | "nightFish" | "can";
 /** material: for building · seed: to sow/plant · produce: harvest, to sell · food: cooked · weapon: to shoot at planes */
 export type ItemKind = "money" | "material" | "seed" | "produce" | "food" | "tool" | "weapon";
 export interface ItemDef { icon: string; kind: ItemKind; sell?: number; buy?: number }
@@ -42,6 +42,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   axe: { icon: "🪓", kind: "tool", buy: 40, sell: 15 },
   pickaxe: { icon: "⛏️", kind: "tool", buy: 60, sell: 20 },
   fineRod: { icon: "🪝", kind: "tool", buy: 120, sell: 40 },
+  can: { icon: "🪣", kind: "tool", buy: 20, sell: 8 }, // watering can: growing crops are ripe sooner
   wheat: { icon: "🌾", kind: "produce", sell: 2 },
   carrot: { icon: "🥕", kind: "produce", sell: 6 },
   pumpkin: { icon: "🎃", kind: "produce", sell: 20 },
@@ -65,9 +66,10 @@ export const CRAFTS: Partial<Record<ItemId, Inventory>> = {
   axe: { wood: 4, iron: 2 },
   pickaxe: { wood: 4, iron: 4 },
   fineRod: { wood: 3, iron: 3, gold: 1 },
+  can: { iron: 2 },
 };
 /** The better tools, in the order the workshop shows them. */
-export const TOOLS: ItemId[] = ["rod", "axe", "pickaxe", "fineRod"];
+export const TOOLS: ItemId[] = ["rod", "can", "axe", "pickaxe", "fineRod"];
 /** Flying: fast, over water, fences and everything; you can't work while flying and only land where you can stand. */
 export const PLANE_SPEED = 12;
 /** Hits a plane takes before it crashes (it heals one a minute); how far rockets reach; the anti-aircraft gun. */
@@ -108,7 +110,7 @@ export const RAM_EVERY_MS = 700;
 export const HEAL_EVERY_MS = 60_000;
 /** With a tractor the figure drives faster, and these actions are done on every matching tile around it at once. */
 export const TRACTOR_SPEED = 7;
-export const AREA_ACTIONS = new Set(["harvest", "sow:wheat", "sow:carrot", "sow:pumpkin", "sow:season"]);
+export const AREA_ACTIONS = new Set(["harvest", "sow:wheat", "sow:carrot", "sow:pumpkin", "sow:season", "water"]);
 /**
  * Driving a tractor: ripe crops in the 3×3 around it are always harvested; with a repeat-mode action chosen,
  * AREA_ACTIONS are done in the 3×3 around it and these on the tile under it.

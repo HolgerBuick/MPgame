@@ -25,7 +25,9 @@ Lager und Markt werden mit der Zeit lang, und es gibt wenig *Entscheidungen* in 
 - [x] Marktpreise schwanken leicht pro Tag (gleich für alle, aus dem Datum berechnet wie das Wetter) und der Markt
       zeigt „heute gefragt: 🥕 +30 %“ – gibt eine echte Entscheidung, was man anbaut (`shared/src/market.ts`).
       *Erledigt:* zwei Waren pro Tag bringen +50 % (`wantedItems`, `sellPrice` in `shared/src/daily.ts`).
-- [ ] Gießen oder Dünger als optionale Beschleunigung (Regen gießt von allein) – macht Wetter bedeutsam.
+- [x] Gießen oder Dünger als optionale Beschleunigung (Regen gießt von allein) – macht Wetter bedeutsam.
+      *Erledigt:* 🪣 Gießkanne (Markt/Werkstatt): ein wachsendes Beet antippen → ein Viertel schneller reif, einmal
+      pro Pflanze; Regen gießt alle Beete von selbst (`watered`, `thirsty` in `farming.ts`, `rainWaters` im Server).
 
 ## 2. Sofortiges, saftiges Feedback („Game Feel“)
 
@@ -243,7 +245,8 @@ sichert regelmäßig.
       *Erledigt:* laufender Balken und ein Tipp (ab dem zweiten Besuch, in der eigenen Sprache; `index.html`).
 - [x] Phaser in eigenes Bündel aufteilen, damit Updates schneller laden (Vite `manualChunks`).
       *Erledigt:* Spielcode 180 kB statt 1,6 MB nach einem Update.
-- [ ] Bildrate auf schwachen Handys messen (e2e-Test misst schon Frames) und Teilcheneffekte dann drosseln.
+- [x] Bildrate auf schwachen Handys messen (e2e-Test misst schon Frames) und Teilcheneffekte dann drosseln.
+      *Erledigt:* `ambient.ts` misst die Bildzeit und zeichnet bei Ruckeln weniger Glitzer, Schmetterlinge und Tropfen.
 - [x] Verbindungsabbruch sichtbar und freundlich behandeln („Verbinde neu …“), ohne dass Eingaben verloren gehen.
       *Erledigt:* Bricht die Verbindung ab (z. B. Server-Neustart beim Update), zeigt das Spiel „📡 verbinde neu …“
       und macht bis zu 90 s lang weiter, ohne Umweg über die Lobby (`connect` in `game.ts`). Eingaben in der Lücke
@@ -271,8 +274,10 @@ sichert regelmäßig.
 **Worum es geht:** Gute Spiele werden durch Beobachten besser: Wo hören Spieler auf? Welches Ziel bleibt liegen?
 
 **Aufgaben:**
-- [ ] Anonyme Zähler auf dem Server (wie viele Spieler erreichen Ziel 1, 5, 10 …; wie lange dauert Stufe 2) – nur
+- [x] Anonyme Zähler auf dem Server (wie viele Spieler erreichen Ziel 1, 5, 10 …; wie lange dauert Stufe 2) – nur
       Summen, keine Personen; sichtbar im Admin-Bereich.
+      *Erledigt:* Admin → „📊 Zahlen“: Spieler aktiv heute/Woche, Inseln nach Zielen und Stufen, wo sie stehen
+      bleiben, Summen (`server/src/numbers.ts`, aus den Spielständen berechnet, nichts gespeichert).
 - [x] Im Menü ein Knopf „💬 Idee oder Fehler melden“ (führt zur GitHub-Issue-Seite oder speichert eine kurze Nachricht).
       *Erledigt:* speichert die Nachricht auf dem Server; Admins lesen sie unter „💬 Meldungen“.
 
@@ -297,4 +302,6 @@ Jede Runde ist ein Prompt groß und für sich spielbar. Am meisten Wirkung für 
    Herbstlaub, Nachtfisch, Prachtfrucht (6, 7).
 9. ✅ **Runde 9 – Komfort:** Ladebildschirm mit Tipp, Rückgängig beim Wegwerfen, Karten-Punkte, Fehler und Ideen
    an den Server, größere Schrift (13, 14, 15, 16, 17).
-10. **Laufend:** Leistung (15), Feinschliff (16), Messen (17), „Was ist das?“ (5), Push (12).
+10. ✅ **Runde 10 – Pflege und Messen:** Gießkanne und Regen gießt (1), Admin-Zahlen (17), weniger Effekte auf
+    langsamen Handys (15), Admin-Bereich wieder erreichbar.
+11. **Laufend:** Feinschliff (16), „Was ist das?“ (5), eigene Sachen markieren (5), Push (12).

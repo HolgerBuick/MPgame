@@ -22,7 +22,7 @@ export interface SavedWorld {
   h: number;
   tiles: number[];
   /** growing crops by tile index */
-  crops: Record<string, { type: string; at: number }>;
+  crops: Record<string, { type: string; at: number; wet?: boolean }>;
   /** items per user id (each world has its own inventories) */
   inventories: Record<string, Record<string, number>>;
   /** progress counters per user id (for goals) */

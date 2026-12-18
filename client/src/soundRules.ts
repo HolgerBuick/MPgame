@@ -14,7 +14,8 @@ export function tileSound(before: number, after: number, by: string | null | und
 }
 
 /** Something was planted on a tile near me (a crop appeared where there was none). */
-export function cropSound(had: boolean, has: boolean): Sfx | null {
+export function cropSound(had: boolean, has: boolean, watered = false): Sfx | null {
+  if (watered) return "splash"; // a watering can (the rain waters quietly)
   return !had && has ? "sow" : null;
 }
 

@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import {
-  CROPS, ITEMS, RAM_HP, REACH, TAP_ACTIONS, TILE, TILES, WORLD_H, WORLD_W, actionsAt, canAfford, isSolid, steer, LAND_MS, TICK_RATE,
+  CROPS, ITEMS, RAM_HP, REACH, TAP_ACTIONS, hasTool, isRaining, TILE, TILES, WORLD_H, WORLD_W, actionsAt, canAfford, isSolid, steer, LAND_MS, TICK_RATE,
   type ActionOption, type Notice, type Order, type Animal, type AnimalKind, type RecipeId, ANIMALS, type ParkedVehicle, type VehicleKind, type ClientMsg, type Crop, type Inventory, type ItemId, type PlayerState, type ServerMsg, type Stats, type Project,
 } from "@mpgame/shared";
 import { Ambient, darkness, dayTime } from "./ambient";
@@ -309,6 +309,8 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       // for automated UI tests: where a world point is on screen
       (window as unknown as { __me: unknown }).__me = () => { const e = players.get(you); return e && { x: e.target.x, y: e.target.y, facing: e.facing, frame: e.sprite.frame.name, heading: e.heading, alt: e.alt }; };
       // where my figure is drawn (tiles), and whether that is my own prediction (test hook)
+      // the crop on a tile, as this client knows it (test hook)
+      (window as unknown as { __crop: unknown }).__crop = (x: number, y: number) => crops.get(y * WORLD_W + x);
       (window as unknown as { __drawn: unknown }).__drawn = () => { const e = players.get(you); return e && { x: e.dx, y: e.dy, predicting, heading: e.heading }; };
       (window as unknown as { __toScreen: unknown }).__toScreen = (wx: number, wy: number) => { const c = this.cameras.main; return { x: (wx - c.worldView.x) * c.zoom, y: (wy - c.worldView.y) * c.zoom }; };
       scene = this;
@@ -440,7 +442,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         lanterns = new Set(tiles.flatMap((v, i) => (v === TILE.LANTERN ? [i] : [])));
         timeOffset = m.now - Date.now();
         crops.clear();
-        for (const c of m.crops) crops.set(c.i, { type: c.type, at: c.at });
+        for (const c of m.crops) crops.set(c.i, { type: c.type, at: c.at, ...(c.wet ? { wet: true } : {}) });
         builtBy.clear();
         for (const [i, by] of Object.entries(m.builtBy ?? {})) builtBy.set(Number(i), by);
         damage.clear();
@@ -484,7 +486,11 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         lastInv = m.items;
         cb.onInv(m.items, m.stats);
       } else if (m.t === "crop") {
-        if (this.nearMe(m.i)) { const s = cropSound(crops.has(m.i), !!m.crop); if (s) play(s); }
+        if (this.nearMe(m.i)) {
+          const watered = !!m.crop?.wet && crops.has(m.i) && !crops.get(m.i)!.wet && !isRaining(serverNow());
+          const s = cropSound(crops.has(m.i), !!m.crop, watered);
+          if (s) play(s);
+        }
         if (m.crop) crops.set(m.i, m.crop); else crops.delete(m.i);
         nextCropDraw = 0;
         if (selected && selected.y * WORLD_W + selected.x === m.i) select(selected.x, selected.y);
@@ -1068,6 +1074,10 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
           continue;
         }
         if (p < 1) {
+          if (c.wet) { // watered: darker, damp soil with a few drops
+            g.fillStyle(0x2a1a0e, 0.35).fillRect(px + 2, py + 2, T - 4, T - 4);
+            g.fillStyle(0x8fd0ff, 0.9).fillCircle(px + 6, py + 7, 1.5).fillCircle(px + 26, py + 10, 1.5).fillCircle(px + 8, py + 24, 1.2);
+          }
           // growing: 4 visible stages (seed, sprout, young plant, almost ripe), plus a progress bar
           drawStage(g, c.type, Math.floor(p * 4), cx, py);
           g.fillStyle(0x000000, 0.45).fillRect(px + 4, py + 28, T - 8, 3);
@@ -1558,8 +1568,11 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     if (queued.has(i)) { send({ t: "goto", x, y, action: direct?.id ?? "-" }); return; } // take it back
     if (direct) { deselect(); walk(x, y, direct.id); return; }
     if (crop) {
+      // growing and not yet watered: with a watering can, a tap waters it (ripe a quarter sooner)
+      if (all.some((o) => o.id === "water") && lastInv && hasTool(lastInv, "can")) { deselect(); walk(x, y, "water"); return; }
       const left = Math.max(1, Math.ceil((CROPS[crop.type].growMs - (serverNow() - crop.at)) / 1000));
-      cb.onToast(t("growing", cropName(crop.type), left >= 90 ? `${Math.round(left / 60)} min` : `${left} s`));
+      const hint = all.some((o) => o.id === "water") ? ` · ${t("canHint")}` : crop.wet ? " 💧" : "";
+      cb.onToast(t("growing", cropName(crop.type), left >= 90 ? `${Math.round(left / 60)} min` : `${left} s`) + hint);
       deselect();
       if (canWalk(i)) walk(x, y, null); // fields can be walked on (also out of the middle of a big field)
       return;

@@ -15,7 +15,7 @@ export function isRaining(now: number): boolean {
 // ---- Experience and levels: everything you do counts (from the stats every player has) ----
 /** Experience per counted action (stats keys; "build:" and "sow:" count for every kind). */
 export const XP: Record<string, number> = {
-  chop: 2, mine: 2, mineOre: 3, mineGold: 6, harvest: 3, till: 1, plantTree: 2, "sow:": 1, "build:": 2,
+  chop: 2, mine: 2, mineOre: 3, mineGold: 6, harvest: 3, till: 1, plantTree: 2, "sow:": 1, water: 1, "build:": 2,
   fish: 4, order: 30, cook: 6, collect: 3, feed: 1,
 };
 export function xpOf(stats: Record<string, number>): number {

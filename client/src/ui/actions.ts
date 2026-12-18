@@ -19,6 +19,7 @@ let decoFor: Selection | null = null;
 export function actionIcon(o: ActionOption): string {
   const sow: Record<string, string> = { "sow:wheat": "🌾", "sow:carrot": "🥕", "sow:pumpkin": "🎃" };
   if (sow[o.id]) return sow[o.id];
+  if (o.id === "water") return "💧";
   if (o.id === "sow:season") return ITEMS[SEASON_CROP[seasonAt(game?.now() ?? Date.now())]].icon; // what it grows into
   if (o.id === "plantTree") return "🌳";
   if (o.id === "fish") return "🎣";

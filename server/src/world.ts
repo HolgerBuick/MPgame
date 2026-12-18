@@ -5,6 +5,7 @@ import {
   routeSpeed, speedOf, type Point, type Ride, capacityOf, fits, loadOf, type FailReason, type Notice, type ActionOption, EMOTES, levelOf,
   levelReward, type ClientMsg, type Crop, type CropState, type Inventory, type ItemId, type PlayerState,
   type ServerMsg, type Stats, type Tile, plantedAt, eventAt, ITEMS, PRIZE_CHANCE, PRIZE_EXTRA, isLook, toolBonus, hasTool, HOME,
+  isRaining, thirsty, watered,
 } from "@mpgame/shared";
 import type { SavedWorld } from "./store.js";
 import type { User } from "./auth.js";
@@ -370,7 +371,7 @@ export class World {
     const owner = this.data.builtBy[i];
     if (owner && owner !== c.user.id) return "notYours"; // only the builder may change what they built
     if (!canAfford(this.inventory(c.user.id), opt.cost)) return "cantAfford";
-    if (opt.needs && !hasTool(this.inventory(c.user.id), opt.needs)) return "needRod";
+    if (opt.needs && !hasTool(this.inventory(c.user.id), opt.needs)) return opt.needs === "can" ? "needCan" : "needRod";
     if (!this.fits(c, opt.gives, opt.cost) && !spillRoom(this, c, loadOf(opt.gives) - loadOf(opt.cost))) return "full";
     if (opt.tile !== undefined && isSolid(opt.tile) && this.someoneOn(x, y)) return "inTheWay";
     if (opt.id === "fish") return fish(this, c, x, y);
@@ -393,6 +394,7 @@ export class World {
     spill(this, c, opt.gives);
     lucky(this, c, opt.id);
     if (opt.tile !== undefined) this.setTile(i, opt.tile, isBuilt(opt.tile) ? c.user.id : null);
+    if (opt.water) this.setCrop(i, watered(this.data.crops[i] as Crop));
     if (opt.crop !== undefined) {
       this.setCrop(i, opt.crop ? { type: opt.crop, at: plantedAt(opt.crop, Date.now(), this.stats(c.user.id).harvest > 0) } : null);
     }
@@ -542,11 +544,19 @@ export class World {
     }
   }
 
+  /** While it rains, every growing field crop gets watered by itself (the same as a watering can). */
+  private rainWaters() {
+    const now = Date.now();
+    if (!isRaining(now)) return;
+    for (const [key, c] of Object.entries(this.data.crops)) if (thirsty(c as Crop, now)) this.setCrop(Number(key), watered(c as Crop));
+  }
+
   speed(c: Conn) { return speedOf(this.ride(c)); }
 
   private step(dt: number) {
     this.tick++;
     if (this.tick % TICK_RATE === 0) { this.growTrees(); heal(this); }
+    if (this.tick % (TICK_RATE * 5) === 0) this.rainWaters();
     if (this.tick % 5 === 0) flak(this);
     stepAnimals(this, dt);
     for (const c of this.conns.values()) {

@@ -1,6 +1,6 @@
 // The admin area: all worlds and players, and what players and browsers reported.
-import { api, type AdminUser, type AdminWorld, type Report } from "../api";
-import { t } from "../i18n";
+import { api, type AdminUser, type AdminWorld, type Numbers, type Report } from "../api";
+import { GOALS, t } from "../i18n";
 import { $, el } from "./dom";
 import { errText, play, setScreen, showLobby, showPassword } from "../main";
 import { account } from "./state";
@@ -8,7 +8,7 @@ import { when } from "./format";
 import { btn } from "./sheets";
 
 // ---- Admin: all worlds and players ----
-let adminTab: "worlds" | "users" | "reports" = "worlds";
+let adminTab: "worlds" | "users" | "reports" | "numbers" = "worlds";
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 export async function showAdmin(tab = adminTab) {
@@ -17,11 +17,13 @@ export async function showAdmin(tab = adminTab) {
   $("tabWorlds").classList.toggle("on", tab === "worlds");
   $("tabUsers").classList.toggle("on", tab === "users");
   $("tabReports").classList.toggle("on", tab === "reports");
+  $("tabNumbers").classList.toggle("on", tab === "numbers");
   const body = $("adminBody");
   try {
     if (tab === "worlds") renderAdminWorlds(await api.admin.worlds());
     else if (tab === "users") renderAdminUsers(await api.admin.users());
-    else renderAdminReports(await api.admin.reports());
+    else if (tab === "reports") renderAdminReports(await api.admin.reports());
+    else renderAdminNumbers(await api.admin.numbers());
   } catch (e) {
     body.replaceChildren(el("p", "err", esc(errText(e))));
   }
@@ -93,8 +95,28 @@ export function renderAdminReports(list: Report[]) {
   }
   $("adminBody").replaceChildren(...parts);
 }
+/** How far players get, as bars (only sums, no names). */
+export function renderAdminNumbers(n: Numbers) {
+  const bars = (title: string, rows: [string, number][], unit: string) => {
+    const max = Math.max(1, ...rows.map(([, c]) => c));
+    const box = el("div", "item", `<b>${title}</b>`);
+    for (const [label, c] of rows) box.append(el("div", "numRow", `<span>${esc(label)} ${unit}</span><i style="width:${Math.round(160 * c / max)}px"></i><b>${c}</b>`));
+    return box;
+  };
+  const parts: HTMLElement[] = [
+    el("p", "", t("numbersHint")),
+    el("div", "item", `<b>${t("numPlayers", n.players)}</b><div class="sub">${t("numActive", n.active1, n.active7)}<br>${t("numWorlds", n.worlds, n.islands)}</div>`),
+    bars(t("numGoals"), n.goals, "🎯"),
+    bars(t("numLevels"), n.levels, "⭐"),
+  ];
+  if (n.stuck.length) parts.push(bars(t("numStuck"), n.stuck.map(([g, c]) => [`${t("goalN", g)}: ${GOALS[g - 1]?.title ?? ""}`, c]), ""));
+  const s = (k: string) => n.totals[k] ?? 0;
+  parts.push(el("div", "item", `<b>${t("numTotals")}</b><div class="sub">${t("numTotalsLine", s("harvest"), s("fish"), s("cook"), s("order"), s("water"))}</div>`));
+  $("adminBody").replaceChildren(...parts);
+}
 $("adminBtn").onclick = () => void showAdmin("worlds");
 $("adminBack").onclick = () => void showLobby();
 $("tabWorlds").onclick = () => void showAdmin("worlds");
 $("tabUsers").onclick = () => void showAdmin("users");
 $("tabReports").onclick = () => void showAdmin("reports");
+$("tabNumbers").onclick = () => void showAdmin("numbers");

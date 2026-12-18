@@ -40,6 +40,7 @@ function of the clock (`isRaining`, `eventAt`, `dayTime`, `seasonAt`).
 |---|---|
 | `index.ts` | HTTP (JSON API: login, worlds, admin), static client files, WebSocket upgrade |
 | `auth.ts`, `users.ts` | signed login tokens; accounts (scrypt hashes) in `users.json` |
+| `numbers.ts` | anonymous sums for the admin area (`/api/admin/numbers`): active players, goals/levels reached, where islands stop |
 | `reports.ts` | ideas/problems from players and browser errors (`/api/feedback`, `/api/report`) in `reports.json`, for admins |
 | `manager.ts` | all worlds: create, start when someone joins, save every 30 s, unload when empty; `migrate` for old saves |
 | `world.ts` | **one running world**, its core: players joining/leaving, the message switch (`handle`), backpack, routes and the action queue, the tick (20/s), sending |

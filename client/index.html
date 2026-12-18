@@ -229,6 +229,10 @@
     #toasts .toast.act { display: flex; flex-direction: row; align-items: center; white-space: nowrap; width: max-content; max-width: 92vw; }
     #toasts .toast.act button { pointer-events: auto; margin-left: 8px; border: 0; border-radius: 6px; background: #ffd34d; color: #3a2400; font-weight: 700; padding: 4px 10px; font-size: 14px; }
     .feedback textarea { width: 100%; box-sizing: border-box; background: #1f2631; color: #eee; border: 1px solid #3a4352; border-radius: 8px; padding: 8px; font: inherit; font-size: 15px; margin-bottom: 8px; }
+    .numRow { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
+    .numRow span { min-width: 64px; max-width: 55%; color: #9ab; }
+    .numRow i { display: block; height: 14px; border-radius: 3px; background: #3d7de0; min-width: 2px; }
+    .numRow b { font-weight: 600; }
     .report .text { white-space: pre-wrap; word-break: break-word; }
     .report.error .text { font-family: monospace; font-size: 12px; color: #fbb; }
     body.bigText #hud, body.bigText #bottom, body.bigText #celebrate .card { zoom: 1.18; }
@@ -303,7 +307,7 @@
       <button id="adminBack" class="small">← <span data-i18n="back2"></span></button>
       <h2>🛠 Admin</h2>
     </div>
-    <div class="tabs"><button id="tabWorlds" class="on" data-i18n="worlds"></button><button id="tabUsers" data-i18n="players"></button><button id="tabReports" data-i18n="reports"></button></div>
+    <div class="tabs"><button id="tabWorlds" class="on" data-i18n="worlds"></button><button id="tabUsers" data-i18n="players"></button><button id="tabReports" data-i18n="reports"></button><button id="tabNumbers" data-i18n="numbers"></button></div>
     <div id="adminBody"></div>
   </div>
 

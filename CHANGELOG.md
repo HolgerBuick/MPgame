@@ -2,6 +2,13 @@
 
 Neueste Änderungen oben. Technische Einzelheiten stehen in den Commit-Nachrichten.
 
+## 2026-12-18 (8) – Gießen und Zahlen
+- **🪣 Gießkanne** (Markt 20 🪙 oder Werkstatt 2 🔩): Tippe ein wachsendes Beet an – es ist ein Viertel schneller
+  reif (einmal pro Pflanze, man sieht dunkle, feuchte Erde). **Regen gießt** alle Beete von selbst.
+- **Admin → 📊 Zahlen:** wie viele Spieler heute und diese Woche gespielt haben, wie weit die Inseln bei den Zielen
+  und Stufen sind und bei welchem Ziel sie stehen bleiben – nur Summen, keine Namen.
+- **Ruckelt ein Handy**, zeichnet das Spiel von selbst weniger Glitzer, Schmetterlinge und Regentropfen.
+
 ## 2026-12-18 (7) – Komfort
 - **↩ Rückgängig:** Wegwerfen im Rucksack fragt nicht mehr nach – dafür kann man es 30 Sekunden lang mit einem
   Knopf in der Meldung zurückholen.

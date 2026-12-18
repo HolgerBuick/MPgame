@@ -82,6 +82,10 @@ Everything is done by tapping, there is no tool to pick:
   Drawn in code in `client/src/animals.ts`.
 - **Kitchen 🍳:** a building (`BUILDS.kitchen`); tapping my own kitchen shows the recipes (`RECIPES`): bread, fish
   soup, cheese and pumpkin pie, each worth clearly more than its ingredients. Smoke rises when someone cooks.
+- **Watering 🪣:** a growing field crop can be watered once (`thirsty`, action `water`, needs the `can` from the
+  market or workshop): `watered` moves its planting time back by `WATER_SAVE` (a quarter) and marks it `wet` (drawn as
+  damp soil). A tap on a growing field waters it when I carry a can. While it rains the server waters every growing
+  crop every 5 s (`rainWaters` in `world.ts`).
 - **Weather 🌧:** `isRaining(now)` in shared, the same for everyone without any messages: 5-minute slots, about a
   quarter of them rainy. Rain darkens the light, draws streaks and ripples, and fish bite more often.
 - **Seasons 🌸☀️🍂❄️** (`shared/src/seasons.ts`, a pure function of the date like the weather): one a week, Monday to

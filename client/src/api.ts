@@ -27,6 +27,11 @@ export interface Me { id: string; name: string; admin: boolean; mustChange: bool
 export interface AdminWorld extends WorldInfo { members: string[]; created: number; ownerName: string; memberNames: string[] }
 /** An idea or problem a player sent, or an error a browser reported (kept on the server for the admins). */
 export interface Report { at: number; kind: "feedback" | "error"; name: string; world?: string; text: string }
+/** Anonymous sums for the admin area (server/src/numbers.ts). */
+export interface Numbers {
+  players: number; active1: number; active7: number; worlds: number; islands: number;
+  goals: [string, number][]; levels: [string, number][]; stuck: [number, number][]; totals: Record<string, number>;
+}
 export interface AdminUser { id: string; name: string; admin: boolean; created: number; lastLogin: number | null; worlds: string[] }
 
 function setLogin(r: { token: string; user: Me }) {
@@ -58,6 +63,7 @@ export const api = {
     deleteUser: (id: string) => call("DELETE", `/api/admin/users/${encodeURIComponent(id)}`),
     setPassword: (id: string, password: string) => call("POST", `/api/admin/users/${encodeURIComponent(id)}/password`, { password }),
     reports: () => call<Report[]>("GET", "/api/admin/reports"),
+    numbers: () => call<Numbers>("GET", "/api/admin/numbers"),
     clearReports: () => call("DELETE", "/api/admin/reports"),
     setAdmin: (id: string, admin: boolean) => call("POST", `/api/admin/users/${encodeURIComponent(id)}/admin`, { admin }),
   },

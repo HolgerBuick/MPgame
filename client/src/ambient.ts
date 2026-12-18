@@ -26,6 +26,9 @@ export class Ambient {
   private rain = 0;
   private drops: Phaser.GameObjects.Graphics;
   private ripples: { x: number; y: number; born: number }[] = [];
+  /** eased time between frames (ms), and how many of the small effects to draw (1 = all; less on a slow phone) */
+  private frameMs = 16;
+  private quality = 1;
 
   constructor(private scene: Phaser.Scene, private T: number, private w: number, private h: number,
     private tileAt: (x: number, y: number) => number, private clock: () => number) {
@@ -62,7 +65,7 @@ export class Ambient {
     g.clear();
     if (this.rain <= 0) return;
     if (snow) { // flakes in a sheet that slides down slowly and sways
-      const n = Math.round(Math.min(160, (view.width * view.height) / 4000) * this.rain);
+      const n = Math.round(Math.min(160, (view.width * view.height) / 4000) * this.rain * this.quality);
       for (let k = 0; k < n; k++) {
         const seedX = (k * 7919) % 1000 / 1000, seedY = (k * 104729) % 1000 / 1000, speed = 0.7 + ((k * 31) % 10) / 20;
         const y = view.y + ((seedY * view.height + (now / 1000) * 45 * speed) % (view.height + 20)) - 10;
@@ -71,7 +74,7 @@ export class Ambient {
       }
       return;
     }
-    const n = Math.round(Math.min(220, (view.width * view.height) / 3000) * this.rain);
+    const n = Math.round(Math.min(220, (view.width * view.height) / 3000) * this.rain * this.quality);
     const fall = 900, len = 14; // pixels per second, streak length
     g.lineStyle(1.2, 0xdfe9f5, 0.55);
     for (let k = 0; k < n; k++) {
@@ -98,6 +101,10 @@ export class Ambient {
     const now = performance.now();
     const dt = Math.min(0.1, this.last ? (now - this.last) / 1000 : 0);
     this.last = now;
+    // a phone that can't keep up gets fewer glints, butterflies and raindrops (with some slack, so it doesn't flicker)
+    if (dt > 0) this.frameMs += (Math.min(200, dt * 1000) - this.frameMs) * 0.03;
+    const q = this.frameMs > 45 ? 0.35 : this.frameMs > 30 ? 0.65 : this.frameMs < 22 ? 1 : this.quality;
+    if (q !== this.quality) { this.quality = q; (window as unknown as { __quality?: number }).__quality = q; }
     const T = this.T, view = cam.worldView;
     const fixed = (window as unknown as { __dayTime?: number }).__dayTime; // test hook
     const t = fixed ?? dayTime(this.clock()), dark = darkness(t);
@@ -139,7 +146,7 @@ export class Ambient {
     const x0 = Math.max(0, Math.floor(view.x / T)), y0 = Math.max(0, Math.floor(view.y / T));
     const x1 = Math.min(this.w - 1, Math.floor(view.right / T)), y1 = Math.min(this.h - 1, Math.floor(view.bottom / T));
     const area = (x1 - x0 + 1) * (y1 - y0 + 1);
-    const want = Math.min(60, Math.round(area / 25));
+    const want = Math.round(Math.min(60, area / 25) * this.quality);
     for (let tries = 0; this.glints.length < want && tries < 6; tries++) {
       const x = x0 + Math.floor(Math.random() * (x1 - x0 + 1)), y = y0 + Math.floor(Math.random() * (y1 - y0 + 1));
       if (this.tileAt(x, y) !== TILE.WATER) continue;
@@ -153,7 +160,7 @@ export class Ambient {
     }
 
     // butterflies (day) or fireflies (night) over grass near the view, gulls over water
-    const want2 = Math.min(14, Math.round(area / 90));
+    const want2 = Math.round(Math.min(14, area / 90) * this.quality);
     for (let tries = 0; this.flyers.length < want2 && tries < 4; tries++) {
       const x = x0 + Math.floor(Math.random() * (x1 - x0 + 1)), y = y0 + Math.floor(Math.random() * (y1 - y0 + 1));
       const tile = this.tileAt(x, y);

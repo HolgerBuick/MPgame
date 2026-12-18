@@ -94,7 +94,7 @@ export interface CropState extends Crop {
 /** Why an action could not be done. */
 export type FailReason =
   | "inTheWay" | "cantAfford" | "notYours" | "full" | "storeFull" | "notEmpty" | "farFromMarket" | "cantLand" | "flying"
-  | "tooFar" | "noRocket" | "vehicleFull" | "nothingToMove" | "needRod" | "tooManyAnimals" | "needFeed" | "notReady"
+  | "tooFar" | "noRocket" | "vehicleFull" | "nothingToMove" | "needRod" | "needCan" | "tooManyAnimals" | "needFeed" | "notReady"
   | "theirBagFull" | "giftTooFar";
 
 /** Something that happened to you (also while you were away). */

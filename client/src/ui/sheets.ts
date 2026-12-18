@@ -320,6 +320,7 @@ export function vehicleInfo(k: ItemId) {
   if (k === "axe") return t("axeInfo");
   if (k === "pickaxe") return t("pickaxeInfo");
   if (k === "fineRod") return t("fineRodInfo");
+  if (k === "can") return t("canInfo");
   return k === "plane" ? t("planeInfo", PLANE_CARGO) : k === "trailer" ? t("trailerInfo", TRAILER_SIZE) : t("tractorInfo");
 }
 

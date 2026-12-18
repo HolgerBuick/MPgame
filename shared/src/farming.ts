@@ -72,7 +72,15 @@ export const isBuilt = (tile: number) => BUILD_BY_TILE.has(tile);
 export interface Crop {
   type: CropId;
   at: number; // planted at (server time, ms)
+  /** watered (by a player or the rain): it is ripe WATER_SAVE of its time sooner, once */
+  wet?: boolean;
 }
+/** Watering saves this share of a crop's growing time (once per crop; rain waters every growing crop). */
+export const WATER_SAVE = 0.25;
+/** A crop watered now: planted earlier by WATER_SAVE of its growing time. */
+export const watered = (c: Crop): Crop => ({ ...c, at: c.at - Math.round(WATER_SAVE * CROPS[c.type].growMs), wet: true });
+/** Can this crop still be watered (growing, not yet watered, a field crop)? */
+export const thirsty = (c: Crop, now: number) => !c.wet && !!CROPS[c.type]?.yields && now - c.at < CROPS[c.type].growMs;
 
 /** One thing you can do on a tile: what it costs, what you get, and how the tile changes. */
 export interface ActionOption {
@@ -83,6 +91,8 @@ export interface ActionOption {
   crop?: CropId | null; // crop afterwards (null = removed)
   /** a tool that is needed (and kept), e.g. the fishing rod */
   needs?: ItemId;
+  /** waters the crop on the tile (see `watered`) */
+  water?: true;
 }
 /** Actions a plain tap does straight away (no menu). */
 export const TAP_ACTIONS = new Set(["chop", "mine", "mineOre", "mineGold", "harvest"]);
@@ -97,6 +107,7 @@ export function actionsAt(
 ): ActionOption[] {
   if (crop) {
     const def = CROPS[crop.type];
+    if (thirsty(crop, now)) return [{ id: "water", cost: {}, gives: {}, needs: "can", water: true }];
     return def?.yields && now - crop.at >= def.growMs ? [{ id: "harvest", cost: {}, gives: def.yields, crop: null }] : [];
   }
   const out: ActionOption[] = [];
