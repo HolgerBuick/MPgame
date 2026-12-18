@@ -2,7 +2,7 @@
 // Functions of a running World (server/src/world.ts), split out by topic; `w` is the world.
 import {
   ITEMS, GOALS, goalKey, dailyGift, dayNumber, nextStreak, LUCKY_ACTIONS, LUCKY_CHANCE, LUCKY_HOUR_FACTOR, rollLucky,
-  eventAt, endlessGoal, ENDLESS_KEY, type Inventory, type ItemId,
+  eventAt, endlessGoal, ENDLESS_KEY, BADGES, TIER_REWARD, badgeKey, badgeTier, type BadgeId, type Inventory, type ItemId,
 } from "@mpgame/shared";
 import type { Conn, World } from "../world.js";
 import { news } from "./together.js";
@@ -27,6 +27,27 @@ export function lucky(w: World, c: Conn, action: string) {
   w.add(c, "lucky");
   w.send(c.ws, { t: "reward", why: "lucky", gives: grant(w, c, found) });
   if (found.gold) news(w, c, "lucky", "gold");
+}
+
+/**
+ * Pay the badge steps reached since the last time, in one message (an old player gets the steps their earlier
+ * counters already reached all at once, on one card). A gold step is news for the world.
+ */
+export function payBadges(w: World, c: Conn): boolean {
+  const st = w.stats(c.user.id);
+  const badges: { id: BadgeId; tier: number }[] = [], gives: Inventory = {};
+  for (const b of BADGES) {
+    const reached = badgeTier(st, b), key = badgeKey(b.id);
+    if ((st[key] ?? 0) >= reached) continue;
+    for (let tier = (st[key] ?? 0) + 1; tier <= reached; tier++) {
+      for (const [k, n] of Object.entries(grant(w, c, TIER_REWARD[tier - 1])) as [ItemId, number][]) gives[k] = (gives[k] ?? 0) + n;
+    }
+    st[key] = reached;
+    badges.push({ id: b.id, tier: reached });
+    if (reached === 3) news(w, c, "badge", b.id);
+  }
+  if (badges.length) w.send(c.ws, { t: "reward", why: "badge", badges, gives });
+  return badges.length > 0;
 }
 
 /** A finished goal's reward (each once). */

@@ -2,7 +2,8 @@
 // Functions of a running World (server/src/world.ts), split out by topic; `w` is the world.
 import {
   GIFT_MAX, GIFT_REACH, HOME, ITEMS, capacityOf, fits, MAX_STACK, PROJECT_STAGES, TILE, WORLD_H, WORLD_W, giftable, isItem, isSolid,
-  projectMissing, type Inventory, type ItemId, type NewsKind, type Project,
+  projectMissing, type Inventory, type ItemId, type NewsKind, type Project, type RankRow, WEEK_STATS, badgeTotal, levelOf,
+  seasonEnds, weekValue,
 } from "@mpgame/shared";
 import type { Conn, World } from "../world.js";
 import { nearMarket } from "./market.js";
@@ -28,6 +29,19 @@ export function gift(w: World, c: Conn, to: unknown, item: unknown, n: unknown) 
   w.sendInv(c);
   w.sendInv(o);
   w.broadcast({ t: "gift", from: c.user.id, to, fromName: c.user.name, item, n: count });
+}
+
+/** The leaderboard: every member of the world with their level, badges and this week's counters. */
+export function ranks(w: World, c: Conn) {
+  const now = Date.now();
+  const list: RankRow[] = w.data.members.map((id) => {
+    const st = w.data.stats[id] ?? {};
+    return {
+      id, name: w.nameOf(id), level: levelOf(st).level, badges: badgeTotal(st), xp: weekValue(st, "xp", now),
+      week: Object.fromEntries(WEEK_STATS.map((k) => [k, weekValue(st, k, now)])), online: w.conns.has(id),
+    };
+  });
+  w.send(c.ws, { t: "ranks", list, ends: seasonEnds(now) });
 }
 
 /** The world project as the clients see it (null: nobody has brought anything yet). */

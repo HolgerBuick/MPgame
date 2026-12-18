@@ -6,6 +6,7 @@ import type { Animal, AnimalKind, RecipeId } from "./animals.ts";
 
 import type { Order } from "./market.ts";
 import type { NewsKind, Project } from "./together.ts";
+import type { BadgeId, RankRow } from "./badges.ts";
 
 /** Progress counters per player, used for the goals (action ids like "chop", "sow:wheat", plus "sell", "buy:<item>"). */
 export type Stats = Record<string, number>;
@@ -74,6 +75,8 @@ export type ClientMsg =
   | { t: "cook"; i: number; recipe: RecipeId }
   /** collect the reward of a finished goal (index into GOALS) */
   | { t: "claimGoal"; k: number }
+  /** the world's leaderboard, please (answered with "ranks") */
+  | { t: "ranks" }
   /** open today's daily gift */
   | { t: "claimDaily" }
   /** give n of an item to another player standing close by */
@@ -148,10 +151,12 @@ export type ServerMsg =
   | { t: "cooked"; i: number; recipe: RecipeId }
   /** something nice for me: a level reached, a goal or the daily gift collected, a lucky find */
   | {
-    t: "reward"; why: "level" | "goal" | "daily" | "lucky" | "prize" | "task" | "tasks" | "album" | "project"; gives: Inventory; level?: number;
+    t: "reward"; why: "level" | "goal" | "daily" | "lucky" | "prize" | "task" | "tasks" | "album" | "project" | "badge"; gives: Inventory; level?: number;
     streak?: number;
     /** why "task": which of today's tasks (index into TASKS) · why "album": the page that is full */
     task?: number; page?: string;
+    /** why "badge": the steps just reached (1 = bronze … 3 = gold); more than one when old counters catch up */
+    badges?: { id: BadgeId; tier: number }[];
     /** why "project": the stage just finished (1 = the first) and the extra coins for what I brought */
     stage?: number; share?: number;
     /** why "prize": the tile of the prize crop */
@@ -167,4 +172,6 @@ export type ServerMsg =
   | { t: "daily"; streak: number; gives: Inventory }
   /** a player shows an emote */
   | { t: "emote"; id: string; e: string }
+  /** the leaderboard: every member of this world, with this week's counters */
+  | { t: "ranks"; list: RankRow[]; ends: number }
   | { t: "error"; message: string };

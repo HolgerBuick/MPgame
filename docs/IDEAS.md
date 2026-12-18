@@ -13,7 +13,8 @@ oder hier ergänzen. Grob sortiert: oben, was viel bringt und wenig kostet.
 - **Jahreszeiten**: Frühling bis Winter mit anderen Pflanzen, Schnee, Festtagen.
 - **Mehr Tiere und Produkte**: Schweine (Trüffel), Pferd zum Reiten. (Bienen mit Honig gibt es seit Runde 12.)
 - **Werkzeug-Stufen**: bessere Axt/Spitzhacke/Angel, die schneller sind oder mehr bringen.
-- **Erfolge** (Abzeichen) und eine Rangliste pro Welt (meiste Ernte, bester Fang …).
+- **Erfolge**: gibt es seit Runde 13 (zwölf Abzeichen, Wochen-Rangliste). Später vielleicht: seltene Abzeichen
+  (z. B. „alle Albumseiten“), ein Abzeichen neben dem Namen zeigen.
 - **Besuche**: die Insel eines Freundes anschauen, Geschenke dalassen.
 - **Musik**: ruhige Melodie, die sich mit Tageszeit und Wetter ändert (auch im Code erzeugt).
 - **Chat** mit kurzen Nachrichten (mit Schutz vor Missbrauch).

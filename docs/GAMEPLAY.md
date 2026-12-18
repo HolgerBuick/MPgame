@@ -146,7 +146,7 @@ Everything is done by tapping, there is no tool to pick:
   brought (away players find it in their backpack). The tower grows per stage (drawn in `game.ts`, `drawTower`), and
   the finished one turns a beam at night. The **world ticker** (`news` messages, `client/src/ui/ticker.ts`) tells
   about the others: level 3+, a vehicle, a tropical fish, gold by luck, a full album page, all daily tasks, gifts, the
-  lighthouse.
+  lighthouse, a gold badge.
 - **Bees 🐝** (`TILE.HIVE`, `BUILDS.hive`: 6 wood + 1 iron): a beehive carries a `honey` crop (`CROPS.honey`,
   `hive: true`) that is never sown or watered. Collecting it (the usual `harvest`, so „✨ Ready“, the tractor and prize
   crops work) gives 2 🍯 and starts the honey again (`crop: "honey"` in the option). Every flower bed or sunflower
@@ -155,6 +155,15 @@ Everything is done by tapping, there is no tool to pick:
   builder collects. Taking it down gives the materials back and lets the bees go. Honey cake: 2 honey + 1 egg + 2
   wheat. Drawn as a straw skep (`tiles.ts`) with three bees buzzing around it (`twinkle` in `game.ts`, not with "less
   motion"); a tap tells how long and what the flowers do.
+- **Badges 🏅 and this week 🏆** (`shared/src/badges.ts`): twelve badges (`BADGES`), each counting stats keys (a key
+  ending in ":" counts every key it starts, e.g. all `build:`), with three steps (`tiers`: bronze, silver, gold).
+  Each step pays `TIER_REWARD` once (30 / 120 / 400 coins + 1 gold); the paid step is stats `badge:<id>`. The server
+  pays in `payBadges` (`features/rewards.ts`, from `sendInv` and on joining), all new steps on one card
+  (`why: "badge"`); counters from before badges existed catch up the same way. A gold step is world news.
+  **This week**: `countWeek` (called by `World.add`) keeps `wk:xp` and `wk:<WEEK_STATS>` for the week in stats `wk`
+  (`weekOf`, Monday to Sunday, the same week as the season); a new week clears them. `{t: "ranks"}` answers with
+  every member (`RankRow`: name, level, badge steps, this week's counters, online); the menu asks for it when it
+  opens and lists everybody by this week's experience, plus who did most of each category (`ui/today.ts`).
 - **Decorate and a house 🌸🏠** (`BUILDS` in `shared/src/farming.ts`): flower beds (coins; colour from the tile's
   position; walkable), bench, lantern (a night light, collected in `game.ts`), well, hedge (joins its neighbours) –
   folded into one „🌸 Decorate“ button (`DECO_BUILDS`, `ui/actions.ts`). A house grows on the spot: hut → cottage →

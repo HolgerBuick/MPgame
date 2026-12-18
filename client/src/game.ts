@@ -95,6 +95,8 @@ export interface GameHandle {
   meOnScreen(): { x: number; y: number } | null;
   claimGoal(k: number): void;
   claimDaily(): void;
+  /** Ask for the world's leaderboard (comes back through onRanks). */
+  ranks(): void;
   /** Back to the start of the island (stuck somewhere). */
   home(): void;
   /** Choose my shirt and hat colour (lookCode; 0: as before). */
@@ -175,6 +177,8 @@ interface Callbacks {
   onProject(p: Project | null): void;
   /** A line for the world ticker. */
   onNews(n: Extract<ServerMsg, { t: "news" }>): void;
+  /** The world's leaderboard came (asked for with ranks()). */
+  onRanks(r: Extract<ServerMsg, { t: "ranks" }>): void;
   /** The connection dropped and is being made again (true), or is back (false). */
   onReconnect(trying: boolean): void;
 }
@@ -505,6 +509,8 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         cb.onProject(proj);
       } else if (m.t === "news") {
         cb.onNews(m);
+      } else if (m.t === "ranks") {
+        cb.onRanks(m);
       } else if (m.t === "inv") {
         if (lastInv) this.showGain(lastInv, m.items);
         lastInv = m.items;
@@ -1880,6 +1886,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     },
     claimGoal(k) { send({ t: "claimGoal", k }); },
     claimDaily() { send({ t: "claimDaily" }); },
+    ranks() { send({ t: "ranks" }); },
     setHint(stat) { if (stat !== hint) { hint = stat; nextHint = 0; } },
     harvestAll(range) {
       const me = players.get(you)?.target;

@@ -5,19 +5,19 @@ import {
   routeSpeed, speedOf, type Point, type Ride, capacityOf, fits, loadOf, type FailReason, type Notice, type ActionOption, EMOTES, levelOf,
   levelReward, type ClientMsg, type Crop, type CropState, type Inventory, type ItemId, type PlayerState,
   type ServerMsg, type Stats, type Tile, plantedAt, eventAt, ITEMS, PRIZE_CHANCE, PRIZE_EXTRA, isLook, toolBonus, hasTool, HOME,
-  isRaining, thirsty, watered, flowersNear, hiveStart,
+  isRaining, thirsty, watered, flowersNear, hiveStart, countWeek,
 } from "@mpgame/shared";
 import type { SavedWorld } from "./store.js";
 import type { User } from "./auth.js";
 import { round, SPAWN } from "./util.js";
-import { claimDaily, claimGoal, grant, lucky, offerDaily } from "./features/rewards.js";
+import { claimDaily, claimGoal, grant, lucky, offerDaily, payBadges } from "./features/rewards.js";
 import { craft, deliver, fish, orders, reel, stepFishing, trade } from "./features/market.js";
 import { animalCmd, animals, buyAnimal, cook, stepAnimals } from "./features/farm.js";
 import { cargo, cargoAll, drop, spill, spillRoom, store, storeAll, undrop } from "./features/storage.js";
 import { board, checkVehicles, drive, fly, getOut, heal, leaveTractor, pushAgainst, ram, stepLanding, unhitch, vehicleList } from "./features/vehicles.js";
 import { flak, shoot } from "./features/combat.js";
 import { albumSeen, ensureTasks, taskProgress } from "./features/daily.js";
-import { contribute, gift, news, project } from "./features/together.js";
+import { contribute, gift, news, project, ranks } from "./features/together.js";
 
 /** For automated tests only: PRIZE_ODDS=1 makes every harvest a prize crop. */
 const PRIZE_ODDS = Number(process.env.PRIZE_ODDS) || PRIZE_CHANCE;
@@ -138,6 +138,7 @@ export class World {
     c.level = levelOf(st).level;
     st.lvlPaid ??= c.level; // level rewards count from now on (no flood for old saves)
     offerDaily(this, c);
+    if (payBadges(this, c)) this.sendInv(c); // steps reached before badges existed (or while away): one card now
     if (!this.timer) this.timer = setInterval(() => this.step(1 / TICK_RATE), 1000 / TICK_RATE);
     return true;
   }
@@ -212,6 +213,8 @@ export class World {
       cook(this, c, msg.i, msg.recipe);
     } else if (msg.t === "claimGoal") {
       claimGoal(this, c, Number(msg.k));
+    } else if (msg.t === "ranks") {
+      ranks(this, c);
     } else if (msg.t === "claimDaily") {
       claimDaily(this, c);
     } else if (msg.t === "gift") {
@@ -252,6 +255,7 @@ export class World {
   add(c: Conn, key: string, n = 1) {
     const st = this.stats(c.user.id);
     st[key] = (st[key] ?? 0) + n;
+    countWeek(st, key, n, Date.now());
     taskProgress(this, c, key, n);
   }
   sendInv(c: Conn) {
@@ -267,6 +271,7 @@ export class World {
       this.send(c.ws, { t: "reward", why: "level", level: st.lvlPaid, gives });
       if (st.lvlPaid >= 3) news(this, c, "level", st.lvlPaid);
     }
+    payBadges(this, c);
     this.send(c.ws, { t: "inv", items: { ...this.inventory(c.user.id) }, stats: { ...this.stats(c.user.id) } });
   }
   /** Go next to tile (x, y) (onto it: `onto`), then do `then`; right away if already there. */

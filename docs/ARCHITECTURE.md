@@ -26,6 +26,7 @@ deploy/  scripts for the live server (auto-update)
 | `market.ts` | fishing (`FISHING`, `rollCatch`), market orders (`makeOrder`), `EMOTES` |
 | `together.ts` | gifts (`GIFT_REACH`, `giftable`), the world project (`PROJECT_STAGES`, `projectMissing`), ticker kinds |
 | `daily.ts` | what changes with the date: daily tasks, wanted goods (`sellPrice`), events (`eventAt`), the album, endless goals |
+| `badges.ts` | badges (`BADGES`, `badgeTier`, `TIER_REWARD`) and this week's counters for the leaderboard (`countWeek`, `weekValue`, `RankRow`) |
 | `seasons.ts` | the clock of the world: time of day (`dayTime`, `darkness`, `isNight`), the season of the week (`seasonAt`, `SEASON_CROP`), prize crops and the night fish |
 | `path.ts` | path-finding on the tile grid (`findPath`, `planRoute`) |
 | `movement.ts` | moving: collision box (`blockedAt`), straight lines (`clearLine`, `smoothPath`), steering with speeding up and braking (`steer`), speed along a route (`routeSpeed`) – run by the server and, for prediction, by the client |

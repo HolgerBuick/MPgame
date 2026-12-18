@@ -26,7 +26,7 @@ export const SEASONS: Season[] = ["spring", "summer", "autumn", "winter"];
 const WEEK_MS = 7 * 86_400_000;
 /** (3: the week of 14 December 2026 is winter) */
 const SEASON_SHIFT = 3;
-const weekOf = (now: number) => Math.floor((dayNumber(now) + 3) / 7); // day 0 was a Thursday
+export const weekOf = (now: number) => Math.floor((dayNumber(now) + 3) / 7); // day 0 was a Thursday
 export const seasonAt = (now: number): Season => SEASONS[(weekOf(now) + SEASON_SHIFT) % 4];
 /** When the current season ends (ms). */
 export const seasonEnds = (now: number) => (weekOf(now) + 1) * WEEK_MS - 3 * 86_400_000 - 3_600_000;

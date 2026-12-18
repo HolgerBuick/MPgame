@@ -1,9 +1,9 @@
 // The page: screens (login, lobby, game), starting and leaving a world, the server's messages, install button.
 // The parts of the playing screen live in ui/ (top bar, action bar, sheets, rewards, admin).
-import { ITEMS, PROJECT_STAGES, TASKS, levelOf } from "@mpgame/shared";
+import { BADGE_BY_ID, ITEMS, PROJECT_STAGES, TASKS, TIER_ICONS, levelOf } from "@mpgame/shared";
 import { ApiError, api } from "./api";
 import { startGame } from "./game";
-import { lang, pageName, statText, t, tr } from "./i18n";
+import { badgeName, lang, pageName, statText, t, tr } from "./i18n";
 import { $, el, show, toast, toastAction } from "./ui/dom";
 import {
   account, built, game, inv, setAccount, setArmed, setGame, setGoalPending, setInv, setOrders, setSheet, setStats,
@@ -14,7 +14,7 @@ import { list } from "./ui/format";
 import { celebrate, dailyOpened, offerDaily, releaseDaily, renderGoal, renderReady, welcomeBack } from "./ui/rewards";
 import { applyCalm } from "./motion";
 import { startMusic, stopMusic } from "./music";
-import { albumNews, renderToday } from "./ui/today";
+import { albumNews, renderToday, setRanks } from "./ui/today";
 import { news, tick } from "./ui/ticker";
 import { renderActions, renderMode, showActions } from "./ui/actions";
 import { closeSheet, openSheet, renderSheet } from "./ui/sheets";
@@ -109,6 +109,10 @@ export function play(code: string) {
       else if (r.why === "project") {
         const done = (r.stage ?? 0) >= PROJECT_STAGES.length;
         celebrate({ icon: "🗼", title: done ? t("projectDone") : t("projectStageDone", r.stage ?? 1), sub: r.share ? t("projectShare", r.share) : t("projectThanks"), gives: r.gives, sound: "levelUp" });
+      } else if (r.why === "badge") {
+        const got = r.badges ?? [], one = got.length === 1 ? got[0] : null;
+        const line = got.map((b) => `${TIER_ICONS[b.tier - 1]} ${BADGE_BY_ID[b.id]?.icon ?? ""} ${badgeName(b.id)}`).join(" · ");
+        celebrate({ icon: one ? TIER_ICONS[one.tier - 1] : "🏅", title: one ? t("badgeGot") : t("badgesGot", got.length), sub: line, gives: r.gives, sound: "fanfare" });
       }
     },
     onDaily: (d) => offerDaily(d.streak),
@@ -133,6 +137,7 @@ export function play(code: string) {
     },
     onProject: () => { if (sheet === "market") renderSheet(); },
     onNews: (n) => news(account?.id, n),
+    onRanks: (r) => { setRanks(r); if (sheet === "menu") renderSheet(); },
     onReconnect: (trying) => show("reconnect", trying),
     onRide: () => { renderChips(); renderSheet(); renderActions(); },
     onVehicles: () => { if (sheet) renderSheet(); renderActions(); },

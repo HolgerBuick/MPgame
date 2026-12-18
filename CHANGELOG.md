@@ -2,6 +2,17 @@
 
 Neueste Änderungen oben. Technische Einzelheiten stehen in den Commit-Nachrichten.
 
+## 2026-12-18 (12) – Abzeichen und „Diese Woche“ 🏅🏆
+- **Zwölf Abzeichen** im ☰-Menü: Ernte, Holz, Gestein, Angeln, Kochen, Aufträge, Bauen, Tiere, Gießen, Schenken,
+  Glück und Fliegen. Jedes hat drei Stufen – 🥉 Bronze, 🥈 Silber, 🥇 Gold – und jede Stufe bringt einmal Münzen
+  (Gold auch ein 🥇 Goldnugget). Ein Abzeichen antippen zeigt, wie weit man ist und was als Nächstes kommt.
+- **Was du schon geschafft hast, zählt:** Beim nächsten Betreten der Welt gibt es für alles, was man vorher schon
+  getan hat, die Stufen auf einer einzigen Karte.
+- **„Diese Woche“** im ☰-Menü: alle in der Welt, geordnet nach der Erfahrung seit Montag, mit Stufe und Zahl der
+  Abzeichen, und wer diese Woche am meisten geerntet, geangelt, gekocht und geliefert hat. Am Montag geht es wieder
+  bei null los – so haben auch Neue jede Woche eine Chance.
+- Ein goldenes Abzeichen erscheint für die anderen in der grünen Nachrichtenzeile.
+
 ## 2026-12-18 (11) – Bienen 🐝
 - **Bienenstock** (Gras antippen → „Bienenstock“, 6 🪵 + 1 🔩): Seine Bienen machen von selbst 🍯 Honig. Wenn er
   funkelt, antippen und einsammeln – dann fangen sie gleich wieder an. Um den Stock summen kleine Bienen.

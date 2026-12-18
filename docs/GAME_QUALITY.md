@@ -64,6 +64,8 @@ Lücke: Nach dem letzten Ziel ist Schluss; es gibt keine Tagesaufgaben und kein 
       *Erledigt:* `endlessGoal`.
 - [x] Ein großes Langzeitprojekt pro Welt, z. B. ein **Leuchtturm**, zu dem alle Spieler Material beitragen; er wird
       in Stufen sichtbar höher gebaut (siehe 8. Gemeinsam spielen).
+- [x] Ziele für *Wochen*: **Abzeichen** in drei Stufen (Bronze, Silber, Gold) für Dinge, die man oft tut.
+      *Erledigt:* `BADGES` in `shared/src/badges.ts`, `payBadges` in `server/src/features/rewards.ts`, Raster im ☰-Menü.
 
 ## 4. Die ersten 5 Minuten (Einstieg)
 
@@ -156,6 +158,9 @@ der gemeinsame Leuchtturm.
 - [x] Ein Welt-Ticker oben („Ben hat ein Flugzeug gebaut“), damit man die anderen wahrnimmt.
       *Erledigt:* `news`-Nachricht (Stufe ab 3, Fahrzeug, Tropenfisch, Goldfund, Albumseite, alle Tagesaufgaben,
       Geschenk, Leuchtturm), gezeigt von `client/src/ui/ticker.ts`.
+- [x] Sich freundlich vergleichen: **„Diese Woche“** pro Welt – Erfahrung seit Montag, dazu wer am meisten geerntet,
+      geangelt, gekocht und geliefert hat. Jede Woche bei null, damit Neue mithalten können.
+      *Erledigt:* `countWeek`/`weekValue` (`shared/src/badges.ts`), Nachricht `ranks`, Liste im ☰-Menü.
 
 ## 9. Selbstausdruck und Gestalten
 
@@ -316,4 +321,6 @@ Jede Runde ist ein Prompt groß und für sich spielbar. Am meisten Wirkung für 
     Finger halten und Ränder in der Farbe des Erbauers (5), Namen statt „jemand anderes“.
 12. ✅ **Runde 12 – Bienen:** Bienenstock mit Honig, Blumenbeete machen ihn schneller (11), Honigkuchen (10),
     summende Bienen (2).
-13. **Laufend:** Feinschliff (16), Push (12).
+13. ✅ **Runde 13 – Abzeichen und diese Woche:** zwölf Abzeichen in drei Stufen mit Belohnung, eine
+    Wochen-Rangliste pro Welt (Erfahrung seit Montag, Bester je Kategorie) (3, 8).
+14. **Laufend:** Feinschliff (16), Push (12).

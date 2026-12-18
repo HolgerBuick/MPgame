@@ -7,7 +7,8 @@ import {
   CROPS, FIRST_CROP_MS, nextStreak, plantedAt, ALBUM, TASKS, TASKS_PER_DAY, pickTasks, wantedItems, sellPrice, eventAt,
   EVENT_SLOT_MS, endlessGoal, XP, PROJECT_STAGES, projectMissing, projectShare, giftable, lookCode, isLook, SHIRT_COUNT,
   HAT_COUNT, DECO_BUILDS, TILES, watered, thirsty, WATER_SAVE, SEASONS, SEASON_CROP, seasonAt, seasonEnds, isNight, DAY_MS,
-  flowersNear, hiveStart, HIVE_FLOWER_SAVE, HIVE_FLOWERS,
+  flowersNear, hiveStart, HIVE_FLOWER_SAVE, HIVE_FLOWERS, BADGES, BADGE_BY_ID, TIER_REWARD, badgeCount, badgeTier, badgeTotal,
+  countWeek, weekValue,
 } from "@mpgame/shared";
 import { generateWorld } from "../server/src/worldgen.ts";
 
@@ -334,4 +335,35 @@ test("on every new island the start can walk to the water", () => {
     }
     assert.ok(shore, `seed ${seed * 7919}`);
   }
+});
+
+test("badges: steps by counters, prefixes count together, all paid steps add up", () => {
+  const miner = BADGE_BY_ID.miner, builder = BADGE_BY_ID.builder;
+  const st: Record<string, number> = { mine: 20, mineOre: 8, mineGold: 2, "build:fence": 15, "build:gate": 5, "badge:farmer": 2, "badge:angler": 1 };
+  assert.equal(badgeCount(st, miner), 30);
+  assert.equal(badgeTier(st, miner), 1, "30 rocks: bronze");
+  assert.equal(badgeCount(st, builder), 20, "every build: key counts");
+  assert.equal(badgeTier({}, miner), 0);
+  assert.equal(badgeTier({ fish: 10_000 }, BADGE_BY_ID.angler), 3, "never more than gold");
+  assert.equal(badgeTotal(st), 3);
+  assert.equal(new Set(BADGES.map((b) => b.id)).size, BADGES.length);
+  for (const b of BADGES) assert.ok(b.tiers[0] < b.tiers[1] && b.tiers[1] < b.tiers[2], `${b.id}: growing steps`);
+  assert.equal(TIER_REWARD.length, 3);
+});
+
+test("weekly counters: experience and categories, a new week starts from zero, old weeks read as zero", () => {
+  const monday = Date.UTC(2026, 11, 14, 12), nextMonday = monday + 7 * 86_400_000;
+  const st: Record<string, number> = {};
+  countWeek(st, "harvest", 2, monday);
+  countWeek(st, "chop", 1, monday);
+  countWeek(st, "sow:wheat", 3, monday);
+  assert.equal(st["wk:xp"], 2 * XP.harvest + XP.chop + 3 * XP["sow:"]);
+  assert.equal(st["wk:harvest"], 2);
+  assert.equal(st["wk:chop"], undefined, "only the leaderboard's categories are kept");
+  assert.equal(weekValue(st, "harvest", monday + 3 * 86_400_000), 2, "the same week");
+  assert.equal(weekValue(st, "harvest", nextMonday), 0, "next week it reads as zero");
+  assert.equal(xpOf(st), 0, "the weekly keys add no experience themselves");
+  countWeek(st, "fish", 1, nextMonday);
+  assert.equal(st["wk:harvest"], undefined, "a new week clears the old counters");
+  assert.equal(st["wk:xp"], XP.fish);
 });

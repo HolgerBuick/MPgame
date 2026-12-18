@@ -154,6 +154,24 @@
     .albumPage .icons { flex: 1; font-size: 20px; letter-spacing: 2px; }
     .albumPage .unseen { opacity: 0.35; }
     .albumPage.full { background: #24402a; border-radius: 8px; }
+    /* badges: a 4 × 3 grid of small tiles; grey until bronze, then the medal's colour */
+    .badges { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 4px 0 8px; }
+    .badge { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 2px 4px;
+      border-radius: 10px; border: 2px solid #ffffff1a; background: #ffffff0d; color: inherit; font: inherit; min-height: 64px; }
+    .badge b { font-size: 24px; line-height: 1.1; font-weight: normal; }
+    .badge.t0 b { filter: grayscale(1); opacity: 0.55; }
+    .badge i { position: absolute; top: 1px; right: 3px; font-style: normal; font-size: 15px; }
+    .badge small { font-size: 11px; opacity: 0.8; }
+    .badge.t1 { border-color: #c98a4b; } .badge.t2 { border-color: #cfd6de; } .badge.t3 { border-color: #ffd34d; background: #4a3d1255; }
+    /* the weekly leaderboard: one line per member, mine highlighted */
+    .ranks { display: flex; flex-direction: column; gap: 2px; margin-bottom: 6px; }
+    .rank { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 8px; background: #ffffff0a; }
+    .rank.me { background: #2b4a6b; }
+    .rank .pl { width: 26px; text-align: center; }
+    .rank b { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .rank .lv { font-size: 12px; opacity: 0.85; white-space: nowrap; }
+    .rankBest { font-size: 13px; opacity: 0.85; }
+    .rank .xp { min-width: 56px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .swatches { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 4px 0 8px; }
     .swatches b { min-width: 46px; font-weight: 600; font-size: 13px; }
     .swatches button { width: 38px; height: 38px; border-radius: 50%; border: 2px solid #ffffff30; padding: 0; }
