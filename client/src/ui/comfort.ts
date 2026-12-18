@@ -1,9 +1,13 @@
-// Comfort: bigger text, ideas and problems sent to whoever runs the server, browser errors reported the same way,
+// Comfort: bigger text, help when the backpack is full, ideas and problems sent to whoever runs the server, browser errors reported the same way,
 // and the loading tips for the next start.
+import { capacityOf, loadOf } from "@mpgame/shared";
 import { api } from "../api";
 import { t } from "../i18n";
-import { el, toast } from "./dom";
-import { world } from "./state";
+import { el, toast, toastAction } from "./dom";
+import { game, inv, world } from "./state";
+import { have } from "./format";
+import { rideNow } from "./hud";
+import { openSheet } from "./sheets";
 
 // ---- Bigger text: the whole interface (not the island) is drawn a bit larger ----
 export const bigText = () => localStorage.getItem("bigText") === "1";
@@ -13,6 +17,22 @@ export function setBigText(on: boolean) {
   window.dispatchEvent(new Event("resize")); // the bottom bar's height changes: the camera inset follows
 }
 document.body.classList.toggle("bigText", bigText());
+
+// ---- A full backpack: say what helps right now, with a button that does the easiest thing ----
+let lastFull = 0;
+export function fullHelp() {
+  const now = performance.now();
+  if (now - lastFull < 6000) return; // driving over a field: once, not for every tile
+  lastFull = now;
+  const r = rideNow();
+  let text = t("fullNow", loadOf(inv), capacityOf(r));
+  if (r.tractor && !r.trailer) text += " " + t(have("trailer") ? "fullHitch" : "fullTrailer"); // the tractor has no room itself
+  const stores = game?.myStores() ?? []; // nearest first
+  if (!r.tractor && !r.flying) text += " " + t(have("trailer") || have("plane") ? "fullPark" : stores.length ? "fullToStore" : "fullMore");
+  // one tap: the figure walks to the storehouse and empties the backpack there
+  if (stores.length) toastAction(text, t("fullStore"), () => game?.storeAll(stores[0]), 9000);
+  else toastAction(text, t("fullBag"), () => openSheet("bag"), 9000);
+}
 
 // ---- Ideas and problems: a short text, kept on the server for the admins ----
 export function feedbackParts(): HTMLElement[] {

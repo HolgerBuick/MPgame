@@ -2,6 +2,12 @@
 
 Neueste Änderungen oben. Technische Einzelheiten stehen in den Commit-Nachrichten.
 
+## 2026-12-18 (9) – Voller Rucksack verständlich
+- **„Kein Platz mehr im Rucksack“** sagt jetzt, wie voll er ist und was genau hilft: Auf dem Traktor ohne Anhänger
+  steht dabei, dass der **Traktor selbst keinen Laderaum** hat (was er erntet, kommt in den Rucksack) und dass ein
+  angekuppelter Anhänger 100 mehr trägt. Wer ein Lagerhaus hat, bekommt den Knopf **„🏚 Alles ins Lagerhaus“** –
+  die Figur geht hin und räumt den Rucksack aus. Beim Fahren über ein Feld kommt die Meldung nur einmal.
+
 ## 2026-12-18 (8) – Gießen und Zahlen
 - **🪣 Gießkanne** (Markt 20 🪙 oder Werkstatt 2 🔩): Tippe ein wachsendes Beet an – es ist ein Viertel schneller
   reif (einmal pro Pflanze, man sieht dunkle, feuchte Erde). **Regen gießt** alle Beete von selbst.

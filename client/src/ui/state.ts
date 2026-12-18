@@ -26,6 +26,8 @@ export let account: Me | null = null;
 export let armed: ActionOption | null = null;
 export let waiting = 0;
 export let goalPending = false;
+/** my backpack, as this page knows it (test hook) */
+(window as unknown as { __inv: unknown }).__inv = () => inv;
 
 // Other files read these directly (live bindings) and change them through the setters.
 export function setGame(v: GameHandle | null) { game = v; }

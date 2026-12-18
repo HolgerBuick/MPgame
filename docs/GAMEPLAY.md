@@ -33,7 +33,10 @@ Everything is done by tapping, there is no tool to pick:
 - **Vehicles and loads, without menus:** tapping my vehicle shows buttons in the action bar (get on / take off /
   hitch, 📥 load everything from the backpack, 📤 unload as much as fits); each walks there first (`goNear`, route
   `then`). When the backpack is full, gathered things spill into my plane or trailer if it stands within 8 tiles
-  (`spill`, `moved` message → "+2 🪨 → ✈️"). Tapping my storehouse: 📥 store everything (backpack + my loaded vehicles
+  (`spill`, `moved` message → "+2 🪨 → ✈️"). The tractor itself carries nothing: what it harvests goes into the
+  backpack, or the hitched trailer. A "full" refusal shows one toast (`fullHelp` in `client/src/ui/comfort.ts`, at most
+  every 6 s) with the load, what helps in this situation (hitch the trailer, park a vehicle nearby, storehouse,
+  market) and a button: "🏚 All into the storehouse" (nearest own storehouse, `storeAll`) or "🎒 Open backpack". Tapping my storehouse: 📥 store everything (backpack + my loaded vehicles
   within 3 tiles, `storeAll`) or open it to take things out. Bottom bar: 🎒 Backpack (also lists where my vehicles
   stand) · 🏪 Market · 🏚 Store. The top button is the vehicle action of the moment (get off / land / take off).
 - **Building:** fence, gate, stone path, wooden floor, scarecrow cost materials directly; tapping something built offers

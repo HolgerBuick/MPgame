@@ -19,6 +19,7 @@ import { news, tick } from "./ui/ticker";
 import { renderActions, renderMode, showActions } from "./ui/actions";
 import { closeSheet, openSheet, renderSheet } from "./ui/sheets";
 import "./ui/admin"; // the admin area wires its own buttons
+import { fullHelp } from "./ui/comfort";
 
 document.documentElement.lang = lang;
 // Static texts in the page: data-i18n (text), data-i18n-ph (placeholder), data-i18n-title (tooltip).
@@ -112,6 +113,7 @@ export function play(code: string) {
     },
     onDaily: (d) => offerDaily(d.streak),
     onToast: toast,
+    onFull: fullHelp,
     onQueue: (n) => { setWaiting(n); renderMode(); },
     onFollow: (following) => show("centerBtn", !following),
     onClose: (reason) => { leave(); void showLobby(reason); },

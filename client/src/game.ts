@@ -143,6 +143,8 @@ interface Callbacks {
   onSelect(sel: Selection | null): void;
   onInv(items: Inventory, stats: Stats): void;
   onToast(text: string): void;
+  /** the backpack is full: explain what helps (depends on what I ride and own) */
+  onFull(): void;
   /** In repeat mode: how many actions are still waiting. */
   onQueue(count: number): void;
   onFollow(following: boolean): void;
@@ -308,9 +310,9 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     create() {
       // for automated UI tests: where a world point is on screen
       (window as unknown as { __me: unknown }).__me = () => { const e = players.get(you); return e && { x: e.target.x, y: e.target.y, facing: e.facing, frame: e.sprite.frame.name, heading: e.heading, alt: e.alt }; };
-      // where my figure is drawn (tiles), and whether that is my own prediction (test hook)
       // the crop on a tile, as this client knows it (test hook)
       (window as unknown as { __crop: unknown }).__crop = (x: number, y: number) => crops.get(y * WORLD_W + x);
+      // where my figure is drawn (tiles), and whether that is my own prediction (test hook)
       (window as unknown as { __drawn: unknown }).__drawn = () => { const e = players.get(you); return e && { x: e.dx, y: e.dy, predicting, heading: e.heading }; };
       (window as unknown as { __toScreen: unknown }).__toScreen = (wx: number, wy: number) => { const c = this.cameras.main; return { x: (wx - c.worldView.x) * c.zoom, y: (wy - c.worldView.y) * c.zoom }; };
       scene = this;
@@ -495,7 +497,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         nextCropDraw = 0;
         if (selected && selected.y * WORLD_W + selected.x === m.i) select(selected.x, selected.y);
       } else if (m.t === "fail") {
-        cb.onToast(t(m.reason));
+        if (m.reason === "full") cb.onFull(); else cb.onToast(t(m.reason));
         play("fail");
       } else if (m.t === "damage") {
         if (m.hits) { damage.set(m.i, m.hits); if (this.nearMe(m.i)) play("ram"); } else damage.delete(m.i);

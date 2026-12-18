@@ -1,5 +1,6 @@
 // Comfort (protocol, API, then the phone browser): throwing something away can be undone, ideas/problems and
-// browser errors reach the admins, bigger text, the map marks ripe fields and hungry animals, loading tips.
+// browser errors reach the admins, bigger text, the map marks ripe fields and hungry animals, loading tips,
+// a full backpack explains itself and offers the storehouse.
 import { B, sleep, ok, start, stop, api, join, send, editSave, dayNow, setup, W, OUT, chromium, enterGame, closeCards } from "./lib.mjs";
 setup("comfort");
 await start();
@@ -15,8 +16,10 @@ editSave(w.id, (save) => {
     if (save.tiles[i] !== 13) { save.tiles[i] = 0; delete save.crops[i]; delete save.builtBy[i]; }
   }
   save.tiles[50 * W + 30] = 5; save.crops[50 * W + 30] = { type: "wheat", at: Date.now() - 3_600_000 }; // ripe
+  save.tiles[50 * W + 35] = 5; save.crops[50 * W + 35] = { type: "wheat", at: Date.now() - 3_600_000 }; // ripe, for the full bag
+  save.tiles[53 * W + 37] = 12; save.builtBy[53 * W + 37] = id; // my storehouse
   save.positions[id] = { x: 32.5, y: 48.5 };
-  save.inventories[id] = { coins: 50, wood: 5, stone: 3 };
+  save.inventories[id] = { coins: 50, wood: 5, stone: 3, fish: 42 }; // 50: full (a harvest of 5 never fits)
   save.stats[id] = { lvlPaid: 99, dailyDay: dayNow(), chop: 1, "goal:chop": 1 };
 });
 await start();
@@ -76,6 +79,24 @@ const dot = await p.evaluate(() => {
 ok("a yellow dot on the ripe field: " + dot, dot[0] > 200 && dot[1] > 180 && dot[2] < 120);
 await p.screenshot({ path: OUT + "/comfort-map.png" });
 await p.click("#sheetClose"); await sleep(300);
+// a full backpack: harvesting fails, the message says why and offers the storehouse, which takes it all
+await p.evaluate(() => (window.__sfx = []));
+const tapField = async () => { const f = await p.evaluate(() => window.__toScreen(35.5 * 32, 50.5 * 32)); await p.touchscreen.tap(f.x, f.y); };
+await tapField();
+for (let k = 0; k < 40 && !(await p.textContent("#toasts")).includes("Kein Platz"); k++) await sleep(200);
+const full = await p.textContent("#toasts");
+ok("full: how full, what helps, a storehouse button: " + full, /Kein Platz mehr im Rucksack \(4\d\/50\)/.test(full) && full.includes("in dein Lagerhaus") && (await p.isVisible("#toasts button:has-text('Alles ins Lagerhaus')")));
+await p.screenshot({ path: OUT + "/comfort-full.png" });
+await p.click("#toasts button:has-text('Alles ins Lagerhaus')");
+let bag = {};
+for (let k = 0; k < 60; k++) { bag = await p.evaluate(() => window.__inv()); if (bag && !bag.fish) break; await sleep(200); }
+ok("everything walked into the storehouse: " + JSON.stringify(bag), bag && !bag.fish && !bag.wood);
+// (the camera may still glide after the walk to the storehouse: tap again if the first tap missed the field)
+for (let tries = 0; tries < 3 && !bag?.wheat; tries++) {
+  await sleep(800); await tapField();
+  for (let k = 0; k < 25 && !bag?.wheat; k++) { await sleep(200); bag = await p.evaluate(() => window.__inv()); }
+}
+ok("then the harvest works: " + JSON.stringify(bag), bag?.wheat > 0);
 // bigger text, and an idea sent from the menu
 await p.click("#menuBtn"); await sleep(400);
 const h0 = await p.evaluate(() => document.getElementById("nav").getBoundingClientRect().height);
