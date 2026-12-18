@@ -61,7 +61,9 @@ await closeCards(p);
 ok("loading tips kept for the next start", (await p.evaluate(() => localStorage.getItem("bootTips")))?.startsWith("Tipp:"));
 // undo in the backpack
 await p.click("#bagBtn"); await sleep(500);
-await p.click("#sheetBody button.drop >> nth=0"); await sleep(600);
+// tapped just below its edge: small buttons have a bigger tap area than they look
+const bin = await p.evaluate(() => { const r = document.querySelector("#sheetBody button.drop").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.bottom + 3 }; });
+await p.touchscreen.tap(bin.x, bin.y); await sleep(600);
 const tst = await p.textContent("#toasts");
 ok("thrown away without a question, with an undo button: " + tst, tst.includes("🗑") && tst.includes("Rückgängig"));
 await p.screenshot({ path: OUT + "/comfort-undo.png" });

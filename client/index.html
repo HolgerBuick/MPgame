@@ -197,6 +197,12 @@
     .line .n { font-weight: 600; min-width: 2.5em; text-align: right; }
     .line button, .bigBtn { border: 0; border-radius: 8px; background: #3d7de0; color: #fff; padding: 8px 10px; font-size: 14px; min-width: 52px; }
     .line button:disabled { background: #2b3444; color: #778; }
+    /* Small buttons get a bigger invisible tap area (about 44 px), so a finger hits them without making lists longer:
+       it reaches into the row's own padding, not into the next row. */
+    .line button, .boxHead .x, .swatches button, #top button { position: relative; }
+    .line button::after, .boxHead .x::after { content: ""; position: absolute; inset: -5px -2px; }
+    .swatches button::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; }
+    #top button::after { content: ""; position: absolute; inset: -2px -3px; }
     .bigBtn { width: 100%; margin-top: 10px; padding: 11px; font-size: 15px; }
     .bigBtn.red { background: #8a3a3a; }
     @media (max-height: 520px) {

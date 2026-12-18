@@ -233,8 +233,9 @@ Nichts geht verloren, nichts verdirbt fies.
 und nichts schnelle Reaktionen verlangt.
 
 **Aufgaben:**
-- [ ] Schriftgröße im Menü einstellbar (klein/mittel/groß); alle Tippflächen mindestens 44 px.
-      *Teil erledigt:* „🔠 Schriftgröße: normal/groß“ im ☰-Menü vergrößert die ganze Bedienung (`ui/comfort.ts`).
+- [x] Schriftgröße im Menü einstellbar (klein/mittel/groß); alle Tippflächen mindestens 44 px.
+      *Erledigt:* „🔠 Schriftgröße: normal/groß“ im ☰-Menü vergrößert die ganze Bedienung (`ui/comfort.ts`); kleine
+      Knöpfe (Listen, ✕, Farben, ☰) haben eine unsichtbar größere Tippfläche von etwa 44 px (`::after` in `index.html`).
 - [x] „Weniger Bewegung“ (Konfetti, Wackeln aus) – auch automatisch bei `prefers-reduced-motion`.
 - [x] Zustände nicht nur über Farbe zeigen (z. B. reif = Glitzern *und* Symbol).
       *Erledigt:* Reifes funkelt (Form und Bewegung), Tiere tragen Symbole; fremde Tore haben zum roten Knauf ein

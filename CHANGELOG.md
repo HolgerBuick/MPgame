@@ -8,6 +8,8 @@ Neueste Änderungen oben. Technische Einzelheiten stehen in den Commit-Nachricht
 - **Blumen helfen:** Jedes Blumenbeet (oder jede Sonnenblume) bis 2 Felder entfernt macht den Honig 15 % schneller,
   höchstens vier. Den Bienenstock antippen zeigt, wie lange es noch dauert und wie viele Blumen mithelfen.
 - **🍰 Honigkuchen** in der Küche: 2 🍯 + 1 🥚 + 2 🌾. Honig und Honigkuchen haben ihren Platz im Album.
+- **Leichter zu treffen:** Kleine Knöpfe (Verkaufen, Liefern, 🗑, ✕, Farben, ☰) reagieren jetzt auch, wenn man
+  knapp daneben tippt – sie sehen gleich aus, haben aber eine größere Tippfläche.
 - **Schutz vor Überflutung:** Der Server nimmt pro Verbindung nur so viele Nachrichten an, wie ein Mensch beim
   Spielen schicken kann, und von einer Adresse höchstens 20 neue Konten pro Stunde. Beim normalen Spielen merkt man
   davon nichts.
