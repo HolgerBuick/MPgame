@@ -1,9 +1,11 @@
-// "Today": the daily tasks and the event of the hour, in one small line under the goal (a tap shows more), and the
-// collection album in the menu. What counts and pays is decided by the server; this only shows it.
+// "Today": the daily tasks, the event of the hour and the season, in one small line under the goal (a tap shows
+// more), and the collection album in the menu. What counts and pays is decided by the server; this only shows it.
 import {
-  ALBUM, ITEMS, TASKS, TASKS_BONUS, TASKS_PER_DAY, dayNumber, eventAt, pageKey, seenKey, taskKeys, type Stats,
+  ALBUM, ITEMS, SEASON_CROP, SEASON_ICON, TASKS, TASKS_BONUS, TASKS_PER_DAY, dayNumber, eventAt, pageKey, seasonEnds,
+  seenKey, taskKeys, type Stats,
 } from "@mpgame/shared";
-import { eventText, itemName, pageName, statText, t } from "../i18n";
+import { eventText, itemName, pageName, seasonName, statText, t } from "../i18n";
+import { currentSeason } from "../daytime";
 import { $, el, show, toast } from "./dom";
 import { game, stats } from "./state";
 import { list } from "./format";
@@ -11,7 +13,7 @@ import { list } from "./format";
 /** A picture for each counter, for the short line. */
 const STAT_ICON: Record<string, string> = {
   chop: "🪓", mine: "⛏", mineOre: "🔩", harvest: "🌾", till: "🟫", "sow:wheat": "🌱", "sow:carrot": "🥕",
-  "sow:pumpkin": "🎃", plantTree: "🌳", sell: "🪙", fish: "🎣", order: "📜", collect: "🥚", cook: "🍳",
+  "sow:pumpkin": "🎃", "sow:season": "🌰", plantTree: "🌳", sell: "🪙", fish: "🎣", order: "📜", collect: "🥚", cook: "🍳",
 };
 
 /** Today's tasks of the player (empty until the server has picked them). */
@@ -26,13 +28,12 @@ export function todaysTasks(st: Stats = stats, now = game?.now() ?? Date.now()) 
 }
 
 export function renderToday() {
-  const now = game?.now() ?? Date.now(), tasks = todaysTasks(stats, now), ev = eventAt(now);
-  if (!tasks.length && !ev) { show("today", false); return; }
-  show("today", true);
+  const now = game?.now() ?? Date.now(), tasks = todaysTasks(stats, now), ev = eventAt(now), season = currentSeason(now);
+  show("today", true); // the season is always there
   const allDone = tasks.length > 0 && tasks.every((x) => x.done);
   const short = allDone ? `📅 ✓✓✓` : `📅 ${tasks.map((x) => `${STAT_ICON[x.def.stat] ?? "•"} ${x.done ? "✓" : `${x.n}/${x.def.n}`}`).join(" · ")}`;
   const left = ev ? Math.max(1, Math.ceil((ev.until - now) / 60_000)) : 0;
-  $("todayLine").textContent = [tasks.length ? short : "", ev ? `${eventText(ev.kind)[0]} · ${t("eventLeft", t("minutes", left))}` : ""].filter(Boolean).join("  ");
+  $("todayLine").textContent = [tasks.length ? short : "", ev ? `${eventText(ev.kind)[0]} · ${t("eventLeft", t("minutes", left))}` : "", SEASON_ICON[season]].filter(Boolean).join("  ");
   const more = $("todayMore");
   more.replaceChildren();
   if (tasks.length) {
@@ -43,6 +44,9 @@ export function renderToday() {
     more.append(el("div", "hint", allDone ? t("tasksNone") : t("tasksAllHint", list(TASKS_BONUS))));
   }
   if (ev) more.append(el("div", "ev", `<b>${eventText(ev.kind)[0]}</b>: ${eventText(ev.kind)[1]} (${t("eventLeft", t("minutes", left))})`));
+  // the season: how long it still lasts, and what season seeds grow into now
+  const days = Math.ceil((seasonEnds(now) - now) / 86_400_000), crop = SEASON_CROP[season];
+  more.append(el("div", "ev season", `<b>${SEASON_ICON[season]} ${seasonName(season)}</b> · ${days > 1 ? t("seasonLeft", days) : t("seasonLast")}<br>${t("seasonHint", `${ITEMS[crop].icon} ${itemName(crop)}`)}`));
 }
 $("today").classList.toggle("open", localStorage.getItem("todayOpen") === "1");
 $("today").onclick = () => localStorage.setItem("todayOpen", $("today").classList.toggle("open") ? "1" : "0");

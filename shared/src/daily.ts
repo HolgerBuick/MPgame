@@ -85,6 +85,8 @@ export const ALBUM: AlbumPage[] = [
   { id: "water", icon: "🎣", items: ["fish", "bigFish"], reward: { coins: 40 } },
   { id: "farm", icon: "🐾", items: ["egg", "wool", "milk"], reward: { coins: 80 } },
   { id: "kitchen", icon: "🍳", items: ["bread", "soup", "cheese", "cake"], reward: { coins: 120, gold: 1 } },
+  // a page for the whole year: each season plant only grows in its week, the night fish only bites at night
+  { id: "year", icon: "🍂", items: ["strawberry", "sunflower", "corn", "cabbage", "nightFish"], reward: { coins: 250, gold: 2 } },
 ];
 export const seenKey = (item: ItemId) => `seen:${item}`;
 export const pageKey = (page: string) => `page:${page}`;

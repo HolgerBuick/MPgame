@@ -2,6 +2,25 @@
 
 Neueste Änderungen oben. Technische Einzelheiten stehen in den Commit-Nachrichten.
 
+## 2026-12-18 (7) – Komfort
+- **↩ Rückgängig:** Wegwerfen im Rucksack fragt nicht mehr nach – dafür kann man es 30 Sekunden lang mit einem
+  Knopf in der Meldung zurückholen.
+- **Karte:** gelbe Punkte zeigen reife Felder, rote Ringe hungrige Tiere, grüne Ringe Tiere zum Einsammeln.
+- **💬 Idee oder Problem melden** im ☰-Menü: die Nachricht landet auf dem Server; Admins lesen sie im Admin-Bereich
+  unter „💬 Meldungen“. Fehler im Browser werden dort auch (ohne Namen) gesammelt, damit sie behoben werden können.
+- **🔠 Schriftgröße** im ☰-Menü: „groß“ macht die ganze Bedienung größer.
+- **Beim Laden** läuft ein Balken und es gibt einen Spieltipp.
+- Der Admin-Bereich ließ sich nicht mehr öffnen – behoben.
+
+## 2026-12-18 (6) – Jahreszeiten
+- **Jede Woche eine Jahreszeit** 🌸☀️🍂❄️ (Montag bis Sonntag, für alle gleich): Wiesen und Bäume haben andere
+  Farben – Blüten im Frühling, buntes Laub (das von den Bäumen fällt) im Herbst, Schnee im Winter, und statt Regen
+  schneit es. Die Zeile unter dem Ziel zeigt die Jahreszeit; antippen sagt, wie lange sie noch dauert.
+- **🌰 Saison-Saat** (Markt, 8 🪙) wächst zur Pflanze der Jahreszeit: 🍓 Erdbeeren, 🌻 Sonnenblumen, 🌽 Mais,
+  🥬 Winterkohl. Sie bringt etwas mehr als Karotten. Eine neue Album-Seite „Ein Jahr“ sammelt alle vier.
+- **✨ Prachtfrucht:** Manchmal bringt eine Ernte zwei Früchte mehr – Sterne sprühen aus dem Feld.
+- **🐡 Nachtfisch:** Nachts beißt selten ein wertvoller Nachtfisch – ein Grund, auch abends zu angeln.
+
 ## 2026-12-18 (5) – Bewegung
 - **Die Figur folgt sofort:** Wer mit dem Finger oder den Pfeiltasten steuert, sieht die Figur ohne Verzögerung
   loslaufen; die anderen Spieler gleiten gleichmäßig statt ruckelnd.

@@ -1,7 +1,7 @@
 // Storehouses, throwing things away, and moving loads between backpack, vehicles and storehouses (a full backpack spills into a vehicle nearby).
 // Functions of a running World (server/src/world.ts), split out by topic; `w` is the world.
 import {
-  MAX_STACK, TILE, WORLD_H, WORLD_W, inReach, isItem, VEHICLE_ROOM, type VehicleKind, STORE_SIZE, loadOf, takesRoom,
+  MAX_STACK, TILE, UNDO_MS, WORLD_H, WORLD_W, inReach, isItem, VEHICLE_ROOM, type VehicleKind, STORE_SIZE, loadOf, takesRoom,
   type Inventory, type ItemId,
 } from "@mpgame/shared";
 import type { Conn, World } from "../world.js";
@@ -68,7 +68,19 @@ export function drop(w: World, c: Conn, item: unknown, n: unknown) {
   const m = Math.min(Math.floor(Number(n)) || 0, w.count(c, item));
   if (m < 1) return;
   w.take(c, { [item]: m });
+  c.dropped = { items: { [item]: m }, at: Date.now() };
   tellMoved(w, c, { [item]: m }, "gone");
+  w.sendInv(c);
+}
+
+/** Takes back what was thrown away last, if it was only just now and there is room for it. */
+export function undrop(w: World, c: Conn) {
+  const d = c.dropped;
+  if (!d || Date.now() - d.at > UNDO_MS) return;
+  if (!w.fits(c, d.items)) return w.fail(c, "full");
+  c.dropped = undefined;
+  w.give(c, d.items);
+  tellMoved(w, c, d.items, "bag");
   w.sendInv(c);
 }
 

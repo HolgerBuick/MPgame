@@ -1,5 +1,5 @@
-// The admin area: all worlds and players.
-import { api, type AdminUser, type AdminWorld } from "../api";
+// The admin area: all worlds and players, and what players and browsers reported.
+import { api, type AdminUser, type AdminWorld, type Report } from "../api";
 import { t } from "../i18n";
 import { $, el } from "./dom";
 import { errText, play, setScreen, showLobby, showPassword } from "../main";
@@ -8,7 +8,7 @@ import { when } from "./format";
 import { btn } from "./sheets";
 
 // ---- Admin: all worlds and players ----
-let adminTab: "worlds" | "users" = "worlds";
+let adminTab: "worlds" | "users" | "reports" = "worlds";
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 export async function showAdmin(tab = adminTab) {
@@ -16,10 +16,12 @@ export async function showAdmin(tab = adminTab) {
   setScreen("admin");
   $("tabWorlds").classList.toggle("on", tab === "worlds");
   $("tabUsers").classList.toggle("on", tab === "users");
+  $("tabReports").classList.toggle("on", tab === "reports");
   const body = $("adminBody");
   try {
     if (tab === "worlds") renderAdminWorlds(await api.admin.worlds());
-    else renderAdminUsers(await api.admin.users());
+    else if (tab === "users") renderAdminUsers(await api.admin.users());
+    else renderAdminReports(await api.admin.reports());
   } catch (e) {
     body.replaceChildren(el("p", "err", esc(errText(e))));
   }
@@ -79,7 +81,20 @@ export function renderAdminUsers(list: AdminUser[]) {
   }
   $("adminBody").replaceChildren(...parts);
 }
+/** Ideas and problems from players, and errors from their browsers, newest first. */
+export function renderAdminReports(list: Report[]) {
+  const parts: HTMLElement[] = [];
+  if (!list.length) parts.push(el("p", "", t("reportsNone")));
+  else parts.push(btn(`🗑 ${t("clearReports")} (${list.length})`, () => void adminDo(() => api.admin.clearReports()), false, "bigBtn red"));
+  for (const r of list) {
+    const what = r.kind === "feedback" ? `💬 ${t("reportFeedback")}` : `⚠️ ${t("reportError")}`;
+    parts.push(el("div", `item report ${r.kind}`, `<b>${what}</b>${r.name ? ` · ${esc(r.name)}` : ""}${r.world ? ` · ${esc(r.world)}` : ""}
+      <div class="sub">${when(r.at)}</div><div class="text">${esc(r.text)}</div>`));
+  }
+  $("adminBody").replaceChildren(...parts);
+}
 $("adminBtn").onclick = () => void showAdmin("worlds");
 $("adminBack").onclick = () => void showLobby();
 $("tabWorlds").onclick = () => void showAdmin("worlds");
 $("tabUsers").onclick = () => void showAdmin("users");
+$("tabReports").onclick = () => void showAdmin("reports");

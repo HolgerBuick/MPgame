@@ -4,8 +4,10 @@ import {
   type ActionOption, type Notice, type Order, type Animal, type AnimalKind, type RecipeId, ANIMALS, type ParkedVehicle, type VehicleKind, type ClientMsg, type Crop, type Inventory, type ItemId, type PlayerState, type ServerMsg, type Stats, type Project,
 } from "@mpgame/shared";
 import { Ambient, darkness, dayTime } from "./ambient";
+import { currentSeason } from "./daytime";
 import { animalTexture } from "./animals";
-import { SEA_COLOR, framePos, groundFrame, makeTileTexture, objectFrame } from "./tiles";
+import type { MapInfo } from "./minimap";
+import { SEA_COLOR, framePos, groundFrame, makeTileTexture, objectFrame, setSeason } from "./tiles";
 import { FIGURE_SCALE, figureTexture, frameName, planeTexture, tractorTexture, trailerTexture, type Facing } from "./figure";
 import { cropName, t } from "./i18n";
 import { engineLevel, engineOn, play } from "./sfx";
@@ -37,6 +39,8 @@ export interface GameHandle {
   craft(item: ItemId): void;
   /** Throw away n of an item. */
   drop(item: ItemId, n: number): void;
+  /** Takes back what was just thrown away (for a little while). */
+  undrop(): void;
   /** Height (screen px) covered by menus at the bottom: the figure is kept in view above them. */
   setBottomInset(px: number): void;
   /** Make the camera follow the figure again. */
@@ -110,7 +114,7 @@ export interface GameHandle {
   /** Ripe crops and my animals with something to collect, within `range` tiles; the nearest of them. */
   ready(range: number): { crops: number; animals: number; nearest: { x: number; y: number; animal?: number } | null };
   /** Everything the map needs: tiles, players, my vehicles and storehouses. */
-  mapInfo(): { tiles: number[]; me: { x: number; y: number } | null; players: { id: string; name: string; x: number; y: number; flying: boolean }[]; vehicles: ParkedVehicle[]; stores: number[]; animals: Animal[] };
+  mapInfo(): MapInfo;
 }
 
 /** The tapped tile and what can be done there. */
@@ -308,6 +312,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       (window as unknown as { __drawn: unknown }).__drawn = () => { const e = players.get(you); return e && { x: e.dx, y: e.dy, predicting, heading: e.heading }; };
       (window as unknown as { __toScreen: unknown }).__toScreen = (wx: number, wy: number) => { const c = this.cameras.main; return { x: (wx - c.worldView.x) * c.zoom, y: (wy - c.worldView.y) * c.zoom }; };
       scene = this;
+      setSeason(currentSeason()); // meadows and trees in the colours of the week's season
       makeTileTexture(this, T);
       cb.onTileIcons(tileIcons(this));
       this.cameras.main.setBackgroundColor(SEA_COLOR); // open sea around the island (same as water tiles)
@@ -458,6 +463,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         cb.onInv(m.inv, m.stats);
       } else if (m.t === "reward") {
         if (m.why === "lucky") this.luckyBurst(m.gives);
+        else if (m.why === "prize") this.luckyBurst(m.gives, t("prize"), m.x, m.y); // bursts out of the field
         cb.onReward(m);
       } else if (m.t === "daily") {
         cb.onDaily(m);
@@ -894,19 +900,20 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       return !!me && Math.abs((i % WORLD_W) - me.x) < 12 && Math.abs(Math.floor(i / WORLD_W) - me.y) < 12;
     }
 
-    /** A lucky find: stars burst out of the figure, and what was found rises in gold. */
-    luckyBurst(gives: Inventory) {
+    /** A lucky find: stars burst out of the figure (or the tile `tx`,`ty`), and what was found rises in gold. */
+    luckyBurst(gives: Inventory, title = t("lucky"), tx?: number, ty?: number) {
       const me = players.get(you);
       if (!me) return;
       play("lucky");
-      const x = me.sprite.x, y = me.sprite.y - T * 0.6;
+      const onTile = tx !== undefined && ty !== undefined;
+      const x = onTile ? (tx + 0.5) * T : me.sprite.x, y = onTile ? (ty + 0.3) * T : me.sprite.y - T * 0.6;
       for (let k = 0; k < 14; k++) {
         const a = (k / 14) * Math.PI * 2, r = T * (1.2 + Math.random() * 0.8);
         const s = this.add.text(x, y, k % 3 ? "✨" : "⭐", { fontSize: `${12 + Math.random() * 10}px` }).setOrigin(0.5).setDepth(7);
         this.tweens.add({ targets: s, x: x + Math.cos(a) * r, y: y + Math.sin(a) * r * 0.8, alpha: 0, scale: 0.4, duration: 900 + Math.random() * 300, ease: "Cubic.easeOut", onComplete: () => s.destroy() });
       }
       const label = (Object.entries(gives) as [ItemId, number][]).map(([k, n]) => `+${n} ${ITEMS[k].icon}`).join(" ");
-      const txt = this.add.text(x, y - T * 0.6, `${t("lucky")} ${label}`, {
+      const txt = this.add.text(x, y - T * 0.6, `${title} ${label}`, {
         fontSize: "17px", fontStyle: "bold", color: "#ffe066", stroke: "#5a3a00", strokeThickness: 5,
       }).setOrigin(0.5).setDepth(7).setScale(0.3);
       this.tweens.add({ targets: txt, scale: 1, duration: 300, ease: "Back.easeOut" });
@@ -1079,6 +1086,28 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
           g.fillStyle(0x3fae3f).fillRect(cx - 1, py + 5, 3, 6);
           g.fillStyle(0xe8771e).fillEllipse(cx, py + 19, 24, 18);
           g.fillStyle(0xc65f12).fillRect(cx - 1, py + 11, 2, 16).fillRect(cx - 7, py + 13, 2, 12).fillRect(cx + 5, py + 13, 2, 12);
+        } else if (c.type === "strawberry") { // a low bush with red berries
+          g.fillStyle(0x3fae3f).fillEllipse(cx, py + 20, 26, 14);
+          for (const [dx, dy] of [[-7, 20], [1, 24], [8, 19], [-2, 16]]) {
+            g.fillStyle(0xe23a3a).fillTriangle(cx + dx - 3, py + dy - 2, cx + dx + 3, py + dy - 2, cx + dx, py + dy + 4);
+            g.fillStyle(0x3fae3f).fillRect(cx + dx - 1, py + dy - 4, 2, 2);
+          }
+        } else if (c.type === "sunflower") { // a tall stalk with a big yellow head
+          g.fillStyle(0x3f9e3a).fillRect(cx - 1, py + 10, 3, 20).fillEllipse(cx - 5, py + 22, 8, 4).fillEllipse(cx + 6, py + 19, 8, 4);
+          g.fillStyle(0xffcc22);
+          for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2; g.fillCircle(cx + Math.cos(a) * 6, py + 8 + Math.sin(a) * 6, 3); }
+          g.fillStyle(0x6b3d12).fillCircle(cx, py + 8, 4.5);
+        } else if (c.type === "corn") { // two tall green plants with yellow cobs
+          for (const dx of [-6, 6]) {
+            g.fillStyle(0x4f9e3a).fillRect(cx + dx - 1, py + 4, 3, 26).fillTriangle(cx + dx, py + 18, cx + dx - 8, py + 12, cx + dx - 1, py + 22);
+            g.fillStyle(0xf2cf3a).fillEllipse(cx + dx + 3, py + 15, 5, 11);
+            g.fillStyle(0x8fbf4a).fillTriangle(cx + dx + 1, py + 20, cx + dx + 6, py + 20, cx + dx + 3, py + 9);
+          }
+        } else if (c.type === "cabbage") { // a round pale-green head with leaves around it
+          g.fillStyle(0x4f9e3a).fillEllipse(cx - 7, py + 22, 12, 8).fillEllipse(cx + 7, py + 22, 12, 8);
+          g.fillStyle(0x9fd47a).fillCircle(cx, py + 18, 9);
+          g.fillStyle(0x7fbf5a).fillCircle(cx - 2, py + 17, 5);
+          g.lineStyle(1, 0x5f9e4a).strokeCircle(cx, py + 18, 9);
         }
         ripe.push(i); // ready to harvest: it twinkles (twinkle(), every frame)
       }
@@ -1662,6 +1691,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     buy(item, n) { send({ t: "buy", item, n }); },
     craft(item) { send({ t: "craft", item }); },
     drop(item, n) { send({ t: "drop", item, n }); },
+    undrop() { send({ t: "undrop" }); },
     recenter() { lastTapAt = -1e9; setFollow(true); },
     fly(on) { send({ t: "fly", on }); },
     flying: () => !!players.get(you)?.target.flying,
@@ -1765,8 +1795,9 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       const me = players.get(you)?.target;
       const stores: number[] = [];
       tiles.forEach((tl, i) => { if (tl === TILE.STORE && builtBy.get(i) === you) stores.push(i); });
+      // ripe crops (as the last drawing found them), so the map shows where to harvest
       return {
-        tiles, me: me ? { x: me.x, y: me.y } : null, stores, vehicles: parked.filter((v) => v.owner === you),
+        tiles, me: me ? { x: me.x, y: me.y } : null, stores, vehicles: parked.filter((v) => v.owner === you), ripe: [...ripe], now: serverNow(),
         animals: [...animals.values()].map((e) => e.a).filter((a) => a.owner === you),
         players: [...players.entries()].map(([id, p]) => ({ id, name: p.target.name, x: p.target.x, y: p.target.y, flying: !!p.target.flying })),
       };
@@ -1804,5 +1835,14 @@ function drawStage(g: Phaser.GameObjects.Graphics, type: string, stage: number, 
     g.fillStyle(leaf).fillCircle(cx - 8, py + 18, big ? 4 : 3).fillCircle(cx + 7, py + 17, big ? 4 : 3);
     if (big) g.fillStyle(0x7fae3a).fillEllipse(cx, py + 20, 13, 10);
     else g.fillStyle(leaf).fillCircle(cx, py + 18, 3);
+  } else if (type === "sunflower" || type === "corn") { // a tall green stalk, a closed bud when almost ripe
+    const h = big ? 20 : 12;
+    g.fillStyle(dark).fillRect(cx - 1, py + 26 - h, 3, h).fillEllipse(cx - 4, py + 22, 7, 3).fillEllipse(cx + 5, py + 20, 7, 3);
+    if (big) g.fillStyle(type === "corn" ? 0xbfd47a : 0x9fbf3a).fillCircle(cx, py + 26 - h, 3);
+  } else { // strawberry, cabbage: a low leafy rosette, wider when almost ripe
+    const r = big ? 7 : 5;
+    g.fillStyle(dark).fillCircle(cx - r / 1.5, py + 21, r / 1.6).fillCircle(cx + r / 1.5, py + 21, r / 1.6);
+    g.fillStyle(leaf).fillCircle(cx, py + 19, r / 1.4);
+    if (big && type === "strawberry") g.fillStyle(0xffffff).fillCircle(cx - 3, py + 17, 1.5).fillCircle(cx + 4, py + 18, 1.5); // flowers
   }
 }

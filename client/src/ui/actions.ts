@@ -1,6 +1,6 @@
 // The action bar (what can be done on the tapped tile, or with my vehicle/storehouse/animal/kitchen) and repeat mode.
 import {
-  CROPS, ITEMS, canAfford, loadOf, VEHICLE_ROOM, STORE_SIZE, ANIMALS, RECIPES, RECIPE_IDS, GIFT_REACH, giftable, DECO_BUILDS, hasTool, toolBonus, type ActionOption,
+  CROPS, ITEMS, SEASON_CROP, seasonAt, canAfford, loadOf, VEHICLE_ROOM, STORE_SIZE, ANIMALS, RECIPES, RECIPE_IDS, GIFT_REACH, giftable, DECO_BUILDS, hasTool, toolBonus, type ActionOption,
   type ItemId,
 } from "@mpgame/shared";
 import { type Selection } from "../game";
@@ -19,6 +19,7 @@ let decoFor: Selection | null = null;
 export function actionIcon(o: ActionOption): string {
   const sow: Record<string, string> = { "sow:wheat": "🌾", "sow:carrot": "🥕", "sow:pumpkin": "🎃" };
   if (sow[o.id]) return sow[o.id];
+  if (o.id === "sow:season") return ITEMS[SEASON_CROP[seasonAt(game?.now() ?? Date.now())]].icon; // what it grows into
   if (o.id === "plantTree") return "🌳";
   if (o.id === "fish") return "🎣";
   if (o.id === "remove") return "🔨";

@@ -2,7 +2,7 @@
 // Functions of a running World (server/src/world.ts), split out by topic; `w` is the world.
 import {
   CRAFTS, ITEMS, MAX_STACK, TILE, WORLD_H, WORLD_W, canAfford, isItem, type Order, FISH_REST_MS, ORDER_COUNT,
-  makeOrder, rollCatch, isRaining, sellPrice, eventAt, FISH_SWARM_BONUS, BITE_MIN_MS, BITE_MAX_MS, REEL_MS, REEL_SLACK_MS,
+  makeOrder, rollCatch, isRaining, isNight, sellPrice, eventAt, FISH_SWARM_BONUS, BITE_MIN_MS, BITE_MAX_MS, REEL_MS, REEL_SLACK_MS,
   REEL_BONUS, REEL_BIG, FINE_ROD_BIG,
 } from "@mpgame/shared";
 import type { Conn, World } from "../world.js";
@@ -108,12 +108,13 @@ function landCatch(w: World, c: Conn, good: boolean) {
   c.bite = undefined;
   const bonus = (isRaining(now) ? 0.2 : 0) + (eventAt(now)?.kind === "fishSwarm" ? FISH_SWARM_BONUS : 0) + (good ? REEL_BONUS : 0);
   const big = (good ? REEL_BIG : 0) + (w.count(c, "fineRod") > 0 ? FINE_ROD_BIG : 0);
-  const caught = rollCatch(Math.random, bonus, big);
+  const caught = rollCatch(Math.random, bonus, big, isNight(now));
   if (good) w.add(c, "reel");
   if (caught) {
     w.give(c, caught);
-    if (caught.fish || caught.bigFish) w.add(c, "fish");
+    if (caught.fish || caught.bigFish || caught.nightFish) w.add(c, "fish");
     if (caught.bigFish) news(w, c, "rareFish", "bigFish");
+    if (caught.nightFish) news(w, c, "rareFish", "nightFish");
     spill(w, c, caught);
     lucky(w, c, "fish");
   }

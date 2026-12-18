@@ -14,6 +14,7 @@ import { startBackups } from "./backup.js";
 const growScale = Number(process.env.GROW_SCALE);
 if (growScale > 0 && growScale !== 1) for (const d of Object.values(CROPS)) d.growMs = Math.round(d.growMs * growScale);
 import { WorldManager } from "./manager.js";
+import { Reports } from "./reports.js";
 import type { World } from "./world.js";
 
 const PORT = Number(process.env.PORT ?? 3000);
@@ -29,6 +30,9 @@ await startBackups({
 const manager = new WorldManager(new FileWorldStore(DATA_DIR));
 await manager.load();
 const users = new UserStore(USERS_FILE);
+// ideas/problems from players and errors from their browsers, for the admins (reports.ts)
+const reports = new Reports(process.env.REPORTS_FILE ?? join(dirname(DATA_DIR), "reports.json"));
+await reports.load();
 await users.load();
 
 // ---------- tiny JSON API ----------
@@ -149,6 +153,11 @@ const server = createServer(async (req, res) => {
     if (user.mustChange) return reply(res, 403, { error: "mustChange" }); // first choose a real password
 
     if (m === "GET" && path === "/api/worlds") return reply(res, 200, manager.listFor(user));
+    if (m === "POST" && (path === "/api/feedback" || path === "/api/report")) {
+      const { text, world } = await readJson(req);
+      const kept = reports.add(user.id, path === "/api/feedback" ? "feedback" : "error", user.name, text, world);
+      return kept || path === "/api/report" ? reply(res, 200, { ok: true }) : reply(res, 400, { error: "notKept" });
+    }
     if (m === "POST" && path === "/api/worlds") {
       const { name } = await readJson(req);
       return reply(res, 200, manager.info(await manager.create(asUser(user), String(name ?? ""))));
@@ -172,6 +181,10 @@ const server = createServer(async (req, res) => {
           return reply(res, 200, { deleted: ids.length });
         }
         if (m === "DELETE" && parts[1]) return reply(res, (await manager.delete(parts[1])) ? 200 : 404, {});
+      }
+      if (parts[0] === "reports") {
+        if (m === "GET") return reply(res, 200, reports.all());
+        if (m === "DELETE") { await reports.clear(); return reply(res, 200, {}); }
       }
       if (parts[0] === "users") {
         if (m === "GET" && parts.length === 1) {

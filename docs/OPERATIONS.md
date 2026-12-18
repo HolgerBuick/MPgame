@@ -8,8 +8,10 @@ server and never in git.)
 Players register with a name and a password (at least 4 characters). On first start the server creates the
 account **admin** with password **admin**; the first login with it must choose a new password before anything else.
 Admins get a "🛠 Admin" button in the lobby: list and delete worlds (one or all), enter any world, list players,
-set a player's password, make/remove admins, delete players (their worlds stay). After 10 wrong logins from one
-address, logging in is blocked there for 10 minutes.
+set a player's password, make/remove admins, delete players (their worlds stay), and read "💬 Reports": ideas and
+problems players sent from the ☰ menu (with their name) and errors from their browsers (without a name). They are
+kept in `reports.json` next to `users.json` (the newest 300; "Clear the list" empties it). After 10 wrong logins from
+one address, logging in is blocked there for 10 minutes.
 
 ## Install as an app
 

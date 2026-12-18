@@ -10,4 +10,5 @@ export * from "./daily.ts";
 export * from "./together.ts";
 export * from "./path.ts";
 export * from "./movement.ts";
+export * from "./seasons.ts";
 export * from "./protocol.ts";

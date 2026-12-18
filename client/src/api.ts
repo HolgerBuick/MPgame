@@ -25,6 +25,8 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 
 export interface Me { id: string; name: string; admin: boolean; mustChange: boolean }
 export interface AdminWorld extends WorldInfo { members: string[]; created: number; ownerName: string; memberNames: string[] }
+/** An idea or problem a player sent, or an error a browser reported (kept on the server for the admins). */
+export interface Report { at: number; kind: "feedback" | "error"; name: string; world?: string; text: string }
 export interface AdminUser { id: string; name: string; admin: boolean; created: number; lastLogin: number | null; worlds: string[] }
 
 function setLogin(r: { token: string; user: Me }) {
@@ -45,6 +47,9 @@ export const api = {
   logout() { token = ""; localStorage.removeItem("token"); },
   worlds: () => call<WorldInfo[]>("GET", "/api/worlds"),
   createWorld: (name: string) => call<WorldInfo>("POST", "/api/worlds", { name }),
+  feedback: (text: string, world: string) => call("POST", "/api/feedback", { text, world }),
+  /** Fire and forget: reporting an error must never cause another one. */
+  reportError: (text: string) => { call("POST", "/api/report", { text }).catch(() => {}); },
   admin: {
     worlds: () => call<AdminWorld[]>("GET", "/api/admin/worlds"),
     deleteWorld: (id: string) => call("DELETE", `/api/admin/worlds/${encodeURIComponent(id)}`),
@@ -52,6 +57,8 @@ export const api = {
     users: () => call<AdminUser[]>("GET", "/api/admin/users"),
     deleteUser: (id: string) => call("DELETE", `/api/admin/users/${encodeURIComponent(id)}`),
     setPassword: (id: string, password: string) => call("POST", `/api/admin/users/${encodeURIComponent(id)}/password`, { password }),
+    reports: () => call<Report[]>("GET", "/api/admin/reports"),
+    clearReports: () => call("DELETE", "/api/admin/reports"),
     setAdmin: (id: string, admin: boolean) => call("POST", `/api/admin/users/${encodeURIComponent(id)}/admin`, { admin }),
   },
 };

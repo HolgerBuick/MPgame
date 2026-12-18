@@ -4,7 +4,7 @@ import {
   TICK_RATE, TILE, WORLD_H, WORLD_W, actionsAt, canAfford, inReach, isBuilt, isSolid, planRoute, smoothPath, steer,
   routeSpeed, speedOf, type Point, type Ride, capacityOf, fits, loadOf, type FailReason, type Notice, type ActionOption, EMOTES, levelOf,
   levelReward, type ClientMsg, type Crop, type CropState, type Inventory, type ItemId, type PlayerState,
-  type ServerMsg, type Stats, type Tile, plantedAt, eventAt, ITEMS, isLook, toolBonus, hasTool, HOME,
+  type ServerMsg, type Stats, type Tile, plantedAt, eventAt, ITEMS, PRIZE_CHANCE, PRIZE_EXTRA, isLook, toolBonus, hasTool, HOME,
 } from "@mpgame/shared";
 import type { SavedWorld } from "./store.js";
 import type { User } from "./auth.js";
@@ -12,11 +12,14 @@ import { round, SPAWN } from "./util.js";
 import { claimDaily, claimGoal, grant, lucky, offerDaily } from "./features/rewards.js";
 import { craft, deliver, fish, orders, reel, stepFishing, trade } from "./features/market.js";
 import { animalCmd, animals, buyAnimal, cook, stepAnimals } from "./features/farm.js";
-import { cargo, cargoAll, drop, spill, spillRoom, store, storeAll } from "./features/storage.js";
+import { cargo, cargoAll, drop, spill, spillRoom, store, storeAll, undrop } from "./features/storage.js";
 import { board, checkVehicles, drive, fly, getOut, heal, leaveTractor, pushAgainst, ram, stepLanding, unhitch, vehicleList } from "./features/vehicles.js";
 import { flak, shoot } from "./features/combat.js";
 import { albumSeen, ensureTasks, taskProgress } from "./features/daily.js";
 import { contribute, gift, news, project } from "./features/together.js";
+
+/** For automated tests only: PRIZE_ODDS=1 makes every harvest a prize crop. */
+const PRIZE_ODDS = Number(process.env.PRIZE_ODDS) || PRIZE_CHANCE;
 
 export interface Conn {
   user: User;
@@ -42,6 +45,8 @@ export interface Conn {
   inT?: number;
   inTick?: number;
   inNew?: boolean;
+  /** what was thrown away last, and when (it can be taken back for UNDO_MS) */
+  dropped?: { items: Inventory; at: number };
   /** waiting actions, done one after another (the first one is being walked to) */
   queue: { x: number; y: number; action: string }[];
   /** chosen repeat-mode action (a tractor does it while driving), the last tile worked from, "out of x" told */
@@ -184,6 +189,8 @@ export class World {
       cargo(this, c, msg.kind, msg.item, msg.n);
     } else if (msg.t === "drop") {
       drop(this, c, msg.item, msg.n);
+    } else if (msg.t === "undrop") {
+      undrop(this, c);
     } else if (msg.t === "shoot") {
       shoot(this, c, msg.at);
     } else if (msg.t === "craft") {
@@ -372,9 +379,15 @@ export class World {
     this.give(c, opt.gives);
     const better = toolBonus(opt.id, this.inventory(c.user.id)); // a better tool brings a little more
     if (better && this.fits(c, better.gives)) this.give(c, better.gives);
-    if (opt.id === "harvest" && eventAt(Date.now())?.kind === "harvestFest") { // one more of the crop today
+    if (opt.id === "harvest") {
       const main = (Object.keys(opt.gives) as ItemId[]).find((k) => ITEMS[k].kind === "produce");
-      if (main && this.fits(c, { [main]: 1 })) this.give(c, { [main]: 1 });
+      if (main && eventAt(Date.now())?.kind === "harvestFest" && this.fits(c, { [main]: 1 })) this.give(c, { [main]: 1 }); // one more today
+      // now and then a prize crop: more of it, and a little celebration
+      if (main && Math.random() < PRIZE_ODDS && this.fits(c, { [main]: PRIZE_EXTRA })) {
+        this.give(c, { [main]: PRIZE_EXTRA });
+        this.add(c, "prize");
+        this.send(c.ws, { t: "reward", why: "prize", gives: { [main]: PRIZE_EXTRA }, x, y });
+      }
     }
     this.add(c, opt.id);
     spill(this, c, opt.gives);

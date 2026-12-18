@@ -19,8 +19,9 @@ oder sichtbar verändern.
 Lager und Markt werden mit der Zeit lang, und es gibt wenig *Entscheidungen* in der Schleife (was lohnt sich mehr?).
 
 **Aufgaben:**
-- [ ] Ernten bringt manchmal eine „Prachtfrucht“ (goldener Kürbis …) mit mehr Wert – kleine Überraschung in der
+- [x] Ernten bringt manchmal eine „Prachtfrucht“ (goldener Kürbis …) mit mehr Wert – kleine Überraschung in der
       häufigsten Handlung (`shared/src/farming.ts`, Server `act` in `world.ts`).
+      *Erledigt:* 4 % der Ernten bringen 2 Früchte mehr, mit Sternen aus dem Feld (`PRIZE_CHANCE` in `seasons.ts`).
 - [x] Marktpreise schwanken leicht pro Tag (gleich für alle, aus dem Datum berechnet wie das Wetter) und der Markt
       zeigt „heute gefragt: 🥕 +30 %“ – gibt eine echte Entscheidung, was man anbaut (`shared/src/market.ts`).
       *Erledigt:* zwei Waren pro Tag bringen +50 % (`wantedItems`, `sellPrice` in `shared/src/daily.ts`).
@@ -90,7 +91,9 @@ Lücken: Eigenes und Fremdes ist schwer zu unterscheiden; auf der Karte sieht ma
 
 **Aufgaben:**
 - [ ] Eigene Felder/Bauten mit einem dezenten Rahmen in der Spielerfarbe (Farbe kommt schon aus der Spieler-ID).
-- [ ] Minikarte zeigt reife Felder, hungrige Tiere und offene Aufträge als Punkte (`client/src/minimap.ts`).
+- [x] Minikarte zeigt reife Felder, hungrige Tiere und offene Aufträge als Punkte (`client/src/minimap.ts`).
+      *Erledigt:* gelbe Punkte für reife Felder, rote/grüne Ringe um hungrige/fertige Tiere, mit Legende.
+      (Aufträge gibt es nur am Markt, der schon ein Symbol hat.)
 - [ ] Ein „Was ist das?“-Langdruck auf jede Kachel/Sache mit kurzem Text.
 
 ## 6. Belohnungsrhythmus – ohne Druck
@@ -121,8 +124,9 @@ Jahreszeiten. Das Spiel sollte sich jede Woche ein bisschen anders anfühlen.
 - [x] **Kleine Ereignisse** aus dem Datum berechnet (für alle gleich): ein wandernder Händler mit seltener Ware, ein
       Schwarm Fische am Ufer, ein Regenbogen nach Regen mit Bonus-Ernte.
       *Erledigt (Teil):* Erntefest, Fischschwarm, Glücksstunde je eine Stunde (`eventAt`). Offen: wandernder Händler.
-- [ ] **Jahreszeiten** (eine pro Woche): andere Farben, eine Saison-Pflanze, Schnee im Winter.
-- [ ] Nachts Glühwürmchen und ein seltener Nachtfisch – ein Grund, auch abends zu spielen.
+- [x] **Jahreszeiten** (eine pro Woche): andere Farben, eine Saison-Pflanze, Schnee im Winter.
+      *Erledigt:* `shared/src/seasons.ts`; Farben in `tiles.ts`, Schnee und Herbstlaub in `ambient.ts`.
+- [x] Nachts Glühwürmchen und ein seltener Nachtfisch – ein Grund, auch abends zu spielen.
 
 ## 8. Gemeinsam spielen
 
@@ -223,6 +227,7 @@ und nichts schnelle Reaktionen verlangt.
 
 **Aufgaben:**
 - [ ] Schriftgröße im Menü einstellbar (klein/mittel/groß); alle Tippflächen mindestens 44 px.
+      *Teil erledigt:* „🔠 Schriftgröße: normal/groß“ im ☰-Menü vergrößert die ganze Bedienung (`ui/comfort.ts`).
 - [x] „Weniger Bewegung“ (Konfetti, Wackeln aus) – auch automatisch bei `prefers-reduced-motion`.
 - [ ] Zustände nicht nur über Farbe zeigen (z. B. reif = Glitzern *und* Symbol).
 
@@ -234,7 +239,8 @@ und nichts schnelle Reaktionen verlangt.
 sichert regelmäßig.
 
 **Aufgaben:**
-- [ ] Ladebildschirm mit Fortschritt und ein Spieltipp, statt leerer Seite.
+- [x] Ladebildschirm mit Fortschritt und ein Spieltipp, statt leerer Seite.
+      *Erledigt:* laufender Balken und ein Tipp (ab dem zweiten Besuch, in der eigenen Sprache; `index.html`).
 - [x] Phaser in eigenes Bündel aufteilen, damit Updates schneller laden (Vite `manualChunks`).
       *Erledigt:* Spielcode 180 kB statt 1,6 MB nach einem Update.
 - [ ] Bildrate auf schwachen Handys messen (e2e-Test misst schon Frames) und Teilcheneffekte dann drosseln.
@@ -250,12 +256,15 @@ sichert regelmäßig.
 
 **Aufgaben:**
 - [ ] „Rückgängig“ für das zuletzt Abgerissene/Weggeworfene (ein paar Sekunden lang, als Knopf im Toast).
+      *Teil erledigt:* Weggeworfenes – ohne Rückfrage, dafür 30 s lang „↩ Rückgängig“ im Toast (`undrop`).
+      Abgerissenes gibt ohnehin alles zurück.
 - [x] Sackgassen-Prüfung: Spieler steckt fest → „🏠 Nach Hause“ im Menü teleportiert zum Start.
       *Erledigt:* „🏠 Zurück zum Start“ im ☰-Menü (`home` in `server/src/world.ts`).
 - [x] Inselgenerator: vom Startplatz muss ein freier Weg zum Ufer führen (ein Test fand Inseln, auf denen Bäume
       und Felsen den Start einschließen; `server/src/worldgen.ts`, mit Wegsuche prüfen und notfalls Bäume entfernen).
       *Erledigt:* `shorePath` schlägt notfalls einen geraden Weg zum Wasser frei; ein Test prüft 40 Inseln.
-- [ ] Browser-Fehler automatisch an den Server melden (kleiner Endpunkt, ohne persönliche Daten).
+- [x] Browser-Fehler automatisch an den Server melden (kleiner Endpunkt, ohne persönliche Daten).
+      *Erledigt:* `/api/report`, ohne Namen gespeichert, im Admin-Bereich unter „💬 Meldungen“ (`server/src/reports.ts`).
 
 ## 17. Messen und Zuhören
 
@@ -264,7 +273,8 @@ sichert regelmäßig.
 **Aufgaben:**
 - [ ] Anonyme Zähler auf dem Server (wie viele Spieler erreichen Ziel 1, 5, 10 …; wie lange dauert Stufe 2) – nur
       Summen, keine Personen; sichtbar im Admin-Bereich.
-- [ ] Im Menü ein Knopf „💬 Idee oder Fehler melden“ (führt zur GitHub-Issue-Seite oder speichert eine kurze Nachricht).
+- [x] Im Menü ein Knopf „💬 Idee oder Fehler melden“ (führt zur GitHub-Issue-Seite oder speichert eine kurze Nachricht).
+      *Erledigt:* speichert die Nachricht auf dem Server; Admins lesen sie unter „💬 Meldungen“.
 
 ---
 
@@ -283,4 +293,8 @@ Jede Runde ist ein Prompt groß und für sich spielbar. Am meisten Wirkung für 
 6. ✅ **Runde 6 – Tiefe:** Werkzeug-Stufen, Angel-Moment, Rezeptketten (10), Balance-Test (11).
 7. ✅ **Runde 7 – Bewegung:** Vorhersage der eigenen Figur, gleitende Mitspieler, gerade Wege, Anfahren und Bremsen,
    gezeichneter Traktor mit schwenkendem Anhänger, Ein-/Aussteigen ohne Sprünge, Landeanflug.
-8. **Laufend:** Leistung (15), Feinschliff (16), Messen (17), Jahreszeiten (7), Push (12).
+8. ✅ **Runde 8 – Jahreszeiten & Nacht:** eine Jahreszeit pro Woche mit eigenen Farben und Saison-Pflanze, Schnee,
+   Herbstlaub, Nachtfisch, Prachtfrucht (6, 7).
+9. ✅ **Runde 9 – Komfort:** Ladebildschirm mit Tipp, Rückgängig beim Wegwerfen, Karten-Punkte, Fehler und Ideen
+   an den Server, größere Schrift (13, 14, 15, 16, 17).
+10. **Laufend:** Leistung (15), Feinschliff (16), Messen (17), „Was ist das?“ (5), Push (12).

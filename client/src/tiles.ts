@@ -8,7 +8,7 @@
 // Which picture a tile gets depends on its neighbours (shores, fringes, fences), see groundFrame / objectFrame.
 // Frames 0…TILES.length-1 are each tile type as a whole (ground + object), used as icons in the menus.
 import type Phaser from "phaser";
-import { TILE, TILES, WORLD_H, WORLD_W } from "@mpgame/shared";
+import { TILE, TILES, WORLD_H, WORLD_W, type Season } from "@mpgame/shared";
 
 type G = Phaser.GameObjects.Graphics;
 const COLS = 16;
@@ -127,7 +127,23 @@ const C = {
   sand: 0xe9d6a0, sandDark: 0xd8c084,
   water: 0x3b7fd9, waterLight: 0x67a7ec, foam: 0xf4fbff,
   shadow: 0x000000,
+  // tree crowns: dark underside, body, light top, highlight
+  leaf: [0x1e6a2c, 0x2a8a3b, 0x45a856, 0x6cc174],
 };
+/** What changes with the season: meadow and tree colours, flowers, blossoms and snow. */
+const SEASON_LOOK: Record<Season, { grass: number[]; leaf: number[]; flowers: boolean; blossom?: number; snow?: boolean }> = {
+  spring: { grass: [0x62b552, 0x52a046, 0x7fcc6a], leaf: [0x23753a, 0x34984a, 0x55b864, 0x7fd08a], flowers: true, blossom: 0xffb8d8 },
+  summer: { grass: [0x5aa94f, 0x4c9443, 0x72c062], leaf: [0x1e6a2c, 0x2a8a3b, 0x45a856, 0x6cc174], flowers: true },
+  autumn: { grass: [0x8ea64a, 0x7a9040, 0xa8b85a], leaf: [0x8a3a16, 0xc0601e, 0xe08a2a, 0xf2b24a], flowers: false },
+  winter: { grass: [0x9fb89a, 0x86a382, 0xdfe8e2], leaf: [0x1d4f35, 0x2a6646, 0x3d7d58, 0x5f9a78], flowers: false, snow: true },
+};
+let look = SEASON_LOOK.summer;
+/** Picks the colours for the next makeTileTexture (the season only changes once a week: a reload is enough). */
+export function setSeason(s: Season) {
+  look = SEASON_LOOK[s];
+  [C.grass, C.grassDark, C.grassLight] = look.grass;
+  C.leaf = look.leaf;
+}
 /** The colour of the open sea around the islands (the camera background). */
 export const SEA_COLOR = C.water;
 
@@ -143,7 +159,11 @@ function drawGrass(g: G, x: number, y: number, s: number, v: number) {
     g.fillStyle(C.grassDark).fillRect(x + bx, y + by, 1.5, 4).fillRect(x + bx + 2, y + by - 1, 1.5, 5);
     g.fillStyle(C.grassLight).fillRect(x + bx + 1, y + by + 1, 1, 3);
   }
-  if (v === 3) { // a few flowers
+  if (look.snow && v >= 1) { // patches of snow
+    g.fillStyle(0xf6fbff, 0.9).fillEllipse(x + 9 + v * 3, y + 12, 10, 5);
+    if (v >= 2) g.fillEllipse(x + 22, y + 24 - v * 2, 8, 4);
+  }
+  if (v === 3 && look.flowers) { // a few flowers
     for (const [bx, by, c] of [[10, 10, 0xffffff], [20, 16, 0xffe14d], [13, 24, 0xff8fb8], [25, 27, 0xffffff]] as const) {
       g.fillStyle(c).fillCircle(x + bx, y + by, 1.6);
       g.fillStyle(0xffc23d).fillCircle(x + bx, y + by, 0.7);
@@ -300,10 +320,15 @@ function drawObject(g: G, f: number, x: number, y: number, s: number) {
       shadow(g, x + 19, y + 27, 26, 8);
       g.fillStyle(0x6d4c2f).fillRect(x + 13, y + 18, 6, 11);
       g.fillStyle(0x5a3d24).fillRect(x + 17, y + 18, 2, 11);
-      g.fillStyle(0x1e6a2c).fillCircle(x + 16, y + 13, 12.5);
-      g.fillStyle(0x2a8a3b).fillCircle(x + 13, y + 11, 9).fillCircle(x + 20, y + 13, 7);
-      g.fillStyle(0x45a856).fillCircle(x + 11, y + 8, 4.5);
-      g.fillStyle(0x6cc174).fillCircle(x + 10, y + 7, 1.8);
+      g.fillStyle(C.leaf[0]).fillCircle(x + 16, y + 13, 12.5);
+      g.fillStyle(C.leaf[1]).fillCircle(x + 13, y + 11, 9).fillCircle(x + 20, y + 13, 7);
+      g.fillStyle(C.leaf[2]).fillCircle(x + 11, y + 8, 4.5);
+      g.fillStyle(C.leaf[3]).fillCircle(x + 10, y + 7, 1.8);
+      if (look.blossom) { // spring: blossoms on the crown
+        g.fillStyle(look.blossom);
+        for (const [bx, by] of [[9, 12], [15, 5], [21, 10], [18, 18], [11, 18], [24, 15]]) g.fillCircle(x + bx, y + by, 1.7);
+      }
+      if (look.snow) g.fillStyle(0xf6fbff).fillEllipse(x + 13, y + 4, 14, 5).fillEllipse(x + 21, y + 8, 8, 3); // winter: snow on top
       break;
     case F.stone: drawRock(g, x, y, 0x676767, 0x9a9a9a, 0xc8c8c8); break;
     case F.ore:

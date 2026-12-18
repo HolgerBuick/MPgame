@@ -6,7 +6,8 @@ export type ItemId =
   | "coins" | "wood" | "stone" | "iron" | "seeds" | "carrotSeeds" | "pumpkinSeeds" | "sapling" | "wheat" | "carrot" | "pumpkin"
   | "gold" | "tractor" | "plane" | "trailer" | "rocket" | "rod" | "fish" | "bigFish"
   | "egg" | "wool" | "milk" | "bread" | "soup" | "cheese" | "cake"
-  | "axe" | "pickaxe" | "fineRod" | "sandwich" | "feast";
+  | "axe" | "pickaxe" | "fineRod" | "sandwich" | "feast"
+  | "seasonSeeds" | "strawberry" | "sunflower" | "corn" | "cabbage" | "nightFish";
 /** material: for building · seed: to sow/plant · produce: harvest, to sell · food: cooked · weapon: to shoot at planes */
 export type ItemKind = "money" | "material" | "seed" | "produce" | "food" | "tool" | "weapon";
 export interface ItemDef { icon: string; kind: ItemKind; sell?: number; buy?: number }
@@ -44,6 +45,13 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   wheat: { icon: "🌾", kind: "produce", sell: 2 },
   carrot: { icon: "🥕", kind: "produce", sell: 6 },
   pumpkin: { icon: "🎃", kind: "produce", sell: 20 },
+  // the seasons (shared/src/seasons.ts): one kind of seed that grows into the plant of the season it is sown in
+  seasonSeeds: { icon: "🌰", kind: "seed", buy: 8 },
+  strawberry: { icon: "🍓", kind: "produce", sell: 7 },
+  sunflower: { icon: "🌻", kind: "produce", sell: 7 },
+  corn: { icon: "🌽", kind: "produce", sell: 7 },
+  cabbage: { icon: "🥬", kind: "produce", sell: 7 },
+  nightFish: { icon: "🐡", kind: "produce", sell: 30 }, // only bites at night
 };
 export const ITEM_IDS = Object.keys(ITEMS) as ItemId[];
 export const isItem = (v: unknown): v is ItemId => typeof v === "string" && Object.hasOwn(ITEMS, v);
@@ -73,6 +81,8 @@ export const FLAK_HIT = 0.5;
 // ---- Carrying: the backpack is small; a trailer (behind the tractor) and a plane carry more; storehouses keep the rest.
 // Vehicles stand somewhere in the world. What is loaded stays in the vehicle when you get out. ----
 export const BAG_SIZE = 50;
+/** What was thrown away can be taken back this long (a mistake on a small screen is easy). */
+export const UNDO_MS = 30_000;
 export const TRAILER_SIZE = 100;
 export const PLANE_CARGO = 150;
 export const STORE_SIZE = 500;
@@ -98,7 +108,7 @@ export const RAM_EVERY_MS = 700;
 export const HEAL_EVERY_MS = 60_000;
 /** With a tractor the figure drives faster, and these actions are done on every matching tile around it at once. */
 export const TRACTOR_SPEED = 7;
-export const AREA_ACTIONS = new Set(["harvest", "sow:wheat", "sow:carrot", "sow:pumpkin"]);
+export const AREA_ACTIONS = new Set(["harvest", "sow:wheat", "sow:carrot", "sow:pumpkin", "sow:season"]);
 /**
  * Driving a tractor: ripe crops in the 3×3 around it are always harvested; with a repeat-mode action chosen,
  * AREA_ACTIONS are done in the 3×3 around it and these on the tile under it.

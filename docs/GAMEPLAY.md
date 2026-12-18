@@ -14,7 +14,7 @@ Everything is done by tapping, there is no tool to pick:
   Saplings grow into trees in 5 min. For tests the server takes `GROW_SCALE` (e.g. 0.1 = ten times faster).
 - **Market 🏪:** a stall in the middle of the home island; selling, buying and the workshop only work standing next to
   it (tap it: the figure walks there and the market opens). Old saves get a stall near the start.
-- **Backpack 🎒 and storehouses 🏚:** the backpack holds 50 things (`BAG_SIZE`; coins and vehicles take no room; 🗑 throws things away);
+- **Backpack 🎒 and storehouses 🏚:** the backpack holds 50 things (`BAG_SIZE`; coins and vehicles take no room; 🗑 throws things away at once, and the toast offers "↩ Undo" for `UNDO_MS` = 30 s: `undrop`);
   sitting in a plane adds 150, driving a tractor with the trailer hitched 100. A storehouse (12 wood + 6 stone) keeps up to
   500; only its builder can open it, and only an empty one can be taken down. So goods have to be carried: walk, drive, or fly.
 - **Moving (`shared/src/movement.ts`):** tapped routes are straightened (`smoothPath`: straight to the furthest point
@@ -84,6 +84,15 @@ Everything is done by tapping, there is no tool to pick:
   soup, cheese and pumpkin pie, each worth clearly more than its ingredients. Smoke rises when someone cooks.
 - **Weather 🌧:** `isRaining(now)` in shared, the same for everyone without any messages: 5-minute slots, about a
   quarter of them rainy. Rain darkens the light, draws streaks and ripples, and fish bite more often.
+- **Seasons 🌸☀️🍂❄️** (`shared/src/seasons.ts`, a pure function of the date like the weather): one a week, Monday to
+  Sunday (German time), spring → summer → autumn → winter. The client picks meadow and tree colours when it draws the
+  tiles (`setSeason` in `tiles.ts`: blossoms, autumn leaves, snow) and `ambient.ts` adds snow instead of rain, falling
+  leaves in autumn and no butterflies in winter. 🌰 Season seeds (`sow:season`) grow into the season's plant
+  (`SEASON_CROP`: strawberries, sunflowers, corn, winter cabbage); a plant keeps its kind after the season ends. The
+  "Today" line shows the season and, tapped, the days left. Tests force a season with `window.__season`.
+- **Night fish 🐡 and prize crops ✨:** at night (`isNight`) `rollCatch` first tries the rare night fish
+  (`NIGHT_FISH_CHANCE`). Each harvest is a prize crop with `PRIZE_CHANCE` (2 more of the crop, a `reward` message with
+  why "prize" and the tile, shown as stars bursting out of the field; `PRIZE_ODDS=1` in tests).
 - **Levels ⭐:** experience comes from what you do (`XP` table and `levelOf` in shared; storing things gives none). The
   level shows next to the name and in the top bar; ☰ shows the progress to the next one.
 - **Rewards 🎁:** every goal (`GOALS` in shared, texts in `i18n.ts` in the same order) has a reward: the goal
@@ -156,6 +165,11 @@ Everything is done by tapping, there is no tool to pick:
   blue night (about a quarter of the time) with a lantern glow around every figure, drifting cloud shadows, glints on
   the water, butterflies by day, fireflies at night and gulls over the sea.
 - Step-by-step goals at the top lead new players through all of this. ☰ has the invite code, help and "leave".
+- **Comfort** (`client/src/ui/comfort.ts`): "🔠 Text size" in ☰ zooms the whole interface (CSS `zoom` on the HUD and
+  the bottom bar, `body.bigText`); "💬 Send an idea or a problem" posts to `/api/feedback`; browser errors go to
+  `/api/report` (five per visit, each once); both land in `server/src/reports.ts` for the admin area. While the game
+  loads, `index.html` shows a running bar and a tip that the last visit kept in `localStorage` (`bootTips` in
+  `i18n.ts`). The map marks ripe fields and my hungry or ready animals.
 
 All content is data in `shared/src/` (see docs/ARCHITECTURE.md) (`ITEMS` with prices, `CROPS`, `BUILDS`, `ANIMALS`, `RECIPES`, and `actionsAt` = the rules,
 used by both server and client). Tile graphics: `client/src/tiles.ts`. Texts and goals: `client/src/i18n.ts`.

@@ -1,8 +1,9 @@
 // Crops, buildings and what can be done on a tile (actionsAt: the rules of the game).
 import { TILE } from "./world.ts";
 import type { Inventory, ItemId } from "./items.ts";
+import { SEASON_CROP, seasonAt } from "./seasons.ts";
 
-export type CropId = "wheat" | "carrot" | "pumpkin" | "tree";
+export type CropId = "wheat" | "carrot" | "pumpkin" | "tree" | "strawberry" | "sunflower" | "corn" | "cabbage";
 export interface CropDef {
   growMs: number;
   /** the item used to sow/plant it */
@@ -17,6 +18,12 @@ export const CROPS: Record<CropId, CropDef> = {
   carrot: { growMs: 480_000, seed: "carrotSeeds", yields: { carrot: 3, carrotSeeds: 1 } },
   pumpkin: { growMs: 900_000, seed: "pumpkinSeeds", yields: { pumpkin: 2, pumpkinSeeds: 1 } },
   tree: { growMs: 300_000, seed: "sapling", becomes: TILE.TREE },
+  // season plants: sown with season seeds, whichever plant belongs to the season (SEASON_CROP); a ripe one can still
+  // be harvested after its season
+  strawberry: { growMs: 480_000, seed: "seasonSeeds", yields: { strawberry: 3, seasonSeeds: 1 } },
+  sunflower: { growMs: 480_000, seed: "seasonSeeds", yields: { sunflower: 3, seasonSeeds: 1 } },
+  corn: { growMs: 480_000, seed: "seasonSeeds", yields: { corn: 3, seasonSeeds: 1 } },
+  cabbage: { growMs: 480_000, seed: "seasonSeeds", yields: { cabbage: 3, seasonSeeds: 1 } },
 };
 /** Until a player has harvested once, what they sow is ripe this quickly: the whole loop is seen in the first minutes. */
 export const FIRST_CROP_MS = 30_000;
@@ -108,6 +115,7 @@ export function actionsAt(
   }
   if (tile === TILE.SOIL) {
     for (const c of FIELD_CROPS) out.push({ id: `sow:${c}`, cost: { [CROPS[c].seed]: 1 }, gives: {}, crop: c });
+    out.push({ id: "sow:season", cost: { seasonSeeds: 1 }, gives: {}, crop: SEASON_CROP[seasonAt(now)] });
     out.push({ id: "untill", cost: {}, gives: {}, tile: TILE.GRASS });
   }
   // fishing from the shore: what bites is decided by the server (see FISHING); "gives" is the most it can be

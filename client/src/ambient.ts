@@ -3,13 +3,14 @@
 //   – glints on the water, cloud shadows drifting over the land
 //   – butterflies over the meadows by day, fireflies at night, gulls over the sea
 //   – at night a warm lantern glow around every figure
+//   – the season: snow instead of rain in winter, falling leaves in autumn, no butterflies in the cold
 import Phaser from "phaser";
 import { TILE, isRaining } from "@mpgame/shared";
-import { darkness, dayTime, tintAt } from "./daytime";
+import { currentSeason, darkness, dayTime, tintAt } from "./daytime";
 export { darkness, dayTime } from "./daytime";
 
 interface Glint { x: number; y: number; born: number; life: number }
-interface Flyer { x: number; y: number; vx: number; vy: number; phase: number; color: number; until: number; kind: "butterfly" | "firefly" | "gull" }
+interface Flyer { x: number; y: number; vx: number; vy: number; phase: number; color: number; until: number; kind: "butterfly" | "firefly" | "gull" | "leaf" }
 interface Cloud { img: Phaser.GameObjects.Image; x: number; y: number; speed: number }
 
 export class Ambient {
@@ -55,11 +56,21 @@ export class Ambient {
     }
   }
 
-  /** Rain: slanted streaks over the view and rings on the water. */
-  private drawRain(view: Phaser.Geom.Rectangle, now: number) {
+  /** Rain: slanted streaks over the view and rings on the water. In winter it snows instead. */
+  private drawRain(view: Phaser.Geom.Rectangle, now: number, snow: boolean) {
     const g = this.drops;
     g.clear();
     if (this.rain <= 0) return;
+    if (snow) { // flakes in a sheet that slides down slowly and sways
+      const n = Math.round(Math.min(160, (view.width * view.height) / 4000) * this.rain);
+      for (let k = 0; k < n; k++) {
+        const seedX = (k * 7919) % 1000 / 1000, seedY = (k * 104729) % 1000 / 1000, speed = 0.7 + ((k * 31) % 10) / 20;
+        const y = view.y + ((seedY * view.height + (now / 1000) * 45 * speed) % (view.height + 20)) - 10;
+        const x = view.x + ((seedX * view.width + Math.sin(now / 900 + k) * 8 + view.width) % view.width);
+        g.fillStyle(0xffffff, 0.85).fillCircle(x, y, 1.2 + (k % 3) * 0.5);
+      }
+      return;
+    }
     const n = Math.round(Math.min(220, (view.width * view.height) / 3000) * this.rain);
     const fall = 900, len = 14; // pixels per second, streak length
     g.lineStyle(1.2, 0xdfe9f5, 0.55);
@@ -102,7 +113,8 @@ export class Ambient {
     const col = (ch(day, 16) << 16) | (ch(day, 8) << 8) | ch(day, 0);
     this.tint.setPosition(view.x - 4, view.y - 4).setSize(view.width + 8, view.height + 8).setFillStyle(col);
     this.tint.setVisible(dark > 0 || this.rain > 0);
-    this.drawRain(view, now);
+    const season = currentSeason(this.clock());
+    this.drawRain(view, now, season === "winter");
     let n = 0;
     if (dark > 0.2) {
       for (const l of lights) {
@@ -150,7 +162,11 @@ export class Ambient {
         if (dark > 0.5 || Math.random() < 0.7) continue; // fewer gulls, none at night
         const a = Math.random() * Math.PI * 2;
         this.flyers.push({ x: (x + 0.5) * T, y: (y + 0.5) * T, vx: Math.cos(a) * 40, vy: Math.sin(a) * 40, phase: Math.random() * 6, color: 0xffffff, until: life, kind: "gull" });
-      } else if ((tile === TILE.GRASS || tile === TILE.SOIL) && this.rain < 0.3) {
+      } else if (tile === TILE.TREE && season === "autumn" && dark < 0.5 && this.rain < 0.3 && Math.random() < 0.5) {
+        // a leaf lets go of a tree and drifts down
+        const colors = [0xe08a2a, 0xc0601e, 0xf2b24a, 0x9a4a1a];
+        this.flyers.push({ x: (x + 0.3 + Math.random() * 0.4) * T, y: (y + 0.2) * T, vx: 6 + Math.random() * 6, vy: 14, phase: Math.random() * 6, color: colors[Math.floor(Math.random() * colors.length)], until: now + 2500 + Math.random() * 1500, kind: "leaf" });
+      } else if ((tile === TILE.GRASS || tile === TILE.SOIL) && this.rain < 0.3 && season !== "winter") {
         const night = dark > 0.5;
         const colors = [0xffe14d, 0xff8fc8, 0xffffff, 0x9ad0ff, 0xffa64d];
         this.flyers.push({
@@ -171,6 +187,11 @@ export class Ambient {
         // its shadow on the water, then the bird itself: a flapping "v"
         a.lineStyle(2, 0x000000, 0.12 * fade).beginPath().moveTo(f.x - 7, f.y + 20 + flap).lineTo(f.x, f.y + 24).lineTo(f.x + 7, f.y + 20 + flap).strokePath();
         a.lineStyle(2.2, 0xffffff, 0.95 * fade).beginPath().moveTo(f.x - 8, f.y - 2 + flap).lineTo(f.x, f.y + 2).lineTo(f.x + 8, f.y - 2 + flap).strokePath();
+        continue;
+      }
+      if (f.kind === "leaf") { // falls, swinging from side to side
+        f.x += (f.vx + Math.sin(f.phase * 3) * 14) * dt; f.y += f.vy * dt;
+        a.fillStyle(f.color, 0.95 * fade).fillEllipse(f.x, f.y, 4 + Math.sin(f.phase * 3) * 1.5, 2.5);
         continue;
       }
       // wander: a slowly turning direction plus a little bobbing

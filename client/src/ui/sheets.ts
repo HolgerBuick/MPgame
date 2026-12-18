@@ -12,6 +12,7 @@ import { HATS, SHIRTS, shirtOf } from "../figure";
 import { isMuted, setMuted } from "../sfx";
 import { calm, setCalm } from "../motion";
 import { musicOn, setMusic } from "../music";
+import { bigText, feedbackParts, setBigText } from "./comfort";
 import { $, el, show, toast } from "./dom";
 import { leave, showLobby } from "../main";
 import {
@@ -107,10 +108,7 @@ export function renderSheet() {
           : ITEMS[k].sell ? `${t("sell")}: ${sellPrice(k, Date.now())} 🪙 ${t("each")}` : "";
         // things that take room can be thrown away (a way out when the backpack is full)
         const drop = takesRoom(k) && have(k) > 0
-          ? [btn("🗑", () => {
-              const n = have(k);
-              if (n === 1 || confirm(t("dropConfirm", n, `${ITEMS[k].icon} ${itemName(k)}`))) game?.drop(k, n);
-            }, false, "drop")]
+          ? [btn("🗑", () => game?.drop(k, have(k)), false, "drop")] // no question: a toast offers to undo it
           : [];
         parts.push(itemLine(k, extra, drop));
       }
@@ -282,6 +280,7 @@ export function renderSheet() {
       closeSheet();
     };
     parts.push(canvas);
+    parts.push(el("p", "mapKey", `<b style="color:#ffe14d">●</b> ${t("mapRipe")} · <b style="color:#ff5a5a">○</b> ${t("mapHungry")} · <b style="color:#3fe06a">○</b> ${t("mapReady")}`));
   } else {
     $("sheetTitle").textContent = `☰ ${world.name || t("menu")}`;
     const lv = levelOf(stats);
@@ -293,7 +292,9 @@ export function renderSheet() {
     parts.push(btn(`${isMuted() ? "🔇" : "🔊"} ${t("sound")}: ${isMuted() ? t("off") : t("on")}`, () => { setMuted(!isMuted()); renderSheet(); }, false, "bigBtn"));
     parts.push(btn(`🎵 ${t("music")}: ${musicOn() ? t("on") : t("off")}`, () => { setMusic(!musicOn()); renderSheet(); }, false, "bigBtn"));
     parts.push(btn(`🍃 ${t("calm")}: ${calm() ? t("on") : t("off")}`, () => { setCalm(!calm()); renderSheet(); }, false, "bigBtn"));
+    parts.push(btn(`${t("textSize")}: ${bigText() ? t("textBig") : t("textNormal")}`, () => { setBigText(!bigText()); renderSheet(); }, false, "bigBtn"));
     parts.push(btn(t("goHome"), () => { game?.home(); closeSheet(); toast(t("goneHome")); }, false, "bigBtn"));
+    parts.push(...feedbackParts());
     // help: one fold-out section per topic, instead of a long wall of text
     parts.push(el("h4", "", t("help")));
     for (const part of t("helpText").split("<br><br>")) {

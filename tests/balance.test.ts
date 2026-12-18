@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  CRAFTS, CROPS, FIELD_CROPS, ITEMS, ORDER_ITEMS, PROJECT_STAGES, RECIPES, RECIPE_IDS, levelOf, levelReward, makeOrder,
+  CRAFTS, CROPS, FIELD_CROPS, ITEMS, SEASON_CROPS, ORDER_ITEMS, PROJECT_STAGES, RECIPES, RECIPE_IDS, levelOf, levelReward, makeOrder,
   type Inventory, type ItemId,
 } from "@mpgame/shared";
 
@@ -23,6 +23,17 @@ test("every crop pays, and slower crops pay a little more per hour (they need le
     assert.ok(perHour >= last, `${c} should pay at least as much per hour as a faster crop`);
     assert.ok(perHour < 3 * 120, `${c} pays far too much`);
     last = perHour;
+  }
+});
+
+test("the season's plant is a small treat: a little better than carrots, not better than pumpkins", () => {
+  const perHour = (c: keyof typeof CROPS) => {
+    const def = CROPS[c];
+    return ((worth(def.yields ?? {}) - worth({ [def.seed]: 1 })) * HOUR) / def.growMs;
+  };
+  for (const c of SEASON_CROPS) {
+    assert.ok(perHour(c) >= perHour("carrot"), `${c}: ${perHour(c)}`);
+    assert.ok(perHour(c) <= perHour("pumpkin"), `${c}: ${perHour(c)}`);
   }
 });
 

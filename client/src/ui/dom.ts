@@ -20,3 +20,16 @@ export function toast(text: string) {
   while (box.children.length > 3) box.firstElementChild!.remove();
   setTimeout(() => { d.style.opacity = "0"; setTimeout(() => d.remove(), 400); }, 3500);
 }
+
+/** A toast with a button (e.g. "↩ Undo"); it stays a little longer. Tapping the button closes it. */
+export function toastAction(text: string, label: string, onTap: () => void, ms = 6000) {
+  const box = $("toasts");
+  const d = el("div", "toast act");
+  d.textContent = text + " ";
+  const b = el("button", "", label);
+  b.onclick = (e) => { e.stopPropagation(); d.remove(); onTap(); };
+  d.append(b);
+  box.append(d);
+  while (box.children.length > 3) box.firstElementChild!.remove();
+  setTimeout(() => { d.style.opacity = "0"; setTimeout(() => d.remove(), 400); }, ms);
+}

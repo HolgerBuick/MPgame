@@ -6,7 +6,7 @@ import {
   actionsAt, canAfford, capacityOf, findPath, fits, loadOf, makeOrder, planRoute, rollCatch, takesRoom, type ItemId,
   CROPS, FIRST_CROP_MS, nextStreak, plantedAt, ALBUM, TASKS, TASKS_PER_DAY, pickTasks, wantedItems, sellPrice, eventAt,
   EVENT_SLOT_MS, endlessGoal, XP, PROJECT_STAGES, projectMissing, projectShare, giftable, lookCode, isLook, SHIRT_COUNT,
-  HAT_COUNT, DECO_BUILDS, TILES,
+  HAT_COUNT, DECO_BUILDS, TILES, SEASONS, SEASON_CROP, seasonAt, seasonEnds, isNight, DAY_MS,
 } from "@mpgame/shared";
 import { generateWorld } from "../server/src/worldgen.ts";
 
@@ -68,6 +68,39 @@ test("fishing: chances in order, sometimes nothing", () => {
   const rand = () => ((rnd = (rnd * 16807) % 2147483647) / 2147483647);
   for (let k = 0; k < 5000; k++) { const c = rollCatch(rand); if (!c) none++; else if (c.fish) fish++; }
   assert.ok(fish > 2000 && none > 1000, `fish ${fish}, none ${none}`);
+});
+
+test("at night a rare night fish bites, never by day", () => {
+  assert.deepEqual(rollCatch(seq(0.0), 0, 0, true), { nightFish: 1 });
+  assert.notDeepEqual(rollCatch(seq(0.0), 0, 0, false), { nightFish: 1 });
+  let night = 0, rnd = 1;
+  const rand = () => ((rnd = (rnd * 16807) % 2147483647) / 2147483647);
+  for (let k = 0; k < 5000; k++) if (rollCatch(rand, 0, 0, true)?.nightFish) night++;
+  assert.ok(night > 200 && night < 800, `night fish ${night}`);
+  // a quarter or so of every in-game day is night
+  let dark = 0;
+  for (let k = 0; k < 240; k++) if (isNight((k / 240) * DAY_MS)) dark++;
+  assert.ok(dark > 30 && dark < 90, `night slots ${dark}`);
+});
+
+test("seasons: one a week, in order, Monday to Sunday; season seeds grow the season's plant", () => {
+  const DAY = 86_400_000, monday = Date.UTC(2026, 11, 14, 0, 0); // Monday 14 December 2026, 01:00 in Germany
+  assert.equal(seasonAt(monday), "winter");
+  assert.equal(seasonAt(monday + 6 * DAY + 22 * 3_600_000), "winter", "still winter on Sunday evening");
+  assert.equal(seasonAt(monday + 7 * DAY), "spring", "a new year starts the next Monday");
+  assert.equal(seasonEnds(monday), monday + 7 * DAY - 3_600_000, "ends at midnight (German winter time)");
+  const seen = new Set<string>();
+  for (let w = 0; w < 4; w++) seen.add(seasonAt(monday + w * 7 * DAY));
+  assert.equal(seen.size, SEASONS.length);
+  for (let w = 0; w < 4; w++) {
+    const now = monday + w * 7 * DAY + DAY, s = seasonAt(now);
+    const sow = actionsAt(TILE.SOIL, undefined, now).find((o) => o.id === "sow:season");
+    assert.equal(sow?.crop, SEASON_CROP[s]);
+    assert.deepEqual(sow?.cost, { seasonSeeds: 1 });
+    const ripe = actionsAt(TILE.SOIL, { type: SEASON_CROP[s], at: now }, now + CROPS[SEASON_CROP[s]].growMs);
+    assert.equal(ripe[0]?.id, "harvest");
+    assert.ok((ripe[0].gives[SEASON_CROP[s]] ?? 0) > 0 && ripe[0].gives.seasonSeeds === 1);
+  }
 });
 
 test("rain makes fish bite more often", () => {

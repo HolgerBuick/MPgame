@@ -4,7 +4,7 @@ import { ITEMS, PROJECT_STAGES, TASKS, levelOf } from "@mpgame/shared";
 import { ApiError, api } from "./api";
 import { startGame } from "./game";
 import { lang, pageName, statText, t, tr } from "./i18n";
-import { $, el, show, toast } from "./ui/dom";
+import { $, el, show, toast, toastAction } from "./ui/dom";
 import {
   account, built, game, inv, setAccount, setArmed, setGame, setGoalPending, setInv, setOrders, setSheet, setStats,
   setStoreItems, setTileIcons, setWaiting, setWorld, sheet, stats, storeAt, world, setMarketTab,
@@ -18,6 +18,7 @@ import { albumNews, renderToday } from "./ui/today";
 import { news, tick } from "./ui/ticker";
 import { renderActions, renderMode, showActions } from "./ui/actions";
 import { closeSheet, openSheet, renderSheet } from "./ui/sheets";
+import "./ui/admin"; // the admin area wires its own buttons
 
 document.documentElement.lang = lang;
 // Static texts in the page: data-i18n (text), data-i18n-ph (placeholder), data-i18n-title (tooltip).
@@ -139,7 +140,9 @@ export function play(code: string) {
     },
     onMoved: (items, into) => {
       const where = into === "store" ? "🏚" : into === "bag" ? "🎒" : into === "gone" ? "🗑" : ITEMS[into].icon;
-      toast(`${list(items)} → ${where}`);
+      // thrown away by mistake? it can be taken back for a little while (UNDO_MS on the server)
+      if (into === "gone") toastAction(`${list(items)} → ${where}`, t("undo"), () => game?.undrop());
+      else toast(`${list(items)} → ${where}`);
     },
   }));
   renderFly();

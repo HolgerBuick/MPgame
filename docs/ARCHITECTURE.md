@@ -26,12 +26,13 @@ deploy/  scripts for the live server (auto-update)
 | `market.ts` | fishing (`FISHING`, `rollCatch`), market orders (`makeOrder`), `EMOTES` |
 | `together.ts` | gifts (`GIFT_REACH`, `giftable`), the world project (`PROJECT_STAGES`, `projectMissing`), ticker kinds |
 | `daily.ts` | what changes with the date: daily tasks, wanted goods (`sellPrice`), events (`eventAt`), the album, endless goals |
+| `seasons.ts` | the clock of the world: time of day (`dayTime`, `darkness`, `isNight`), the season of the week (`seasonAt`, `SEASON_CROP`), prize crops and the night fish |
 | `path.ts` | path-finding on the tile grid (`findPath`, `planRoute`) |
 | `movement.ts` | moving: collision box (`blockedAt`), straight lines (`clearLine`, `smoothPath`), steering with speeding up and braking (`steer`), speed along a route (`routeSpeed`) – run by the server and, for prediction, by the client |
 | `protocol.ts` | `ClientMsg` (client → server) and `ServerMsg` (server → client), `PlayerState`, `FailReason` |
 
 Everything random that must agree between server and client is either decided by the server and sent, or a pure
-function of the clock (`isRaining`, the time of day in `client/src/daytime.ts`).
+function of the clock (`isRaining`, `eventAt`, `dayTime`, `seasonAt`).
 
 ### server/src
 
@@ -39,6 +40,7 @@ function of the clock (`isRaining`, the time of day in `client/src/daytime.ts`).
 |---|---|
 | `index.ts` | HTTP (JSON API: login, worlds, admin), static client files, WebSocket upgrade |
 | `auth.ts`, `users.ts` | signed login tokens; accounts (scrypt hashes) in `users.json` |
+| `reports.ts` | ideas/problems from players and browser errors (`/api/feedback`, `/api/report`) in `reports.json`, for admins |
 | `manager.ts` | all worlds: create, start when someone joins, save every 30 s, unload when empty; `migrate` for old saves |
 | `world.ts` | **one running world**, its core: players joining/leaving, the message switch (`handle`), backpack, routes and the action queue, the tick (20/s), sending |
 | `features/rewards.ts` | `grant`, lucky finds, goal rewards, the daily gift |
@@ -74,14 +76,15 @@ its setters (`setInv(items)`), because an imported variable can't be assigned to
 | `ui/rewards.ts` | celebration cards (level, goal, daily gift), confetti, goal banner, "✨ Ready" button |
 | `ui/actions.ts` | the action bar for the tapped tile/vehicle/animal/kitchen and repeat mode |
 | `ui/sheets.ts` | bottom sheets: backpack, market (tabs), storehouse, map, menu |
-| `ui/admin.ts` | the admin area |
+| `ui/admin.ts` | the admin area (worlds, players, reports) |
+| `ui/comfort.ts` | bigger text, sending ideas/problems, reporting browser errors, loading tips for the next start |
 | `ui/ticker.ts` | the world ticker line under the top bar (others' news, one after another) |
 | `ui/today.ts` | the „📅“ line (daily tasks, the event of the hour) and the album in the menu |
 | `ui/dom.ts`, `ui/format.ts` | DOM helpers and toasts; writing amounts, times and dates |
 | `game.ts` | the Phaser scene: tilemaps, figures, vehicles, animals, input (tap, drag, pinch, swipe), camera, effects; `startGame` returns a `GameHandle` (what `main.ts` may ask/tell the game) and takes `Callbacks` (what the game tells `main.ts`) |
 | `tiles.ts`, `figure.ts`, `animals.ts` | all pictures, drawn in code (no image files) |
-| `ambient.ts`, `daytime.ts` | day/night, rain, clouds, butterflies, fireflies, gulls |
-| `minimap.ts` | the "Karte" sheet |
+| `ambient.ts`, `daytime.ts` | day/night, rain or snow, clouds, butterflies, fireflies, falling leaves, gulls; `currentSeason` |
+| `minimap.ts` | the "Karte" sheet (with ripe fields and hungry/ready animals) |
 | `sfx.ts`, `soundRules.ts` | sounds (Web Audio, no files) and which event gets which sound |
 | `music.ts` | background music and island sounds, made in code |
 | `motion.ts` | the "less motion" setting |

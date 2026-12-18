@@ -1,4 +1,5 @@
-// The map of the whole world: every tile as a few pixels, with players, my vehicles, storehouses and markets.
+// The map of the whole world: every tile as a few pixels, with players, my vehicles, storehouses and markets, and
+// what wants attention: ripe crops (yellow dots), my animals that are hungry (red ring) or ready (green ring).
 import { ANIMALS, ITEMS, TILE, WORLD_H, WORLD_W, type Animal, type ParkedVehicle } from "@mpgame/shared";
 
 /** Map colour of each tile type (by tile id). */
@@ -18,6 +19,10 @@ export interface MapInfo {
   vehicles: ParkedVehicle[];
   stores: number[];
   animals?: Animal[];
+  /** tile indexes of ripe crops */
+  ripe?: number[];
+  /** the server's clock (for the animals' readiness) */
+  now?: number;
 }
 
 /** Draws the map into the canvas (its size decides the scale) and returns pixels per tile. */
@@ -47,7 +52,17 @@ export function drawMap(canvas: HTMLCanvasElement, info: MapInfo, you: string | 
   info.tiles.forEach((tl, i) => { if (tl === TILE.MARKET) label("🏪", (i % WORLD_W + 0.5) * s, (Math.floor(i / WORLD_W) + 0.5) * s, 14); });
   for (const i of info.stores) label("🏚", (i % WORLD_W + 0.5) * s, (Math.floor(i / WORLD_W) + 0.5) * s, 13);
   for (const v of info.vehicles) label(ITEMS[v.kind].icon, v.x * s, v.y * s, 13);
-  for (const a of info.animals ?? []) label(ANIMALS[a.kind].icon, a.x * s, a.y * s, 10);
+  // ripe crops: small yellow dots with a dark edge, so they stand out on the brown fields
+  for (const i of info.ripe ?? []) {
+    g.beginPath(); g.arc((i % WORLD_W + 0.5) * s, (Math.floor(i / WORLD_W) + 0.5) * s, Math.max(3, s * 0.6), 0, Math.PI * 2);
+    g.fillStyle = "#ffe14d"; g.fill(); g.lineWidth = 1; g.strokeStyle = "#5a3a00"; g.stroke();
+  }
+  const now = info.now ?? Date.now();
+  for (const a of info.animals ?? []) {
+    const ring = a.readyAt === null ? "#ff5a5a" : now >= a.readyAt ? "#3fe06a" : "";
+    if (ring) { g.beginPath(); g.arc(a.x * s, a.y * s, 7, 0, Math.PI * 2); g.lineWidth = 2.5; g.strokeStyle = ring; g.stroke(); }
+    label(ANIMALS[a.kind].icon, a.x * s, a.y * s, 10);
+  }
   // the players: others white, me yellow and a bit bigger, with names
   for (const p of info.players) {
     const mine = p.id === you;

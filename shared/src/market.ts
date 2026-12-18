@@ -1,5 +1,6 @@
 // Fishing, market orders, emotes.
 import { ITEMS, type Inventory, type ItemId } from "./items.ts";
+import { NIGHT_FISH_CHANCE } from "./seasons.ts";
 
 // ---- Fishing ----
 /** What a cast brings (by chance), tried in order: the first whose chance hits. Nothing at all otherwise. */
@@ -10,8 +11,12 @@ export const FISHING: { chance: number; gives: Inventory }[] = [
 ];
 /** A water tile that was fished needs a while before something bites there again. */
 export const FISH_REST_MS = 20_000;
-/** In the rain, fish bite more often (`bonus` is added to the chance of a plain fish, `big` to a tropical fish). */
-export function rollCatch(rand: () => number, bonus = 0, big = 0): Inventory | null {
+/**
+ * In the rain, fish bite more often (`bonus` is added to the chance of a plain fish, `big` to a tropical fish); at
+ * night (`night`) the rare night fish may bite first.
+ */
+export function rollCatch(rand: () => number, bonus = 0, big = 0, night = false): Inventory | null {
+  if (night && rand() < NIGHT_FISH_CHANCE) return { nightFish: 1 };
   for (const f of FISHING) if (rand() < f.chance + (f.gives.fish ? bonus : 0) + (f.gives.bigFish ? big : 0)) return f.gives;
   return null;
 }

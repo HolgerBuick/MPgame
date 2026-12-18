@@ -221,16 +221,32 @@
     .code { font-size: 26px; font-weight: 700; letter-spacing: 0.12em; text-align: center; padding: 6px; background: #1f2631; border-radius: 8px; user-select: all; }
     #boot { position: fixed; left: 8px; right: 8px; bottom: 36px; z-index: 10; text-align: center; color: #9aa; font-size: 14px; }
     #boot.err { top: 8px; bottom: auto; background: #b33; color: #fff; padding: 10px; border-radius: 8px; }
+    #boot .bar { width: 160px; height: 6px; margin: 6px auto; border-radius: 3px; background: #ffffff22; overflow: hidden; }
+    #boot .bar i { display: block; width: 40%; height: 100%; border-radius: 3px; background: #ffd34d; animation: bootBar 1.2s ease-in-out infinite; }
+    @keyframes bootBar { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+    #bootTip { color: #cde; font-size: 13px; margin-top: 4px; }
+    /* comfort */
+    #toasts .toast.act { display: flex; flex-direction: row; align-items: center; white-space: nowrap; width: max-content; max-width: 92vw; }
+    #toasts .toast.act button { pointer-events: auto; margin-left: 8px; border: 0; border-radius: 6px; background: #ffd34d; color: #3a2400; font-weight: 700; padding: 4px 10px; font-size: 14px; }
+    .feedback textarea { width: 100%; box-sizing: border-box; background: #1f2631; color: #eee; border: 1px solid #3a4352; border-radius: 8px; padding: 8px; font: inherit; font-size: 15px; margin-bottom: 8px; }
+    .report .text { white-space: pre-wrap; word-break: break-word; }
+    .report.error .text { font-family: monospace; font-size: 12px; color: #fbb; }
+    body.bigText #hud, body.bigText #bottom, body.bigText #celebrate .card { zoom: 1.18; }
     .hidden { display: none !important; }
   </style>
 </head>
 <body>
   <div id="game"></div>
-  <div id="boot">Lädt… / Loading…</div>
+  <div id="boot"><div class="bar"><i></i></div><div>🏝️ Lädt… / Loading…</div><div id="bootTip"></div></div>
   <script>
     // Shows loading problems and errors on screen, so they can be reported without developer tools.
     (function () {
       var boot = document.getElementById("boot");
+      // a tip while the game loads (the texts come from i18n.ts, kept by the last visit: ui/comfort.ts)
+      try {
+        var tips = (localStorage.getItem("bootTips") || "").split("|").filter(Boolean);
+        if (tips.length) document.getElementById("bootTip").textContent = tips[Math.floor(Math.random() * tips.length)];
+      } catch (e) {}
       function fail(msg) { boot.className = "err"; boot.textContent = "⚠️ " + msg; }
       window.addEventListener("error", function (e) {
         var src = e.target && e.target.src;
@@ -287,7 +303,7 @@
       <button id="adminBack" class="small">← <span data-i18n="back2"></span></button>
       <h2>🛠 Admin</h2>
     </div>
-    <div class="tabs"><button id="tabWorlds" class="on" data-i18n="worlds"></button><button id="tabUsers" data-i18n="players"></button></div>
+    <div class="tabs"><button id="tabWorlds" class="on" data-i18n="worlds"></button><button id="tabUsers" data-i18n="players"></button><button id="tabReports" data-i18n="reports"></button></div>
     <div id="adminBody"></div>
   </div>
 

@@ -4,7 +4,7 @@ import {
   ITEMS, ITEM_IDS, TILE, EMOTES, capacityOf, loadOf, isRaining, levelOf, type Inventory, type Notice,
 } from "@mpgame/shared";
 import { t, tileName } from "../i18n";
-import { darkness, dayTime } from "../daytime";
+import { currentSeason, darkness, dayTime } from "../daytime";
 import { play as sound } from "../sfx";
 import { $, el, show, toast } from "./dom";
 import { game, inv, selection, stats } from "./state";
@@ -132,7 +132,7 @@ let wasRaining: boolean | null = null;
 setInterval(() => {
   if (!game) { wasRaining = null; return; }
   const rain = isRaining(game.now());
-  if (wasRaining !== null && rain !== wasRaining) toast(t(rain ? "rain" : "rainStop"));
+  if (wasRaining !== null && rain !== wasRaining) toast(t(rain ? (currentSeason(game.now()) === "winter" ? "snow" : "rain") : "rainStop"));
   wasRaining = rain;
   if (selection?.animal) renderActions(); // the countdown
 }, 1000);

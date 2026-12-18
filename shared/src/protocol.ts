@@ -58,6 +58,8 @@ export type ClientMsg =
   | { t: "storeAll"; i: number }
   // throw away n of an item (a way out when the backpack is full)
   | { t: "drop"; item: ItemId; n: number }
+  /** take back what was thrown away last (within UNDO_MS) */
+  | { t: "undrop" }
   // fire a rocket at another player's plane
   | { t: "shoot"; at: string }
   /** hand in a market order (standing at the market) */
@@ -144,12 +146,14 @@ export type ServerMsg =
   | { t: "cooked"; i: number; recipe: RecipeId }
   /** something nice for me: a level reached, a goal or the daily gift collected, a lucky find */
   | {
-    t: "reward"; why: "level" | "goal" | "daily" | "lucky" | "task" | "tasks" | "album" | "project"; gives: Inventory; level?: number;
+    t: "reward"; why: "level" | "goal" | "daily" | "lucky" | "prize" | "task" | "tasks" | "album" | "project"; gives: Inventory; level?: number;
     streak?: number;
     /** why "task": which of today's tasks (index into TASKS) · why "album": the page that is full */
     task?: number; page?: string;
     /** why "project": the stage just finished (1 = the first) and the extra coins for what I brought */
     stage?: number; share?: number;
+    /** why "prize": the tile of the prize crop */
+    x?: number; y?: number;
   }
   /** a gift was handed over (for the hearts; the receiver also gets a toast) */
   | { t: "gift"; from: string; to: string; fromName: string; item: ItemId; n: number }
