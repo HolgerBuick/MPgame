@@ -85,11 +85,17 @@ await enterGame(p, na, "1234");
 await closeCards(p);
 await sleep(800);
 const d0 = await p.evaluate(() => window.__drawn());
+// every frame: where my figure is drawn and where the server has it; the drawn one must start first
+await p.evaluate(() => {
+  window.__trace = [];
+  const f = () => { const d = window.__drawn(), m = window.__me(); window.__trace.push({ d: d.x, s: m.x, pr: d.predicting }); if (window.__trace.length < 300) requestAnimationFrame(f); };
+  requestAnimationFrame(f);
+});
 await p.keyboard.down("ArrowLeft");
-await sleep(120);
-const d1 = await p.evaluate(() => window.__drawn()), s1 = await p.evaluate(() => window.__me());
-ok(`moves at once: drawn ${(d0.x - d1.x).toFixed(2)} tiles after 120 ms (server ${(d0.x - s1.x).toFixed(2)})`, d1.predicting && d0.x - d1.x > 0.15);
-await sleep(700);
+await sleep(800);
+const trace = await p.evaluate(() => window.__trace);
+const dGo = trace.findIndex((f) => f.d < d0.x - 0.01), sGo = trace.findIndex((f) => f.s < d0.x - 0.01);
+ok(`moves at once: drawn from frame ${dGo}, the server's answer from frame ${sGo} (${trace.length} frames)`, dGo >= 0 && sGo >= 0 && dGo <= sGo && trace[dGo].pr);
 await p.keyboard.up("ArrowLeft");
 await sleep(700);
 const d2 = await p.evaluate(() => window.__drawn()), s2 = await p.evaluate(() => window.__me());
