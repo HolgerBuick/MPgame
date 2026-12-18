@@ -110,7 +110,7 @@ comes from `actionsAt`. Drawing the growing stages: `drawStage` / `drawCrops` in
 
 **A building** — a tile in `TILES`/`TILE` (`shared/src/world.ts`), an entry in `BUILDS` (cost, where it may stand);
 its picture in `client/src/tiles.ts` (a frame in `F`, drawn in `drawWhole`), its name in `i18n.ts` (`TILE_NAMES`,
-`ACTION_NAMES` for `build:<id>`). If it needs a frame index above the current ones, `FRAME_COUNT` follows automatically.
+`ACTION_NAMES` for `build:<id>`) and what it is for (`TILE_INFO`, shown when a finger is held on it). If it needs a frame index above the current ones, `FRAME_COUNT` follows automatically.
 
 **An animal** — `AnimalKind` and `ANIMALS` in `shared/src/animals.ts` (its product must be an item); the picture in
 `client/src/animals.ts`, a sound in `sfx.ts`, the name in `i18n.ts` (`ANIMAL_NAMES`).

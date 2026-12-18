@@ -8,8 +8,8 @@ import { currentSeason } from "./daytime";
 import { animalTexture } from "./animals";
 import type { MapInfo } from "./minimap";
 import { SEA_COLOR, framePos, groundFrame, makeTileTexture, objectFrame, setSeason } from "./tiles";
-import { FIGURE_SCALE, figureTexture, frameName, planeTexture, tractorTexture, trailerTexture, type Facing } from "./figure";
-import { cropName, t } from "./i18n";
+import { FIGURE_SCALE, figureTexture, frameName, shirtColor, planeTexture, tractorTexture, trailerTexture, type Facing } from "./figure";
+import { cropName, t, tileInfo, tileName } from "./i18n";
 import { engineLevel, engineOn, play } from "./sfx";
 import { cropSound, invSound, movedSound, rideSound, tileSound, type Ride } from "./soundRules";
 import { calm } from "./motion";
@@ -143,6 +143,8 @@ interface Callbacks {
   onSelect(sel: Selection | null): void;
   onInv(items: Inventory, stats: Stats): void;
   onToast(text: string): void;
+  /** a finger held on the map: what is there (name, what it is for, whose it is) */
+  onInfo(text: string): void;
   /** the backpack is full: explain what helps (depends on what I ride and own) */
   onFull(): void;
   /** In repeat mode: how many actions are still waiting. */
@@ -184,6 +186,10 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   let selected: Selection | null = null;
   /** who built what (tile index -> player id) */
   const builtBy = new Map<number, string>();
+  /** name and colour of builders who may be away (from the welcome; players here are known from their state) */
+  let owners: Record<string, { name: string; look?: number }> = {};
+  const ownerName = (id: string) => players.get(id)?.target.name ?? owners[id]?.name;
+  const ownerColor = (id: string) => shirtColor(id, players.get(id)?.target.look ?? owners[id]?.look ?? 0);
   /** tiles with a waiting action of mine */
   let queued = new Set<number>();
   let armed: string | null = null;
@@ -248,13 +254,18 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   // Pressing on the figure (within GRAB tiles) and then moving the finger steers it toward the finger.
   // A press there that does not move is an ordinary tap, so tiles right next to the figure can be used.
   const GRAB = 0.9;
+  /** a finger held this long without moving asks "what is this?" (ms) */
+  const HOLD_MS = 550;
   let dragPtr: Phaser.Input.Pointer | null = null;
   // Any other press: a tap (act / walk there), or, once it moves, panning the landscape.
   // In repeat mode a moving finger "paints": every tile it crosses gets the chosen action.
-  let press: {
+  type Press = {
     ptr: Phaser.Input.Pointer; x: number; y: number; lastX: number; lastY: number; t: number;
     panning: boolean; onFigure: boolean; painting: boolean; tile: { x: number; y: number };
-  } | null = null;
+    /** held still long enough: "what is this?" was shown, so lifting the finger is no tap */
+    held?: boolean;
+  };
+  let press: Press | null = null;
   /** Last tap time: while the player taps tile after tile the camera holds still (see update). */
   let lastTapAt = -1e9;
   /** tiles already handled during the current swipe, and how many more actions the backpack allows */
@@ -338,8 +349,16 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
           press = null;
         } else if (!press && !pinch && !dragPtr) {
           const onFigure = !!me && Math.hypot(w.x - me.sprite.x, w.y - (me.sprite.y - T * 0.4)) <= grab; // its middle, not its feet
-          press = { ptr: p, x: p.x, y: p.y, lastX: p.x, lastY: p.y, t: performance.now(), panning: false, onFigure, painting: false,
-            tile: { x: Math.floor(w.x / T), y: Math.floor(w.y / T) } }; // the tile under the finger when it touched
+          const pr = press = { ptr: p, x: p.x, y: p.y, lastX: p.x, lastY: p.y, t: performance.now(), panning: false, onFigure, painting: false,
+            tile: { x: Math.floor(w.x / T), y: Math.floor(w.y / T) } } as Press; // the tile under the finger when it touched
+          // a finger held still on the map: "what is this?"
+          setTimeout(() => {
+            if (press !== pr || pr.panning || pr.painting || pinch || dragPtr || pr.onFigure) return;
+            pr.held = true;
+            navigator.vibrate?.(12);
+            flash = { x: pr.tile.x, y: pr.tile.y, until: performance.now() + 400, ok: true };
+            cb.onInfo(infoAt(pr.tile.x, pr.tile.y));
+          }, HOLD_MS);
         }
       });
       this.input.on("pointermove", (p: Phaser.Input.Pointer) => {
@@ -392,7 +411,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         }
         if (press && press.ptr.id === p.id) {
           if (press.painting && following) { const me = players.get(you); if (me) this.cameras.main.startFollow(me.sprite, true, 0.15, 0.15); }
-          const wasTap = !press.panning && !press.painting && performance.now() - press.t < 600;
+          const wasTap = !press.panning && !press.painting && !press.held && performance.now() - press.t < 600;
           const tile = press.tile; // not where the finger is lifted: the map may have moved meanwhile
           const at = this.cameras.main.getWorldPoint(press.x, press.y);
           press = null;
@@ -447,6 +466,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         for (const c of m.crops) crops.set(c.i, { type: c.type, at: c.at, ...(c.wet ? { wet: true } : {}) });
         builtBy.clear();
         for (const [i, by] of Object.entries(m.builtBy ?? {})) builtBy.set(Number(i), by);
+        owners = m.owners ?? {};
         damage.clear();
         for (const [i, h] of Object.entries(m.damage ?? {})) damage.set(Number(i), h);
         for (const n of m.notices ?? []) cb.onNotice(n, true);
@@ -1048,9 +1068,42 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       }
     }
 
+    /**
+     * Whose is what: a thin edge in the builder's colour around each group of things one player built (only when
+     * more than one player has built here; alone on an island it would only be clutter).
+     */
+    drawOwners(g: Phaser.GameObjects.Graphics) {
+      let first: string | undefined, several = false;
+      for (const by of builtBy.values()) { if (first === undefined) first = by; else if (by !== first) { several = true; break; } }
+      if (!several) return;
+      const v = this.cameras.main.worldView, x0 = Math.floor(v.x / T) - 1, y0 = Math.floor(v.y / T) - 1;
+      const x1 = Math.ceil(v.right / T) + 1, y1 = Math.ceil(v.bottom / T) + 1;
+      const colors = new Map<string, number>();
+      for (let y = Math.max(0, y0); y <= Math.min(WORLD_H - 1, y1); y++) for (let x = Math.max(0, x0); x <= Math.min(WORLD_W - 1, x1); x++) {
+        const i = y * WORLD_W + x, by = builtBy.get(i);
+        if (!by) continue;
+        let c = colors.get(by);
+        if (c === undefined) colors.set(by, (c = ownerColor(by)));
+        const other = (dx: number, dy: number) => {
+          const nx = x + dx, ny = y + dy;
+          return nx < 0 || ny < 0 || nx >= WORLD_W || ny >= WORLD_H || builtBy.get(ny * WORLD_W + nx) !== by;
+        };
+        const px = x * T, py = y * T, a = 1.5, b = T - 1.5;
+        const up = other(0, -1), down = other(0, 1), left = other(-1, 0), right = other(1, 0);
+        // a line runs on into the next tile of the same group, so a long fence gets one unbroken edge
+        const x0 = px + (left ? a : 0), x1 = px + (right ? b : T), y0 = py + (up ? a : 0), y1 = py + (down ? b : T);
+        g.lineStyle(2, c, by === you ? 0.45 : 0.7); // others' things a little clearer: those I can't change
+        if (up) g.lineBetween(x0, py + a, x1, py + a);
+        if (down) g.lineBetween(x0, py + b, x1, py + b);
+        if (left) g.lineBetween(px + a, y0, px + a, y1);
+        if (right) g.lineBetween(px + b, y0, px + b, y1);
+      }
+    }
+
     drawCrops() {
       const g = this.cropsG;
       g.clear();
+      this.drawOwners(g);
       // gates: a green knob on mine (I can go through), a red one on other players' gates
       for (const [i, by] of builtBy) {
         if (tiles[i] !== TILE.GATE) continue;
@@ -1412,6 +1465,23 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     return actionsAt(tiles[i], crops.get(i), now, tileNear(i));
   };
   const othersBuilt = (i: number) => { const o = builtBy.get(i); return !!o && o !== you; };
+  /** "Not yours": with the builder's name when it is known. */
+  const notYours = (i: number) => { const n = ownerName(builtBy.get(i) ?? ""); return n ? t("notYoursBy", n) : t("notYours"); };
+  const inText = (ms: number) => { const s = Math.max(1, Math.ceil(ms / 1000)); return s >= 90 ? `${Math.round(s / 60)} min` : `${s} s`; };
+  /** "What is this?": the tile's name and what it is for, the crop on it, and whose it is. */
+  function infoAt(x: number, y: number): string {
+    const i = y * WORLD_W + x, tile = x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H ? TILE.WATER : tiles[i];
+    const parts = [`${tileName(tile)}: ${tileInfo(tile)}`];
+    const crop = crops.get(i), def = crop && CROPS[crop.type];
+    if (crop && def) {
+      const left = def.growMs - (serverNow() - crop.at);
+      parts.push(left > 0 ? t("growing", cropName(crop.type), inText(left)) + (crop.wet ? " 💧" : "") : t("infoRipe", cropName(crop.type)));
+    }
+    const by = builtBy.get(i);
+    if (by) parts.push(by === you ? t("ownMine") : t("ownBy", ownerName(by) ?? t("someone")));
+    else if (tile === TILE.LIGHTHOUSE) parts.push(t("ownAll"));
+    return parts.join(" · ");
+  }
   /** Walkable for me: not solid, or my own gate. */
   const canWalk = (i: number) => !!players.get(you)?.target.flying || !isSolid(tiles[i]) || (tiles[i] === TILE.GATE && builtBy.get(i) === you);
   const near = (i: number) => {
@@ -1562,7 +1632,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       if (ok) send({ t: "goto", x, y, action: armed });
       // not possible there: just go there (on the tractor working on the way), unless that would drop waiting work
       else if (canWalk(i) && (me.target.tractor || queued.size === 0)) walk(x, y, null);
-      else if (performance.now() - lastNotHere > 1500) { lastNotHere = performance.now(); cb.onToast(t(othersBuilt(i) ? "notYours" : "notHere")); }
+      else if (performance.now() - lastNotHere > 1500) { lastNotHere = performance.now(); cb.onToast(othersBuilt(i) ? notYours(i) : t("notHere")); }
       return;
     }
     const direct = all.find((o) => TAP_ACTIONS.has(o.id));
@@ -1572,16 +1642,15 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     if (crop) {
       // growing and not yet watered: with a watering can, a tap waters it (ripe a quarter sooner)
       if (all.some((o) => o.id === "water") && lastInv && hasTool(lastInv, "can")) { deselect(); walk(x, y, "water"); return; }
-      const left = Math.max(1, Math.ceil((CROPS[crop.type].growMs - (serverNow() - crop.at)) / 1000));
       const hint = all.some((o) => o.id === "water") ? ` · ${t("canHint")}` : crop.wet ? " 💧" : "";
-      cb.onToast(t("growing", cropName(crop.type), left >= 90 ? `${Math.round(left / 60)} min` : `${left} s`) + hint);
+      cb.onToast(t("growing", cropName(crop.type), inText(CROPS[crop.type].growMs - (serverNow() - crop.at))) + hint);
       deselect();
       if (canWalk(i)) walk(x, y, null); // fields can be walked on (also out of the middle of a big field)
       return;
     }
     if (selected && selected.x === x && selected.y === y) { deselect(); return; } // tap again: close
     select(x, y);
-    if (!selected && othersBuilt(i) && !canWalk(i)) cb.onToast(t("notYours"));
+    if (!selected && othersBuilt(i) && !canWalk(i)) cb.onToast(notYours(i));
     if (canWalk(i) || !selected) walk(x, y, null);
   }
 

@@ -68,7 +68,7 @@ export async function join(token, code) {
   const st = { inv: {}, stats: {}, tiles: null, fails: [], notices: [], damage: {}, storage: null, queue: [], ws, me: null, rewards: [] };
   ws.on("message", (d) => {
     const m = JSON.parse(d);
-    if (m.t === "welcome") { st.you = m.you; st.inv = m.inv; st.stats = m.stats; st.tiles = m.world.tiles; st.w = m.world.w; st.notices.push(...m.notices); st.damage = m.damage; st.welcomeNotices = m.notices; }
+    if (m.t === "welcome") { st.you = m.you; st.inv = m.inv; st.stats = m.stats; st.tiles = m.world.tiles; st.w = m.world.w; st.notices.push(...m.notices); st.damage = m.damage; st.welcomeNotices = m.notices; st.owners = m.owners; }
     if (m.t === "inv") { st.inv = m.items; st.stats = m.stats; }
     if (m.t === "tile") st.tiles[m.y * W + m.x] = m.tile;
     if (m.t === "fail") st.fails.push(m.reason);

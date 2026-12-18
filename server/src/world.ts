@@ -118,12 +118,14 @@ export class World {
     this.conns.set(user.id, { user, ws, x: p.x, y: p.y, dx: 0, dy: 0, vx: 0, vy: 0, heading: 0, route: null, queue: [], implement: null, workedFrom: -1, toldFail: false, flying: false, driving: false, hitched: false, ramAt: 0,
     });
     if (!this.data.members.includes(user.id)) { this.data.members.push(user.id); this.dirty = true; }
+    const names = (this.data.names ??= {});
+    if (names[user.id] !== user.name) { names[user.id] = user.name; this.dirty = true; }
     ensureTasks(this, this.conns.get(user.id)!); // today's tasks, in the welcome's stats
 
     const crops: CropState[] = Object.entries(this.data.crops).map(([i, c]) => ({ i: Number(i), ...(c as Crop) }));
     this.send(ws, {
       t: "welcome", you: user.id, now: Date.now(), inv: this.inventory(user.id), stats: this.stats(user.id), crops,
-      builtBy: this.data.builtBy, damage: this.data.damage, notices: this.data.notices[user.id] ?? [],
+      builtBy: this.data.builtBy, damage: this.data.damage, notices: this.data.notices[user.id] ?? [], owners: this.owners(),
       world: { name: this.data.name, code: this.data.code, w: WORLD_W, h: WORLD_H, tiles: this.data.tiles },
     });
     delete this.data.notices[user.id]; // told now
@@ -295,7 +297,19 @@ export class World {
   ride(c: Conn): Ride { return { flying: c.flying, tractor: c.driving }; }
 
   nameOf(userId: string | undefined) {
-    return (userId && this.conns.get(userId)?.user.name) || "🎯";
+    return (userId && (this.conns.get(userId)?.user.name ?? this.data.names?.[userId])) || "🎯";
+  }
+
+  /** Name and colour of everybody who built something here (to say whose it is, also when they are away). */
+  owners() {
+    const out: Record<string, { name: string; look?: number }> = {};
+    for (const id of new Set(Object.values(this.data.builtBy))) {
+      const name = this.data.names?.[id];
+      if (!name) continue;
+      const look = this.data.stats[id]?.look;
+      out[id] = look ? { name, look } : { name };
+    }
+    return out;
   }
 
   /** Tells a player something now, or when they come back. */

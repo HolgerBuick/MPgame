@@ -114,6 +114,7 @@ export function play(code: string) {
     onDaily: (d) => offerDaily(d.streak),
     onToast: toast,
     onFull: fullHelp,
+    onInfo: (text) => toast(text, 6000),
     onQueue: (n) => { setWaiting(n); renderMode(); },
     onFollow: (following) => show("centerBtn", !following),
     onClose: (reason) => { leave(); void showLobby(reason); },

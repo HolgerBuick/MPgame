@@ -92,11 +92,15 @@ Gleiche Dinge sehen immer gleich aus.
 Lücken: Eigenes und Fremdes ist schwer zu unterscheiden; auf der Karte sieht man nicht, wo etwas fertig ist.
 
 **Aufgaben:**
-- [ ] Eigene Felder/Bauten mit einem dezenten Rahmen in der Spielerfarbe (Farbe kommt schon aus der Spieler-ID).
+- [x] Eigene Felder/Bauten mit einem dezenten Rahmen in der Spielerfarbe (Farbe kommt schon aus der Spieler-ID).
+      *Erledigt:* ein feiner Rand in der Hemdfarbe des Erbauers um jede Gruppe seiner Bauten – nur wenn mehr als einer
+      auf der Insel gebaut hat (`drawOwners` in `game.ts`); Felder selbst gehören niemandem.
 - [x] Minikarte zeigt reife Felder, hungrige Tiere und offene Aufträge als Punkte (`client/src/minimap.ts`).
       *Erledigt:* gelbe Punkte für reife Felder, rote/grüne Ringe um hungrige/fertige Tiere, mit Legende.
       (Aufträge gibt es nur am Markt, der schon ein Symbol hat.)
-- [ ] Ein „Was ist das?“-Langdruck auf jede Kachel/Sache mit kurzem Text.
+- [x] Ein „Was ist das?“-Langdruck auf jede Kachel/Sache mit kurzem Text.
+      *Erledigt:* Finger halten (550 ms) → Name, wofür es gut ist, was darauf wächst und wem es gehört (`infoAt`,
+      `TILE_INFO` in `i18n.ts`); die Welt merkt sich die Namen ihrer Mitglieder (`names` im Spielstand).
 
 ## 6. Belohnungsrhythmus – ohne Druck
 
@@ -304,4 +308,6 @@ Jede Runde ist ein Prompt groß und für sich spielbar. Am meisten Wirkung für 
    an den Server, größere Schrift (13, 14, 15, 16, 17).
 10. ✅ **Runde 10 – Pflege und Messen:** Gießkanne und Regen gießt (1), Admin-Zahlen (17), weniger Effekte auf
     langsamen Handys (15), Admin-Bereich wieder erreichbar.
-11. **Laufend:** Feinschliff (16), „Was ist das?“ (5), eigene Sachen markieren (5), Push (12).
+11. ✅ **Runde 11 – Klarheit:** voller Rucksack erklärt sich mit „Alles ins Lagerhaus“ (16), „Was ist das?“ per
+    Finger halten und Ränder in der Farbe des Erbauers (5), Namen statt „jemand anderes“.
+12. **Laufend:** Feinschliff (16), Zustände nicht nur über Farbe (14), Push (12).

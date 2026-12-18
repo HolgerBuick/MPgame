@@ -24,6 +24,9 @@ function hash(s: string) {
   return h >>> 0;
 }
 
+/** This player's colour (their shirt), e.g. for the edge around what they built. */
+export const shirtColor = (playerId: string, code = 0) => (code ? SHIRTS[(code - 1) % SHIRTS.length] : SHIRTS[hash(playerId) % SHIRTS.length]);
+
 /** The texture key for this player's figure (made the first time it is needed). */
 export function figureTexture(scene: Phaser.Scene, playerId: string, code = 0): string {
   const h = hash(playerId);

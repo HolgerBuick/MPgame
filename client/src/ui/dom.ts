@@ -11,14 +11,14 @@ export const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", html
 
 // ---- Toasts ----
 /** Short messages above the bottom bar: a few at once, each fades after a while (the same one isn't repeated). */
-export function toast(text: string) {
+export function toast(text: string, ms = 3500) {
   const box = $("toasts");
   for (const old of Array.from(box.children)) if (old.textContent === text) old.remove();
   const d = el("div", "toast");
   d.textContent = text;
   box.append(d);
   while (box.children.length > 3) box.firstElementChild!.remove();
-  setTimeout(() => { d.style.opacity = "0"; setTimeout(() => d.remove(), 400); }, 3500);
+  setTimeout(() => { d.style.opacity = "0"; setTimeout(() => d.remove(), 400); }, ms);
 }
 
 /** A toast with a button (e.g. "↩ Undo"); it stays a little longer. Tapping the button closes it. */

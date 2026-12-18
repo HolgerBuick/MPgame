@@ -39,6 +39,13 @@ Everything is done by tapping, there is no tool to pick:
   market) and a button: "🏚 All into the storehouse" (nearest own storehouse, `storeAll`) or "🎒 Open backpack". Tapping my storehouse: 📥 store everything (backpack + my loaded vehicles
   within 3 tiles, `storeAll`) or open it to take things out. Bottom bar: 🎒 Backpack (also lists where my vehicles
   stand) · 🏪 Market · 🏚 Store. The top button is the vehicle action of the moment (get off / land / take off).
+- **Whose is what:** a world keeps its members' names (`names` in the save, filled on joining, removed with the
+  account); the welcome sends `owners` (name and look of every builder), so "not yours" names the builder even while
+  they are away. With more than one builder on an island, built things get a thin edge in their builder's shirt colour
+  around each group (`drawOwners`, redrawn with the crops, only on screen).
+- **What is this?** A finger held still for `HOLD_MS` (550 ms) on the map shows a toast: the tile's name and use
+  (`TILE_INFO` in `i18n.ts`), the crop on it and how long it needs, and whose it is (`infoAt` in `game.ts`); lifting the
+  finger then is no tap.
 - **Building:** fence, gate, stone path, wooden floor, scarecrow cost materials directly; tapping something built offers
   "take down" (materials back). Only the builder can change what they built (`builtBy` in the save).
 - **Gate:** tap a fence piece → "Gate". Only its builder can walk through it, so fence + gate make a private garden.

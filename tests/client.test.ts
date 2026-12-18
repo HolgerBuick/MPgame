@@ -6,7 +6,14 @@ import { cropSound, invSound, movedSound, rideSound, tileSound } from "../client
 import { DAY_MS, darkness, dayTime, tintAt } from "../client/src/daytime";
 import { FRAME_COUNT, groundFrame, objectFrame, tileHash } from "../client/src/tiles";
 import { GOALS as GOAL_REWARDS } from "@mpgame/shared";
-import { GOALS } from "../client/src/i18n";
+import { GOALS, TILE_INFO } from "../client/src/i18n";
+
+test("every kind of tile says what it is for, in both languages", () => {
+  for (const l of ["en", "de"] as const) {
+    assert.equal(TILE_INFO[l].length, TILES.length, l);
+    assert.ok(TILE_INFO[l].every((s) => s.length > 3), l);
+  }
+});
 
 test("goal texts match the goals the server rewards", () => {
   assert.deepEqual(GOALS.map((g) => g.stat), GOAL_REWARDS.map((g) => g.stat));

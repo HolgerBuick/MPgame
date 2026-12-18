@@ -18,6 +18,8 @@ export interface SavedWorld {
   name: string;
   owner: string;
   members: string[];
+  /** every member's name as last seen here, so others can read who built something while they are away */
+  names?: Record<string, string>;
   w: number;
   h: number;
   tiles: number[];

@@ -2,6 +2,13 @@
 
 Neueste Änderungen oben. Technische Einzelheiten stehen in den Commit-Nachrichten.
 
+## 2026-12-18 (10) – Was ist das, und wem gehört es?
+- **Finger auf etwas halten** (statt tippen): eine kurze Erklärung – was es ist, wofür es gut ist, wie lange eine
+  Pflanze noch braucht und wem es gehört. Die Figur läuft dabei nicht los.
+- **Wer hat was gebaut?** Sobald mehrere auf einer Insel bauen, hat alles Gebaute einen feinen Rand in der Farbe des
+  Erbauers (seine Hemdfarbe). Fremdes ist etwas deutlicher umrandet als Eigenes.
+- Statt „Das hat jemand anderes gebaut“ steht jetzt der Name da – auch wenn der andere gerade nicht spielt.
+
 ## 2026-12-18 (9) – Voller Rucksack verständlich
 - **„Kein Platz mehr im Rucksack“** sagt jetzt, wie voll er ist und was genau hilft: Auf dem Traktor ohne Anhänger
   steht dabei, dass der **Traktor selbst keinen Laderaum** hat (was er erntet, kommt in den Rucksack) und dass ein

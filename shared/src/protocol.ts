@@ -108,6 +108,8 @@ export type ServerMsg =
       builtBy: Record<string, string>;
       /** wooden buildings hit by a tractor: tile index -> hits */
       damage: Record<string, number>;
+      /** name and colour of the builders (as far as known), for "whose is this?" */
+      owners?: Record<string, { name: string; look?: number }>;
       /** what happened while you were away */
       notices: Notice[];
       world: { name: string; code: string; w: number; h: number; tiles: number[] };
