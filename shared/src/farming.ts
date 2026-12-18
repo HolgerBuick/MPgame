@@ -28,7 +28,8 @@ export function plantedAt(crop: CropId, now: number, harvestedBefore: boolean) {
 /** Crops sown on a field. */
 export const FIELD_CROPS: CropId[] = ["wheat", "carrot", "pumpkin"];
 
-export type BuildId = "fence" | "gate" | "floor" | "path" | "scarecrow" | "wall" | "store" | "bridge" | "flak" | "kitchen";
+export type BuildId = "fence" | "gate" | "floor" | "path" | "scarecrow" | "wall" | "store" | "bridge" | "flak" | "kitchen"
+  | "flowers" | "bench" | "lantern" | "well" | "hedge" | "house" | "house2" | "house3";
 /**
  * Things built directly from materials, on grass or sand unless `on` says otherwise (the first `on` tile is what
  * is left after taking it down). Taking them down gives the materials back.
@@ -44,7 +45,19 @@ export const BUILDS: Record<BuildId, { tile: number; cost: Inventory; on?: numbe
   bridge: { tile: TILE.BRIDGE, cost: { wood: 2, stone: 1 }, on: [TILE.WATER] },
   flak: { tile: TILE.FLAK, cost: { stone: 10, iron: 5 } },
   kitchen: { tile: TILE.KITCHEN, cost: { stone: 8, wood: 6, iron: 1 } },
+  // decoration
+  flowers: { tile: TILE.FLOWERS, cost: { coins: 5 } },
+  bench: { tile: TILE.BENCH, cost: { wood: 3 } },
+  lantern: { tile: TILE.LANTERN, cost: { wood: 1, iron: 1 } },
+  well: { tile: TILE.WELL, cost: { stone: 8, wood: 2 } },
+  hedge: { tile: TILE.HEDGE, cost: { sapling: 1 } },
+  // my house: a hut, made bigger on the spot (taking a stage down goes back to the one before)
+  house: { tile: TILE.HOUSE1, cost: { wood: 20, stone: 10 } },
+  house2: { tile: TILE.HOUSE2, cost: { wood: 20, stone: 20, iron: 5 }, on: [TILE.HOUSE1] },
+  house3: { tile: TILE.HOUSE3, cost: { stone: 30, iron: 10, gold: 3 }, on: [TILE.HOUSE2] },
 };
+/** Pure decoration (the "🌸 Decorate" group in the action bar). */
+export const DECO_BUILDS = new Set<string>(["build:flowers", "build:bench", "build:lantern", "build:well", "build:hedge"]);
 const BUILD_BY_TILE = new Map(Object.values(BUILDS).map((b) => [b.tile, b]));
 /** Tiles players build (they remember who built them). */
 export const isBuilt = (tile: number) => BUILD_BY_TILE.has(tile);

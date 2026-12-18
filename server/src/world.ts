@@ -4,7 +4,7 @@ import {
   TICK_RATE, TILE, WORLD_H, WORLD_W, actionsAt, canAfford, inReach, isBuilt, isSolid, planRoute, findPath,
   PLANE_SPEED, capacityOf, fits, loadOf, type FailReason, type Notice, type ActionOption, EMOTES, levelOf,
   levelReward, type ClientMsg, type Crop, type CropState, type Inventory, type ItemId, type PlayerState,
-  type ServerMsg, type Stats, type Tile, plantedAt, eventAt, ITEMS,
+  type ServerMsg, type Stats, type Tile, plantedAt, eventAt, ITEMS, isLook,
 } from "@mpgame/shared";
 import type { SavedWorld } from "./store.js";
 import type { User } from "./auth.js";
@@ -196,6 +196,11 @@ export class World {
       gift(this, c, msg.to, msg.item, msg.n);
     } else if (msg.t === "contribute") {
       contribute(this, c, msg.item, msg.n);
+    } else if (msg.t === "look") {
+      const v = Number(msg.v);
+      if (!isLook(v)) return;
+      this.stats(c.user.id).look = v;
+      this.sendInv(c); // the menu shows the choice
     } else if (msg.t === "sell" || msg.t === "buy") {
       trade(this, c, msg.t, msg.item, msg.n);
     }
@@ -516,6 +521,7 @@ export class World {
     const all: PlayerState[] = [...this.conns.values()].map((c) => ({
       id: c.user.id, name: c.user.name, x: round(c.x), y: round(c.y), ...(c.driving ? { tractor: true } : {}), ...(c.driving && c.hitched ? { trailer: true } : {}), ...(c.flying ? { flying: true } : {}),
       ...(c.level && c.level > 1 ? { level: c.level } : {}),
+      ...(this.data.stats[c.user.id]?.look ? { look: this.data.stats[c.user.id].look } : {}),
     }));
     for (const c of this.conns.values()) {
       const near = all.filter((p) => Math.hypot(p.x - c.x, p.y - c.y) <= INTEREST_RADIUS);

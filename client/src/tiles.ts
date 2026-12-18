@@ -39,6 +39,12 @@ const F = {
   flak: take(1),
   kitchen: take(1),
   lighthouse: take(1), // the building site; the tower itself is drawn over it by stage (game.ts)
+  flowers: take(4), // colours: red, yellow, blue, pink (from the tile's position)
+  bench: take(1),
+  lantern: take(1),
+  well: take(1),
+  hedge: take(16), // by which sides join another hedge
+  house: take(3), // hut, cottage, manor
 };
 const FRAMES = next;
 /** How many pictures the "tiles" texture holds. */
@@ -102,6 +108,14 @@ export function objectFrame(tiles: ArrayLike<number>, x: number, y: number): num
     case TILE.FLAK: return F.flak;
     case TILE.KITCHEN: return F.kitchen;
     case TILE.LIGHTHOUSE: return F.lighthouse;
+    case TILE.FLOWERS: return F.flowers + Math.floor(tileHash(x + 7, y + 3) * 4);
+    case TILE.BENCH: return F.bench;
+    case TILE.LANTERN: return F.lantern;
+    case TILE.WELL: return F.well;
+    case TILE.HEDGE: return F.hedge + mask(tiles, x, y, (n) => n === TILE.HEDGE);
+    case TILE.HOUSE1: return F.house;
+    case TILE.HOUSE2: return F.house + 1;
+    case TILE.HOUSE3: return F.house + 2;
     case TILE.BRIDGE: { const m = mask(tiles, x, y, (n) => !isWet(n) || n === TILE.BRIDGE); return F.bridge + ((m & 10) && !(m & 5) ? 1 : 0); }
     default: return -1;
   }
@@ -254,6 +268,9 @@ function drawWall(g: G, m: number, x: number, y: number) {
 
 function drawObject(g: G, f: number, x: number, y: number, s: number) {
   if (f >= F.fence && f < F.fence + 16) return drawFence(g, f - F.fence, x, y, s);
+  if (f >= F.hedge && f < F.hedge + 16) return drawHedge(g, f - F.hedge, x, y, s);
+  if (f >= F.flowers && f < F.flowers + 4) return drawFlowers(g, f - F.flowers, x, y);
+  if (f >= F.house && f < F.house + 3) return drawHouse(g, f - F.house, x, y, s);
   if (f >= F.wall && f < F.wall + 16) return drawWall(g, f - F.wall, x, y);
   if (f === F.gate || f === F.gate + 1) {
     shadow(g, x + 16, y + 29, 26, 5);
@@ -347,6 +364,31 @@ function drawObject(g: G, f: number, x: number, y: number, s: number) {
       g.fillStyle(0xffc95c).fillRect(x + 18, y + 18, 8, 6); // window, the fire inside
       g.fillStyle(0x5b3a24).fillRect(x + 21, y + 18, 1, 6).fillRect(x + 18, y + 20, 8, 1);
       break;
+    case F.bench: // a wooden bench seen from the front
+      shadow(g, x + 17, y + 26, 28, 6);
+      g.fillStyle(0x5e3e1f).fillRect(x + 6, y + 19, 3, 9).fillRect(x + s - 9, y + 19, 3, 9);
+      g.fillStyle(0xb07a40).fillRect(x + 3, y + 17, s - 6, 4);
+      g.fillStyle(0x9c6a35).fillRect(x + 3, y + 9, s - 6, 3).fillRect(x + 3, y + 13, s - 6, 3);
+      g.fillStyle(0x5e3e1f).fillRect(x + 5, y + 8, 2, 11).fillRect(x + s - 7, y + 8, 2, 11);
+      break;
+    case F.lantern: // a post with a warm lamp
+      shadow(g, x + 17, y + 28, 12, 4);
+      g.fillStyle(0x2f2f35).fillRect(x + 15, y + 9, 3, 19).fillRect(x + 12, y + 27, 9, 2);
+      g.fillStyle(0x2f2f35).fillRect(x + 11, y + 3, 11, 2).fillRect(x + 11, y + 13, 11, 2);
+      g.fillStyle(0xffd970).fillRect(x + 12, y + 5, 9, 8);
+      g.fillStyle(0xfff4c2).fillRect(x + 14, y + 6, 3, 5);
+      g.fillStyle(0x2f2f35).fillTriangle(x + 10, y + 3, x + 23, y + 3, x + 16.5, y);
+      break;
+    case F.well: // a round stone well with a little roof
+      shadow(g, x + 17, y + 28, 28, 6);
+      g.fillStyle(0x8a8a8a).fillEllipse(x + 16, y + 24, 24, 10).fillRect(x + 4, y + 18, 24, 6);
+      g.fillStyle(0xa8a8a8).fillEllipse(x + 16, y + 18, 24, 8);
+      g.fillStyle(0x2a4f7a).fillEllipse(x + 16, y + 18, 17, 5);
+      g.fillStyle(0x6d4320).fillRect(x + 5, y + 5, 2, 14).fillRect(x + s - 7, y + 5, 2, 14).fillRect(x + 6, y + 9, s - 12, 1);
+      g.fillStyle(0x8c3b2a).fillTriangle(x + 2, y + 7, x + s - 2, y + 7, x + 16, y);
+      g.fillStyle(0xd9c79a).fillRect(x + 15, y + 9, 2, 7); // the rope and bucket
+      g.fillStyle(0x7a5228).fillRect(x + 13, y + 15, 6, 3);
+      break;
     case F.lighthouse: // a round stone foundation with stakes and a rope: here something big is being built
       shadow(g, x + 17, y + 26, 30, 10);
       g.fillStyle(0x8f8f8f).fillEllipse(x + 16, y + 22, 28, 14);
@@ -358,6 +400,65 @@ function drawObject(g: G, f: number, x: number, y: number, s: number) {
       g.fillStyle(0xd83b3b).fillTriangle(x + 14, y + 11, x + 19, y + 11, x + 16.5, y + 15); // a little flag on the rope
       break;
   }
+}
+
+/** A flower bed: a dark soil patch with blossoms in one of four colours. */
+function drawFlowers(g: G, v: number, x: number, y: number) {
+  const [petal, middle] = ([[0xe2453c, 0xffd34d], [0xf2c230, 0xb5651d], [0x5a7de0, 0xfff1a8], [0xe87ab0, 0xfff1a8]] as const)[v];
+  g.fillStyle(0x6b4a2b, 0.55).fillEllipse(x + 16, y + 18, 28, 20);
+  for (const [cx, cy] of [[8, 12], [17, 9], [25, 14], [11, 21], [21, 21], [16, 16], [6, 18], [26, 22]] as const) {
+    g.fillStyle(0x3fae3f).fillRect(x + cx - 0.5, y + cy + 2, 1.5, 5);
+    g.fillStyle(petal);
+    for (let k = 0; k < 5; k++) g.fillCircle(x + cx + Math.cos(k * 1.26) * 2.2, y + cy + Math.sin(k * 1.26) * 2.2, 1.7);
+    g.fillStyle(middle).fillCircle(x + cx, y + cy, 1.2);
+  }
+}
+
+/** A trimmed hedge; it reaches over to the hedges next to it (m: N=1, E=2, S=4, W=8). */
+function drawHedge(g: G, m: number, x: number, y: number, s: number) {
+  const l = m & 8 ? 0 : 4, r = m & 2 ? s : s - 4, t = m & 1 ? 0 : 6, b = m & 4 ? s : s - 3;
+  g.fillStyle(C.shadow, 0.2).fillRect(x + l + 2, y + t + 3, r - l, b - t);
+  g.fillStyle(0x2f7a34).fillRoundedRect(x + l, y + t, r - l, b - t, Math.min(6, (r - l) / 2));
+  g.fillStyle(0x3f9645);
+  for (let k = 0; k < 6; k++) g.fillCircle(x + l + 4 + ((k * 7) % Math.max(1, r - l - 6)), y + t + 4 + ((k * 5) % Math.max(1, b - t - 6)), 3);
+  g.fillStyle(0x5cb85f).fillRect(x + l + 2, y + t + 1, r - l - 4, 2);
+}
+
+/** My house: a wooden hut, a stone cottage, a manor with two windows up and a little flag. */
+function drawHouse(g: G, stage: number, x: number, y: number, s: number) {
+  shadow(g, x + 18, y + 29, 32, 6);
+  if (stage === 0) {
+    g.fillStyle(0xa8743d).fillRect(x + 4, y + 14, s - 8, 15);
+    g.fillStyle(0x8a5a2b);
+    for (let k = 0; k < 4; k++) g.fillRect(x + 4, y + 17 + k * 3.5, s - 8, 1);
+    g.fillStyle(0x6d4320).fillTriangle(x + 1, y + 15, x + s - 1, y + 15, x + 16, y + 3);
+    g.fillStyle(0xc9a15a).fillTriangle(x + 5, y + 14, x + s - 5, y + 14, x + 16, y + 6); // straw roof
+    g.fillStyle(0x5b3a24).fillRect(x + 13, y + 20, 7, 9);
+    return;
+  }
+  if (stage === 1) {
+    g.fillStyle(0xe6dccb).fillRect(x + 3, y + 13, s - 6, 16);
+    g.fillStyle(0xc9bda8).fillRect(x + 3, y + 13, s - 6, 1);
+    g.fillStyle(0x8c3b2a).fillTriangle(x, y + 14, x + s, y + 14, x + 16, y + 1);
+    g.fillStyle(0xb3523a).fillTriangle(x + 4, y + 13, x + s - 4, y + 13, x + 16, y + 4);
+    g.fillStyle(0x5b3a24).fillRect(x + 7, y + 19, 7, 10);
+    g.fillStyle(0x9fd3f0).fillRect(x + 18, y + 18, 8, 6);
+    g.fillStyle(0xffffff).fillRect(x + 21.5, y + 18, 1, 6).fillRect(x + 18, y + 20.5, 8, 1);
+    g.fillStyle(0xe2453c).fillCircle(x + 19, y + 26, 1.6).fillCircle(x + 23, y + 26, 1.6); // flowers under the window
+    return;
+  }
+  g.fillStyle(0xd9cdb8).fillRect(x + 1, y + 10, s - 2, 19);
+  g.fillStyle(0xb9ab93).fillRect(x + 1, y + 19, s - 2, 1);
+  g.fillStyle(0x34495e).fillTriangle(x - 1, y + 11, x + s + 1, y + 11, x + 16, y);
+  g.fillStyle(0x46627d).fillTriangle(x + 3, y + 10, x + s - 3, y + 10, x + 16, y + 3);
+  g.fillStyle(0x6d4320).fillRect(x + 22, y - 2, 1, 7);
+  g.fillStyle(0xf2c230).fillTriangle(x + 23, y - 2, x + 28, y, x + 23, y + 2); // a little flag
+  for (const wx of [4, 23]) {
+    g.fillStyle(0xffe08a).fillRect(x + wx, y + 12, 5, 5).fillRect(x + wx, y + 21, 5, 5);
+    g.fillStyle(0xffffff).fillRect(x + wx + 2, y + 12, 1, 5).fillRect(x + wx + 2, y + 21, 1, 5);
+  }
+  g.fillStyle(0x5b3a24).fillRoundedRect(x + 12, y + 19, 8, 10, 3);
+  g.fillStyle(0xffd34d).fillCircle(x + 18, y + 24, 0.9);
 }
 
 function drawGround(g: G, f: number, x: number, y: number, s: number) {
@@ -378,7 +479,9 @@ function drawWhole(g: G, id: number, x: number, y: number, s: number) {
     [TILE.TREE]: F.tree, [TILE.STONE]: F.stone, [TILE.ORE]: F.ore, [TILE.GOLD]: F.gold, [TILE.FENCE]: F.fence + 10,
     [TILE.WALL]: F.wall + 10, [TILE.GATE]: F.gate, [TILE.SCARECROW]: F.scarecrow, [TILE.STORE]: F.store,
     [TILE.MARKET]: F.market, [TILE.FLAK]: F.flak, [TILE.BRIDGE]: F.bridge, [TILE.KITCHEN]: F.kitchen,
-    [TILE.LIGHTHOUSE]: F.lighthouse,
+    [TILE.LIGHTHOUSE]: F.lighthouse, [TILE.FLOWERS]: F.flowers, [TILE.BENCH]: F.bench, [TILE.LANTERN]: F.lantern,
+    [TILE.WELL]: F.well, [TILE.HEDGE]: F.hedge + 10, [TILE.HOUSE1]: F.house, [TILE.HOUSE2]: F.house + 1,
+    [TILE.HOUSE3]: F.house + 2,
   };
   if (obj[id] !== undefined) drawObject(g, obj[id]!, x, y, s);
 }

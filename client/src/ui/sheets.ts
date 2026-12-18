@@ -2,12 +2,13 @@
 import {
   CRAFTS, ITEMS, ITEM_IDS, PLANE_CARGO, TRAILER_SIZE, WORLD_H, WORLD_W, canAfford, capacityOf, loadOf, takesRoom,
   VEHICLES, STORE_SIZE, ANIMALS, ANIMAL_KINDS, levelOf, sellPrice, wantedItems, type Inventory, type ItemId,
-  PROJECT_STAGES, projectMissing, projectShare,
+  PROJECT_STAGES, projectMissing, projectShare, SHIRT_COUNT, lookCode,
   type VehicleKind,
 } from "@mpgame/shared";
 import { albumParts } from "./today";
 import { animalName, itemName, lang, stageName, t } from "../i18n";
 import { drawMap } from "../minimap";
+import { HATS, SHIRTS, shirtOf } from "../figure";
 import { isMuted, setMuted } from "../sfx";
 import { calm, setCalm } from "../motion";
 import { musicOn, setMusic } from "../music";
@@ -287,6 +288,7 @@ export function renderSheet() {
     parts.push(el("h4", "", `⭐ ${t("level", lv.level)}`), el("div", "xpBar", `<i style="width:${Math.round(100 * (lv.xp - lv.from) / (lv.to - lv.from))}%"></i><span>${t("xpLine", lv.xp, lv.to)}</span>`));
     if ((stats.dailyStreak ?? 0) >= 2) parts.push(el("p", "", t("streak", stats.dailyStreak)));
     parts.push(...albumParts());
+    parts.push(...lookParts());
     parts.push(el("p", "", t("invite")), el("div", "code", world.code || "…"));
     parts.push(btn(`${isMuted() ? "🔇" : "🔊"} ${t("sound")}: ${isMuted() ? t("off") : t("on")}`, () => { setMuted(!isMuted()); renderSheet(); }, false, "bigBtn"));
     parts.push(btn(`🎵 ${t("music")}: ${musicOn() ? t("on") : t("off")}`, () => { setMusic(!musicOn()); renderSheet(); }, false, "bigBtn"));
@@ -335,3 +337,26 @@ $("storeBtn").onclick = () => openSheet("store");
 $("mapBtn").onclick = () => openSheet("map");
 $("sheetClose").onclick = closeSheet;
 $("centerBtn").onclick = () => game?.recenter();
+
+/** Choosing my shirt and hat colour: two rows of colour dots (the figure changes for everybody at once). */
+function lookParts(): HTMLElement[] {
+  const code = stats.look ?? 0;
+  const shirt = code ? (code - 1) % SHIRT_COUNT : shirtOf(account?.id ?? ""), hat = code ? Math.floor((code - 1) / SHIRT_COUNT) : 0;
+  const row = (label: string, colors: string[], on: number, pick: (k: number) => void) => {
+    const r = el("div", "swatches", `<b>${label}</b>`);
+    colors.forEach((c, k) => {
+      const b = el("button", k === on ? "on" : "");
+      b.style.background = c;
+      b.setAttribute("aria-label", `${label} ${k + 1}`);
+      b.onclick = () => pick(k);
+      r.append(b);
+    });
+    return r;
+  };
+  const hex = (c: number) => `#${c.toString(16).padStart(6, "0")}`;
+  return [
+    el("h4", "", t("lookTitle")),
+    row(t("lookShirt"), SHIRTS.map(hex), shirt, (k) => game?.setLook(lookCode(k, hat))),
+    row(t("lookHat"), HATS.map(([c]) => c), hat, (k) => game?.setLook(lookCode(shirt, k))),
+  ];
+}

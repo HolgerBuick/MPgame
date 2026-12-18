@@ -38,11 +38,22 @@ export const TILES = [
   { id: 17, name: "Anti-aircraft", solid: true }, // shoots at other players' planes nearby
   { id: 18, name: "Kitchen", solid: true }, // its builder cooks food in it
   { id: 19, name: "Lighthouse", solid: true }, // the world project: everybody builds it together, nobody owns it
+  // decoration: only for joy (it gives nothing), and taking it down gives everything back
+  { id: 20, name: "Flower bed", solid: false }, // its colour comes from where it is
+  { id: 21, name: "Bench", solid: true },
+  { id: 22, name: "Lantern", solid: true }, // glows at night
+  { id: 23, name: "Well", solid: true },
+  { id: 24, name: "Hedge", solid: true }, // joins up with its neighbours like a fence
+  // my house, in three stages (each one is built on the one before)
+  { id: 25, name: "Hut", solid: true },
+  { id: 26, name: "Cottage", solid: true },
+  { id: 27, name: "Manor", solid: true },
 ] as const;
 
 export const TILE = {
   GRASS: 0, WATER: 1, STONE: 2, SAND: 3, TREE: 4, SOIL: 5, FENCE: 6, FLOOR: 7, SCARECROW: 8, PATH: 9, GATE: 10, ORE: 11,
   STORE: 12, MARKET: 13, WALL: 14, GOLD: 15, BRIDGE: 16, FLAK: 17, KITCHEN: 18, LIGHTHOUSE: 19,
+  FLOWERS: 20, BENCH: 21, LANTERN: 22, WELL: 23, HEDGE: 24, HOUSE1: 25, HOUSE2: 26, HOUSE3: 27,
 } as const;
 
 export function isSolid(tile: number): boolean {

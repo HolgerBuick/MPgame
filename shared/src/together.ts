@@ -59,3 +59,12 @@ export function projectShare(p: Pick<Project, "stage" | "have"> | null | undefin
  * v: a level, an item, a page or a project stage, depending on k.
  */
 export type NewsKind = "level" | "vehicle" | "rareFish" | "lucky" | "page" | "tasks" | "gift" | "project" | "projectDone";
+
+/**
+ * How a player looks: 0 = picked from their id (as always); else 1 + shirt + SHIRT_COUNT × hat. Kept per world in
+ * the stats key "look" and sent with every player in "state" (the client has the colours, `client/src/figure.ts`).
+ */
+export const SHIRT_COUNT = 8;
+export const HAT_COUNT = 5;
+export const lookCode = (shirt: number, hat: number) => 1 + shirt + SHIRT_COUNT * hat;
+export const isLook = (v: number) => Number.isInteger(v) && v >= 0 && v <= SHIRT_COUNT * HAT_COUNT;

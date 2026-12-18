@@ -19,6 +19,7 @@ export interface PlayerState {
   trailer?: boolean; // …with the trailer behind it
   flying?: boolean; // in a plane
   level?: number; // experience level
+  look?: number; // chosen shirt and hat colour (lookCode; missing: from the id)
 }
 
 export interface WorldInfo {
@@ -74,7 +75,9 @@ export type ClientMsg =
   /** give n of an item to another player standing close by */
   | { t: "gift"; to: string; item: ItemId; n: number }
   /** bring n of an item for the world project (standing at the market) */
-  | { t: "contribute"; item: ItemId; n: number };
+  | { t: "contribute"; item: ItemId; n: number }
+  /** choose my shirt and hat colour (lookCode; 0: as picked from my id) */
+  | { t: "look"; v: number };
 
 export interface CropState extends Crop {
   i: number; // tile index (y * WORLD_W + x)

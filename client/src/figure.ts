@@ -10,7 +10,9 @@ export const FW = 64, FH = 80;
 /** Shown at half size: 32 × 40 screen pixels at zoom 1 (one tile wide). */
 export const FIGURE_SCALE = 0.5;
 
-const SHIRTS = [0x3d7dd8, 0xd8463d, 0x3da35a, 0x9b59b6, 0xe67e22, 0x16a3a3, 0xd63b8f, 0x6d6d6d];
+export const SHIRTS = [0x3d7dd8, 0xd8463d, 0x3da35a, 0x9b59b6, 0xe67e22, 0x16a3a3, 0xd63b8f, 0x6d6d6d];
+/** hat colours to choose from: straw (as always), red, blue, green, white */
+export const HATS: [string, string][] = [["#e8c66a", "#c9a24a"], ["#d8463d", "#a8322b"], ["#3d6fd8", "#2c50a0"], ["#3da35a", "#2b7a42"], ["#f2f2ee", "#c8c8c0"]];
 const PANTS = [0x3b4a6b, 0x5a4632, 0x2f3b2f, 0x4a3b5a];
 const SKINS = [0xf2c9a0, 0xd9a37a, 0xa86f4c, 0x7a4b2e];
 const HAIR = [0x4a2e1a, 0x1e1e1e, 0xc98b3c, 0x8a3b1e];
@@ -23,13 +25,14 @@ function hash(s: string) {
 }
 
 /** The texture key for this player's figure (made the first time it is needed). */
-export function figureTexture(scene: Phaser.Scene, playerId: string): string {
+export function figureTexture(scene: Phaser.Scene, playerId: string, code = 0): string {
   const h = hash(playerId);
   const look = {
-    shirt: SHIRTS[h % SHIRTS.length], pants: PANTS[(h >>> 4) % PANTS.length],
+    shirt: code ? SHIRTS[(code - 1) % SHIRTS.length] : SHIRTS[h % SHIRTS.length], pants: PANTS[(h >>> 4) % PANTS.length],
     skin: SKINS[(h >>> 8) % SKINS.length], hair: HAIR[(h >>> 12) % HAIR.length],
+    hat: code ? Math.floor((code - 1) / SHIRTS.length) % HATS.length : 0,
   };
-  const key = `fig-${look.shirt}-${look.pants}-${look.skin}-${look.hair}`;
+  const key = `fig-${look.shirt}-${look.pants}-${look.skin}-${look.hair}-${look.hat}`;
   if (scene.textures.exists(key)) return key;
   const tex = scene.textures.createCanvas(key, FW * FRAMES, FH * FACINGS.length)!;
   const ctx = tex.getContext();
@@ -49,7 +52,7 @@ export function figureTexture(scene: Phaser.Scene, playerId: string): string {
 
 export const frameName = (facing: Facing, f: number) => `${facing}${f}`;
 
-interface Look { shirt: number; pants: number; skin: number; hair: number }
+interface Look { shirt: number; pants: number; skin: number; hair: number; hat: number }
 
 /** One frame, in a 32 × 40 box; the feet stand at about y = 36. Frame 0 and 2 stand, 1 and 3 are the steps. */
 function drawFigure(c: CanvasRenderingContext2D, facing: Facing, f: number, look: Look) {
@@ -77,7 +80,7 @@ function drawFigure(c: CanvasRenderingContext2D, facing: Facing, f: number, look
     if (stroke) { c.strokeStyle = outline; c.lineWidth = 1; c.stroke(); }
   };
   const shirt = hex(look.shirt), shirtDark = hex(darker(look.shirt)), pants = hex(look.pants), skin = hex(look.skin), hair = hex(look.hair);
-  const shoe = "#3a2a1e", straw = "#e8c66a", strawDark = "#c9a24a";
+  const shoe = "#3a2a1e", [straw, strawDark] = HATS[look.hat] ?? HATS[0];
 
   // shadow on the ground
   ellipse(16, 37, 9, 2.6, "rgba(0,0,0,0.25)", false);
@@ -154,9 +157,9 @@ function darker(c: number) {
  * A small plane seen from above, nose pointing right (rotate it to the heading). The body has the player's shirt
  * colour. Drawn at 2× like the figure: 96 × 96 texture pixels.
  */
-export function planeTexture(scene: Phaser.Scene, playerId: string): string {
+export function planeTexture(scene: Phaser.Scene, playerId: string, code = 0): string {
   const h = hash(playerId);
-  const body = SHIRTS[h % SHIRTS.length];
+  const body = code ? SHIRTS[(code - 1) % SHIRTS.length] : SHIRTS[h % SHIRTS.length];
   const key = `plane-${body}`;
   if (scene.textures.exists(key)) return key;
   const tex = scene.textures.createCanvas(key, 96, 96)!;
@@ -212,3 +215,6 @@ export function trailerTexture(scene: Phaser.Scene): string {
   tex.refresh();
   return key;
 }
+
+/** The shirt colour (index into SHIRTS) a player gets from their id, before they choose one. */
+export const shirtOf = (playerId: string) => hash(playerId) % SHIRTS.length;

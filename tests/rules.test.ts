@@ -5,7 +5,8 @@ import {
   ANIMALS, ANIMAL_KINDS, DAILY_GIFTS, GOALS, LUCKY_CHANCE, dailyGift, dayNumber, levelReward, rollLucky, BAG_SIZE, BUILDS, CRAFTS, RECIPES, RECIPE_IDS, WEATHER_SLOT_MS, isRaining, levelOf, xpForLevel, xpOf, EMOTES, FISHING, ITEMS, ORDER_COUNT, ORDER_ITEMS, PLANE_CARGO, TILE, TRAILER_SIZE, WORLD_W, WORLD_H,
   actionsAt, canAfford, capacityOf, findPath, fits, loadOf, makeOrder, planRoute, rollCatch, takesRoom, type ItemId,
   CROPS, FIRST_CROP_MS, nextStreak, plantedAt, ALBUM, TASKS, TASKS_PER_DAY, pickTasks, wantedItems, sellPrice, eventAt,
-  EVENT_SLOT_MS, endlessGoal, XP,
+  EVENT_SLOT_MS, endlessGoal, XP, PROJECT_STAGES, projectMissing, projectShare, giftable, lookCode, isLook, SHIRT_COUNT,
+  HAT_COUNT, DECO_BUILDS, TILES,
 } from "@mpgame/shared";
 
 /** A tiny pseudo-random sequence, so tests are repeatable. */
@@ -229,4 +230,31 @@ test("album pages hold distinct items; endless goals grow", () => {
   assert.equal(a.stat, b.stat);
   assert.equal(b.n, a.n * 2);
   assert.ok((b.reward.coins ?? 0) > (a.reward.coins ?? 0) && (b.reward.gold ?? 0) >= 1);
+});
+
+test("the lighthouse: what is missing, how far it is, and done after the last stage", () => {
+  const p = { stage: 0, have: { wood: 30 } as Record<string, number> };
+  const need = PROJECT_STAGES[0].need;
+  assert.equal(projectMissing(p).wood, need.wood! - 30);
+  assert.ok(projectShare(p) > 0 && projectShare(p) < 1);
+  assert.deepEqual(projectMissing({ stage: PROJECT_STAGES.length, have: {} }), {});
+  assert.equal(projectShare({ stage: PROJECT_STAGES.length, have: {} }), 1);
+  assert.equal(projectShare(null), 0);
+  assert.ok(giftable("wood") && giftable("coins") && !giftable("tractor") && !giftable("plane"));
+});
+
+test("houses grow in stages, and taking one down goes a stage back", () => {
+  const hut = actionsAt(TILE.HOUSE1, undefined, 0);
+  assert.ok(hut.some((o) => o.id === "build:house2" && o.tile === TILE.HOUSE2));
+  const removeCottage = actionsAt(TILE.HOUSE2, undefined, 0).find((o) => o.id === "remove");
+  assert.equal(removeCottage?.tile, TILE.HOUSE1);
+  assert.deepEqual(removeCottage?.gives, BUILDS.house2.cost);
+  assert.ok(!actionsAt(TILE.GRASS, undefined, 0).some((o) => o.id === "build:house2")); // no cottage without a hut
+  for (const id of DECO_BUILDS) assert.ok(actionsAt(TILE.GRASS, undefined, 0).some((o) => o.id === id), id);
+  assert.equal(TILES[TILE.FLOWERS].solid, false); // one can walk through flower beds
+});
+
+test("look codes cover every shirt and hat, and nothing else", () => {
+  assert.ok(isLook(0) && isLook(lookCode(SHIRT_COUNT - 1, HAT_COUNT - 1)));
+  assert.ok(!isLook(lookCode(SHIRT_COUNT - 1, HAT_COUNT - 1) + 1) && !isLook(-1) && !isLook(1.5));
 });

@@ -83,6 +83,8 @@ export interface GameHandle {
   meOnScreen(): { x: number; y: number } | null;
   claimGoal(k: number): void;
   claimDaily(): void;
+  /** Choose my shirt and hat colour (lookCode; 0: as before). */
+  setLook(v: number): void;
   /** Give n of an item to another player standing close by. */
   gift(to: string, item: ItemId, n: number): void;
   /** Bring n of an item for the lighthouse (standing at the market). */
@@ -195,6 +197,8 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   let proj: Project | null = null;
   let towerG: Phaser.GameObjects.Graphics | null = null;
   let beamG: Phaser.GameObjects.Graphics | null = null;
+  /** lanterns (tile indices): they glow at night */
+  let lanterns = new Set<number>();
   /** the animals of the world, with what draws them */
   type AnimalView = { a: Animal; sprite: Phaser.GameObjects.Sprite; badge: Phaser.GameObjects.Text; badgeText: string; walkT: number; left: boolean };
   const animals = new Map<number, AnimalView>();
@@ -364,6 +368,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       if (m.t === "welcome") {
         you = m.you;
         tiles = m.world.tiles;
+        lanterns = new Set(tiles.flatMap((v, i) => (v === TILE.LANTERN ? [i] : [])));
         timeOffset = m.now - Date.now();
         crops.clear();
         for (const c of m.crops) crops.set(c.i, { type: c.type, at: c.at });
@@ -474,6 +479,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         }
         if (selected && selected.x === m.x && selected.y === m.y) select(m.x, m.y); // keep the action bar up to date
         if (m.tile === TILE.LIGHTHOUSE || before === TILE.LIGHTHOUSE) this.drawTower();
+        if (m.tile === TILE.LANTERN) lanterns.add(i); else lanterns.delete(i);
       } else if (m.t === "state") {
         const seen = new Set<string>();
         for (const p of m.players) {
@@ -481,16 +487,20 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
           let e = players.get(p.id);
           if (!e) {
             const mine = p.id === you;
-            const sprite = this.add.sprite(p.x * T, p.y * T, figureTexture(this, p.id), frameName("down", 0))
+            const sprite = this.add.sprite(p.x * T, p.y * T, figureTexture(this, p.id, p.look), frameName("down", 0))
               .setScale(FIGURE_SCALE).setOrigin(0.5, FEET).setDepth(2);
             const label = this.add.text(p.x * T, p.y * T - T * 0.7, p.name, { fontSize: "12px", color: "#fff", stroke: "#000", strokeThickness: 3 }).setOrigin(0.5).setDepth(3);
             const ride = this.add.text(p.x * T, p.y * T, "🚜", { fontSize: "34px" }).setOrigin(0.5, 0.55).setDepth(1.9).setVisible(false);
-            const plane = this.add.image(p.x * T, p.y * T, planeTexture(this, p.id)).setScale(0.5).setDepth(7).setVisible(false);
+            const plane = this.add.image(p.x * T, p.y * T, planeTexture(this, p.id, p.look)).setScale(0.5).setDepth(7).setVisible(false);
             const shadow = this.add.ellipse(p.x * T, p.y * T, 30, 10, 0x000000, 0.3).setDepth(1.8).setVisible(false);
             const trail = this.add.image(p.x * T, p.y * T, trailerTexture(this)).setScale(0.5).setDepth(1.85).setVisible(false);
             e = { target: p, sprite, label, ride, plane, shadow, trail, facing: "down", walkT: 0, alt: p.flying ? 1 : 0, heading: 0 };
             players.set(p.id, e);
             if (mine) this.cameras.main.startFollow(sprite, true, 0.15, 0.15);
+          }
+          if ((p.look ?? 0) !== (e.target.look ?? 0)) { // a new look: new pictures, same frame
+            e.sprite.setTexture(figureTexture(this, p.id, p.look), e.sprite.frame.name);
+            e.plane.setTexture(planeTexture(this, p.id, p.look));
           }
           const label = p.level ? `${p.name} ⭐${p.level}` : p.name;
           if (e.label.text !== label) e.label.setText(label);
@@ -946,7 +956,10 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       this.twinkle(now);
       this.drawHint(now);
       const lamp = this.drawBeam();
-      this.ambient?.update(this.cameras.main, [...players.values()].map((p) => ({ x: p.sprite.x, y: p.sprite.y })).concat(lamp ? [lamp] : []));
+      const lights = [...players.values()].map((p) => ({ x: p.sprite.x, y: p.sprite.y }));
+      if (lamp) lights.push(lamp);
+      for (const i of lanterns) lights.push({ x: (i % WORLD_W + 0.5) * T, y: Math.floor(i / WORLD_W) * T + T * 0.5 });
+      this.ambient?.update(this.cameras.main, lights);
 
       // Camera limits: the map plus a sea border; when zoomed out further than the map, keep the map centred.
       const cam = this.cameras.main;
@@ -1497,6 +1510,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     },
     emote(e) { send({ t: "emote", e }); },
     gift(to, item, n) { send({ t: "gift", to, item, n }); },
+    setLook(v) { send({ t: "look", v }); },
     contribute(item, n) { send({ t: "contribute", item, n }); },
     project() { return proj; },
     distTo(id) {

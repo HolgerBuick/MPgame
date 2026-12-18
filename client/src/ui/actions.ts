@@ -1,6 +1,6 @@
 // The action bar (what can be done on the tapped tile, or with my vehicle/storehouse/animal/kitchen) and repeat mode.
 import {
-  CROPS, ITEMS, canAfford, loadOf, VEHICLE_ROOM, STORE_SIZE, ANIMALS, RECIPES, RECIPE_IDS, GIFT_REACH, giftable, type ActionOption,
+  CROPS, ITEMS, canAfford, loadOf, VEHICLE_ROOM, STORE_SIZE, ANIMALS, RECIPES, RECIPE_IDS, GIFT_REACH, giftable, DECO_BUILDS, type ActionOption,
   type ItemId,
 } from "@mpgame/shared";
 import { type Selection } from "../game";
@@ -14,6 +14,8 @@ import { duration, have, list, missing, named } from "./format";
 import { closeSheet, openSheet } from "./sheets";
 
 // ---- Action bar: what can be done on the tapped tile ----
+/** the selection whose decoration buttons are unfolded */
+let decoFor: Selection | null = null;
 export function actionIcon(o: ActionOption): string {
   const sow: Record<string, string> = { "sow:wheat": "🌾", "sow:carrot": "🥕", "sow:pumpkin": "🎃" };
   if (sow[o.id]) return sow[o.id];
@@ -55,7 +57,13 @@ export function renderActions() {
   show("actionsIcon", true);
   $<HTMLImageElement>("actionsIcon").src = tileIcons[sel.tile] ?? "";
   $("actionsTitle").textContent = tileName(sel.tile);
-  $("actionList").replaceChildren(...sel.options.map((o) => {
+  // decoration is folded into one "🌸 Decorate" button, so the list of useful things stays short
+  const deco = sel.options.filter((o) => DECO_BUILDS.has(o.id)), open = decoFor === sel && deco.length > 0;
+  const shown = open ? deco : sel.options.filter((o) => !DECO_BUILDS.has(o.id));
+  const extra: HTMLButtonElement[] = [];
+  if (open) extra.push(actButton("↩", t("decoBack"), [], true, () => { decoFor = null; renderActions(); $("actionList").scrollLeft = 0; }));
+  else if (deco.length) extra.push(actButton("🌸", actionName("deco"), [t("decoHint")], true, () => { decoFor = sel; renderActions(); $("actionList").scrollLeft = 0; }));
+  $("actionList").replaceChildren(...(open ? extra : []), ...shown.map((o) => {
     const tool = !o.needs || have(o.needs) > 0;
     const ok = canAfford(inv, o.cost) && tool;
     const b = el("button", ok ? "act" : "act no");
@@ -75,7 +83,7 @@ export function renderActions() {
       arm(o); // keep it chosen: further taps do the same
     };
     return b;
-  }));
+  }), ...(open ? [] : extra));
   updateInset();
 }
 $("actionsClose").onclick = () => game?.deselect();

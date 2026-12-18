@@ -150,12 +150,17 @@ der gemeinsame Leuchtturm.
 **Worum es geht:** In Gemütlich-Spielen ist das Gestalten der eigentliche Langzeitmotor: Der Spieler macht seinen Ort
 schön und zeigt ihn her.
 
-**Stand:** Zäune, Wege, Böden, Vogelscheuche – funktional, wenig Deko.
+**Stand:** Zäune, Wege, Böden, Vogelscheuche; seit Runde 5 Deko, ein Haus in drei Stufen und eigene Farben.
 
 **Aufgaben:**
-- [ ] Deko-Gegenstände: Blumenbeete (verschiedene Farben), Bank, Laterne (leuchtet nachts), Brunnen, Hecke.
-- [ ] Eigenes kleines Haus, das man ausbauen kann (Stufe 1–3, sieht jedes Mal anders aus).
-- [ ] Figur anpassen: Hutfarbe und Hemdfarbe wählen (heute aus der ID berechnet; `client/src/figure.ts`).
+- [x] Deko-Gegenstände: Blumenbeete (verschiedene Farben), Bank, Laterne (leuchtet nachts), Brunnen, Hecke.
+      *Erledigt:* gebündelt hinter einem Knopf „🌸 Dekorieren“ (`DECO_BUILDS`), Blumenfarbe aus der Lage, Hecken
+      verbinden sich, Blumenbeete kann man betreten.
+- [x] Eigenes kleines Haus, das man ausbauen kann (Stufe 1–3, sieht jedes Mal anders aus).
+      *Erledigt:* Hütte → Häuschen → Landhaus (`house`, `house2`, `house3` in `BUILDS`, jede Stufe `on` der vorigen;
+      Abbauen geht eine Stufe zurück).
+- [x] Figur anpassen: Hutfarbe und Hemdfarbe wählen (heute aus der ID berechnet; `client/src/figure.ts`).
+      *Erledigt:* Farbpunkte im ☰-Menü; Stats-Schlüssel `look` (`lookCode`), alle sehen es sofort (auch am Flugzeug).
 
 ## 10. Meisterschaft und Tiefe
 
@@ -176,6 +181,7 @@ schön und zeigt ihn her.
 - [ ] Einen Balance-Test schreiben: simulierte Stunden Spiel → wie viele Münzen, wann welches Ziel (unit test mit den
       Tabellen aus `shared/`), damit Änderungen an Preisen nicht aus Versehen alles kippen.
 - [ ] Neue Senken mit Freude statt Pflicht: Deko, Hausausbau, Saison-Saatgut, Inselerweiterung.
+      *Teilweise:* Deko (Blumen kosten Münzen) und Hausausbau gibt es seit Runde 5.
 
 ## 12. Respekt vor der Zeit des Spielers
 
@@ -260,6 +266,6 @@ Jede Runde ist ein Prompt groß und für sich spielbar. Am meisten Wirkung für 
    Sammelalbum (6), endlose Ziele (3).
 3. ✅ **Runde 3 – Klang:** Musik und Umgebungsgeräusche (13).
 4. ✅ **Runde 4 – Miteinander:** Geschenke, Welt-Ticker, gemeinsames Weltprojekt (8).
-5. **Runde 5 – Gestalten:** Deko, Haus, Figur anpassen (9).
+5. ✅ **Runde 5 – Gestalten:** Deko, Haus, Figur anpassen (9).
 6. **Runde 6 – Tiefe:** Werkzeug-Stufen, Angel-Moment, Rezeptketten (10), Balance-Test (11).
 7. **Laufend:** Leistung (15), Feinschliff (16), Messen (17), Jahreszeiten (7), Push (12).

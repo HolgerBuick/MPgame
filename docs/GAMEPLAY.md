@@ -118,6 +118,12 @@ Everything is done by tapping, there is no tool to pick:
   the finished one turns a beam at night. The **world ticker** (`news` messages, `client/src/ui/ticker.ts`) tells
   about the others: level 3+, a vehicle, a tropical fish, gold by luck, a full album page, all daily tasks, gifts, the
   lighthouse.
+- **Decorate and a house 🌸🏠** (`BUILDS` in `shared/src/farming.ts`): flower beds (coins; colour from the tile's
+  position; walkable), bench, lantern (a night light, collected in `game.ts`), well, hedge (joins its neighbours) –
+  folded into one „🌸 Decorate“ button (`DECO_BUILDS`, `ui/actions.ts`). A house grows on the spot: hut → cottage →
+  manor (`house2`/`house3` are built `on` the stage before; taking one down goes a stage back).
+- **Look 👕:** shirt and hat colour from the ☰ menu (`look` message → stats key `look`, `lookCode`); sent with each
+  player in `state`, drawn by `figureTexture(scene, id, look)` (`client/src/figure.ts`).
 - **Clarity:** the market has tabs (sell with orders · buy · animals · vehicles · lighthouse), the help in ☰ folds out by topic,
   and up to three short messages stack above the bottom bar.
 - **Sell everything 💰:** one button in the market sells all produce and food at once.

@@ -2,7 +2,14 @@
 
 Neueste Änderungen oben. Technische Einzelheiten stehen in den Commit-Nachrichten.
 
-## 2026-12-18 – Miteinander
+## 2026-12-18 (2) – Gestalten
+- **Dekorieren 🌸:** Tippe Gras → „Dekorieren“: Blumenbeete (vier Farben, man kann hindurchgehen), Bank, Laterne
+  (leuchtet nachts), Brunnen und Hecke (verbindet sich mit der nächsten). Abbauen gibt alles zurück.
+- **Dein Haus 🏠:** „Haus bauen“ stellt eine Hütte hin; tippe sie an, um sie zum Häuschen und dann zum Landhaus
+  auszubauen. Abbauen geht eine Stufe zurück.
+- **Dein Aussehen 👕:** Im ☰-Menü wählst du Hemd- und Hutfarbe – alle sehen es sofort, auch an deinem Flugzeug.
+
+## 2026-12-18 (1) – Miteinander
 - **Schenken:** Tippe eine andere Figur an und schenke ihr etwas (10 Münzen oder ein Stück aus deinem Rucksack) –
   Herzchen fliegen hinüber, und sie bekommt eine Nachricht.
 - **Der Leuchtturm:** Jede Welt baut gemeinsam einen Leuchtturm am Ufer beim Markt, in drei Stufen (Fundament, Turm,
