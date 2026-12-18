@@ -22,7 +22,7 @@ caches nothing, so updates appear at once; it only shows a "no connection" page 
 
 1. Rent a small Linux VPS (Ubuntu 24.04). Point a DNS **A record** of your (sub)domain to its IP address.
 2. On the server: `curl -fsSL https://get.docker.com | sh`
-3. `git clone https://github.com/HolgerBuick/MPgame && cd MPgame && git checkout <branch>`
+3. `git clone https://github.com/HolgerBuick/MPgame && cd MPgame` (the live branch is `main`)
 4. `cp .env.example .env`, then edit it: set `DOMAIN` and `AUTH_SECRET` (`openssl rand -hex 32`).
 5. `docker compose up -d --build`. Caddy gets the HTTPS certificate automatically; open `https://<DOMAIN>`.
 
@@ -32,8 +32,11 @@ Open only ports 22, 80 and 443 in the VPS firewall.
 ## Automatic updates on the server
 
 One-time, on the server: `cd /opt/MPgame && git pull && bash deploy/install-autoupdate.sh`.
-From then on the server checks every 5 minutes for new commits on its branch and rebuilds only if something changed
-(`deploy/update.sh`, log: `/var/log/mpgame-update.log`). If a build fails, the running version stays up.
+From then on the server checks every 5 minutes for new commits on `main` and rebuilds only if something changed
+(`deploy/update.sh`, log: `/var/log/mpgame-update.log`). A server that was set up on another branch switches to
+`main` by itself. To follow another branch, put `MPGAME_BRANCH=<branch>` in front of the command in the crontab.
+If a build fails, the running version stays up and the next run tries again (`.git/mpgame-built` remembers what
+was built last).
 Run an update immediately with `bash deploy/update.sh`. Disable with `crontab -r`.
 
 ## Backups
