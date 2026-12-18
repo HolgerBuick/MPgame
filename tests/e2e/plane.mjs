@@ -50,7 +50,7 @@ const inPlane = plane().cargo.stone; console.log("  plane before", JSON.stringif
 send(a, { t: "store", i: 52 * W + 36, item: "stone", n: inPlane, from: "plane" }); await sleep(400);
 ok(`unloaded backpack + plane into the storehouse (${a.storage?.stone}), plane empty: ${!plane().cargo}`, a.storage?.stone >= 40 && !plane().cargo);
 // B shoots: first too far, then close
-send(a, { t: "fly", on: true }); await sleep(300);
+send(a, { t: "fly", on: true }); for (let k = 0; k < 80 && !a.me.flying; k++) await sleep(100); // it rolls first, then lifts off
 send(b, { t: "shoot", at: aid }); await sleep(300);
 const dist = Math.hypot(a.me.x - b.me.x, a.me.y - b.me.y);
 ok(`shooting from ${dist.toFixed(1)} tiles: ${dist > 10 ? "tooFar" : "fires"}`, dist > 10 ? b.fails.pop() === "tooFar" : shots.length === 1);
