@@ -2,6 +2,17 @@
 
 Neueste Änderungen oben. Technische Einzelheiten stehen in den Commit-Nachrichten.
 
+## 2026-12-18 (3) – Tiefe
+- **Bessere Werkzeuge** in der Werkstatt am Markt: die Gute Axt bringt bei jedem Baum ein Holz mehr, die Spitzhacke
+  bei jedem Felsen einen Stein mehr, und an der Feinen Angel beißen öfter bunte Fische.
+- **Angeln mit Gefühl:** Ein Schwimmer tanzt auf dem Wasser; zuckt er und erscheint ein „❗“, tippe schnell – dann
+  wird der Fang besser. Wer nicht tippt, bekommt trotzdem einen normalen Fang.
+- **Rezeptketten:** Brot + Käse ergeben ein Belegtes Brot; Fischsuppe, Kürbiskuchen und Belegtes Brot zusammen ein
+  Festmahl, das viel einbringt.
+- Ein Balance-Test prüft, dass sich Ernten, Kochen, Aufträge und der Leuchtturm immer lohnen.
+- Kleinigkeiten: Staubwölkchen beim Laufen; der Lager-Knopf erscheint erst mit dem ersten Lagerhaus; nach einem
+  Update lädt das Spiel schneller (die Spiel-Bibliothek liegt in einer eigenen, lange zwischengespeicherten Datei).
+
 ## 2026-12-18 (2) – Gestalten
 - **Dekorieren 🌸:** Tippe Gras → „Dekorieren“: Blumenbeete (vier Farben, man kann hindurchgehen), Bank, Laterne
   (leuchtet nachts), Brunnen und Hecke (verbindet sich mit der nächsten). Abbauen gibt alles zurück.

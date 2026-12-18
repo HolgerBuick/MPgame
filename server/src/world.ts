@@ -4,13 +4,13 @@ import {
   TICK_RATE, TILE, WORLD_H, WORLD_W, actionsAt, canAfford, inReach, isBuilt, isSolid, planRoute, findPath,
   PLANE_SPEED, capacityOf, fits, loadOf, type FailReason, type Notice, type ActionOption, EMOTES, levelOf,
   levelReward, type ClientMsg, type Crop, type CropState, type Inventory, type ItemId, type PlayerState,
-  type ServerMsg, type Stats, type Tile, plantedAt, eventAt, ITEMS, isLook,
+  type ServerMsg, type Stats, type Tile, plantedAt, eventAt, ITEMS, isLook, toolBonus, hasTool,
 } from "@mpgame/shared";
 import type { SavedWorld } from "./store.js";
 import type { User } from "./auth.js";
 import { round, HALF, SPAWN } from "./util.js";
 import { claimDaily, claimGoal, grant, lucky, offerDaily } from "./features/rewards.js";
-import { craft, deliver, fish, orders, trade } from "./features/market.js";
+import { craft, deliver, fish, orders, reel, stepFishing, trade } from "./features/market.js";
 import { animalCmd, animals, buyAnimal, cook, stepAnimals } from "./features/farm.js";
 import { cargo, cargoAll, drop, spill, spillRoom, store, storeAll } from "./features/storage.js";
 import { board, checkVehicles, drive, fly, getOut, heal, leaveTractor, pushAgainst, ram, unhitch, vehicleList } from "./features/vehicles.js";
@@ -45,6 +45,8 @@ export interface Conn {
   emoteAt?: number;
   /** experience level (shown over the figure) */
   level?: number;
+  /** my line is out: where, and when something tugs at it (see fish/reel in features/market.ts) */
+  bite?: { x: number; y: number; at: number };
 }
 
 /**
@@ -196,6 +198,8 @@ export class World {
       gift(this, c, msg.to, msg.item, msg.n);
     } else if (msg.t === "contribute") {
       contribute(this, c, msg.item, msg.n);
+    } else if (msg.t === "reel") {
+      reel(this, c);
     } else if (msg.t === "look") {
       const v = Number(msg.v);
       if (!isLook(v)) return;
@@ -331,13 +335,15 @@ export class World {
     const owner = this.data.builtBy[i];
     if (owner && owner !== c.user.id) return "notYours"; // only the builder may change what they built
     if (!canAfford(this.inventory(c.user.id), opt.cost)) return "cantAfford";
-    if (opt.needs && !this.count(c, opt.needs)) return "needRod";
+    if (opt.needs && !hasTool(this.inventory(c.user.id), opt.needs)) return "needRod";
     if (!this.fits(c, opt.gives, opt.cost) && !spillRoom(this, c, loadOf(opt.gives) - loadOf(opt.cost))) return "full";
     if (opt.tile !== undefined && isSolid(opt.tile) && this.someoneOn(x, y)) return "inTheWay";
     if (opt.id === "fish") return fish(this, c, x, y);
 
     this.take(c, opt.cost);
     this.give(c, opt.gives);
+    const better = toolBonus(opt.id, this.inventory(c.user.id)); // a better tool brings a little more
+    if (better && this.fits(c, better.gives)) this.give(c, better.gives);
     if (opt.id === "harvest" && eventAt(Date.now())?.kind === "harvestFest") { // one more of the crop today
       const main = (Object.keys(opt.gives) as ItemId[]).find((k) => ITEMS[k].kind === "produce");
       if (main && this.fits(c, { [main]: 1 })) this.give(c, { [main]: 1 });
@@ -499,6 +505,7 @@ export class World {
     if (this.tick % 5 === 0) flak(this);
     stepAnimals(this, dt);
     for (const c of this.conns.values()) {
+      if (c.bite) stepFishing(this, c);
       if (c.route) this.walkRoute(c, dt);
       else {
         const nx = c.x + c.dx * this.speed(c) * dt, ny = c.y + c.dy * this.speed(c) * dt;

@@ -5,7 +5,7 @@ export type Sfx =
   | "chop" | "mine" | "harvest" | "coins" | "build" | "remove" | "fail" | "ram" | "crash" | "alert" | "plane" | "pickup"
   | "takeoff" | "landing" | "launch" | "boom"
   | "load" | "unload" | "store" | "toss" | "sow" | "till" | "getOn" | "getOff" | "hitch" | "buy"
-  | "splash" | "pop" | "fanfare" | "cluck" | "baa" | "moo" | "cook" | "levelUp" | "lucky" | "gift" | "claim" | "tap"
+  | "splash" | "pop" | "tug" | "fanfare" | "cluck" | "baa" | "moo" | "cook" | "levelUp" | "lucky" | "gift" | "claim" | "tap"
   | "fall" | "crumble";
 
 let ctx: AudioContext | null = null;
@@ -74,7 +74,7 @@ let rate = 1;
 // pattern: buzz, pause, buzz.
 const BUZZ: Partial<Record<Sfx, number | number[]>> = {
   chop: 18, mine: 18, harvest: 12, buy: 10, coins: 10, fail: [8, 40, 8], levelUp: [30, 60, 30, 60, 60], lucky: [15, 40, 15],
-  gift: 40, claim: [12, 30, 12], crash: 120, boom: 60,
+  gift: 40, claim: [12, 30, 12], tug: [25, 30, 25], crash: 120, boom: 60,
 };
 function buzz(s: Sfx) {
   const b = BUZZ[s];
@@ -134,6 +134,7 @@ function playAt(s: Sfx) {
     case "splash": noise(a, now, 0.25, 2500, 0.7, 0.35); tone(a, now + 0.28, 900, 300, 0.12, "sine", 0.25); noise(a, now + 0.3, 0.2, 700, 1.4, 1); break;
     // a speech bubble pops up
     case "pop": tone(a, now, 500, 1100, 0.08, "sine", 0.2); break;
+    case "tug": tone(a, now, 900, 600, 0.07, "triangle", 0.25); tone(a, now + 0.09, 1000, 700, 0.07, "triangle", 0.25); break; // something bites
     // an order delivered: a little tune
     // animals: a chicken clucks, a sheep bleats (wobbling), a cow moos (low, falling)
     case "cluck": for (let k = 0; k < 3; k++) tone(a, now + k * 0.09, 900 + k * 80, 600, 0.06, "square", 0.06); break;

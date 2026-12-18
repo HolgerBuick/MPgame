@@ -33,10 +33,13 @@ await tap(wx, wy); await sleep(700);
 await p.screenshot({ path: O + "/ui-water.png" });
 const btns = await p.$$eval("#actionList button", (bs) => bs.map((b) => b.textContent));
 ok("water bar has Angeln: " + btns.join(" | "), btns.some((b) => b.includes("Angeln")));
-await p.click("#actionList button:has-text('Angeln')"); await sleep(1100);
+await p.click("#actionList button:has-text('Angeln')");
+for (let k = 0; k < 80 && !(await p.evaluate(() => window.__bite)); k++) await sleep(100); // the float tugs: ❗
+await p.screenshot({ path: O + "/ui-bite.png" });
+await tap(wx, wy); await sleep(1100); // reel in
 await p.screenshot({ path: O + "/ui-fish.png" });
 const sfx = await p.evaluate(() => window.__sfx ?? []);
-ok("splash sound", sfx.includes("splash"));
+ok("tug and splash sounds: " + sfx.join(","), sfx.includes("tug") && sfx.includes("splash"));
 await p.click("#modeDone").catch(() => {});
 await p.click("#emoteBtn"); await sleep(300);
 await p.click("#emotes button >> nth=0"); await sleep(500);

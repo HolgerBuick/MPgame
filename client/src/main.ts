@@ -89,6 +89,7 @@ export function play(code: string) {
       if (!first) { flyGains(inv, items); xpFloat(levelOf(st).xp - levelOf(stats).xp); albumNews(stats, st); }
       setInv(items); setStats(st); renderChips(first); renderGoal(); renderSheet(); renderActions(); renderMode(); renderReady();
       renderToday();
+      show("storeBtn", (game?.myStores().length ?? 0) > 0); // the storehouse button only once there is one
     },
     onReward: (r) => {
       if (r.why === "level") celebrate({ icon: "⭐", title: t("levelTitle", r.level ?? 1), sub: t("levelSub"), gives: r.gives, sound: "levelUp" });

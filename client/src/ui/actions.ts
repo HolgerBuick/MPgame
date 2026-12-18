@@ -1,6 +1,6 @@
 // The action bar (what can be done on the tapped tile, or with my vehicle/storehouse/animal/kitchen) and repeat mode.
 import {
-  CROPS, ITEMS, canAfford, loadOf, VEHICLE_ROOM, STORE_SIZE, ANIMALS, RECIPES, RECIPE_IDS, GIFT_REACH, giftable, DECO_BUILDS, type ActionOption,
+  CROPS, ITEMS, canAfford, loadOf, VEHICLE_ROOM, STORE_SIZE, ANIMALS, RECIPES, RECIPE_IDS, GIFT_REACH, giftable, DECO_BUILDS, hasTool, toolBonus, type ActionOption,
   type ItemId,
 } from "@mpgame/shared";
 import { type Selection } from "../game";
@@ -33,6 +33,8 @@ export function actionLines(o: ActionOption): string[] {
   if (crop?.yields) lines.push(`→ ${list(crop.yields)}`);
   if (o.id === "remove") lines.push(`${list(o.gives)} ${t("back")}`);
   if (o.id === "fish") lines.push("→ 🐟 / 🐠");
+  const better = toolBonus(o.id, inv);
+  if (better) lines.push(`+${list(better.gives)} ${ITEMS[better.tool].icon}`);
   return lines;
 }
 
@@ -64,7 +66,7 @@ export function renderActions() {
   if (open) extra.push(actButton("↩", t("decoBack"), [], true, () => { decoFor = null; renderActions(); $("actionList").scrollLeft = 0; }));
   else if (deco.length) extra.push(actButton("🌸", actionName("deco"), [t("decoHint")], true, () => { decoFor = sel; renderActions(); $("actionList").scrollLeft = 0; }));
   $("actionList").replaceChildren(...(open ? extra : []), ...shown.map((o) => {
-    const tool = !o.needs || have(o.needs) > 0;
+    const tool = !o.needs || hasTool(inv, o.needs);
     const ok = canAfford(inv, o.cost) && tool;
     const b = el("button", ok ? "act" : "act no");
     const lines = actionLines(o);

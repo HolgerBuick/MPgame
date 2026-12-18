@@ -41,7 +41,8 @@ hat keinen eigenen Klick, das Handy vibriert nie.
 - [x] Kurze Vibration (`navigator.vibrate(15)`) bei Ernte, Kauf, Stufe – abschaltbar zusammen mit dem Ton.
       *Erledigt:* `BUZZ` in `client/src/sfx.ts`.
 - [x] Leiser Tipp-Klick und ein kleiner Ring an der getippten Stelle, damit jede Eingabe bestätigt ist.
-- [ ] Fußspuren/Staub beim Laufen, Wasserspritzer am Ufer.
+- [x] Fußspuren/Staub beim Laufen, Wasserspritzer am Ufer.
+      *Erledigt (Staub):* bei jedem Schritt ein kleines Wölkchen, hinter dem Traktor mehr (`dust` in `game.ts`).
 
 ## 3. Klare Ziele auf drei Zeitskalen
 
@@ -74,7 +75,8 @@ Karten (Tagesgeschenk über allem), und nichts zeigt mit dem Finger, *wohin* er 
       die ersten 3–4 Ziele geschafft sind (Ziel → Kachelart → nächste passende Kachel suchen, im Client).
       *Erledigt:* 👇 über dem Ziel für die ersten 6 Ziele (`hintTarget` in `game.ts`).
 - [x] Am ersten Tag kein Tagesgeschenk-Popup vor dem ersten Ziel; erst danach (Reihenfolge in `ui/rewards.ts`).
-- [ ] Knöpfe erst einblenden, wenn sie gebraucht werden (Fahrzeugknopf erst mit Fahrzeug, Lager erst mit Lager).
+- [x] Knöpfe erst einblenden, wenn sie gebraucht werden (Fahrzeugknopf erst mit Fahrzeug, Lager erst mit Lager).
+      *Erledigt:* der Lager-Knopf erscheint mit dem ersten eigenen Lagerhaus (der Fahrzeugknopf war schon so).
 - [x] Die erste Ernte reift schneller (z. B. 30 s), damit die Schleife einmal ganz erlebt wird.
       *Erledigt:* `FIRST_CROP_MS` / `plantedAt` in `shared/src/farming.ts`.
 
@@ -167,9 +169,13 @@ schön und zeigt ihn her.
 **Worum es geht:** Es sollte etwas geben, das man *besser* machen kann, nicht nur *mehr*: Planung, Wege, Timing.
 
 **Aufgaben:**
-- [ ] Werkzeug-Stufen (Axt, Spitzhacke, Angel): bessere sind schneller oder bringen mehr (`shared/src/items.ts`).
-- [ ] Angeln mit kleinem Geschicklichkeits-Moment (im richtigen Augenblick tippen → besserer Fang).
-- [ ] Rezepte, die Ketten bilden (Mehl → Brot → Kuchen), damit Planen sich lohnt.
+- [x] Werkzeug-Stufen (Axt, Spitzhacke, Angel): bessere sind schneller oder bringen mehr (`shared/src/items.ts`).
+      *Erledigt:* Gute Axt (+1 🪵), Spitzhacke (+1 🪨), Feine Angel (mehr bunte Fische); `TOOLS`, `TOOL_BONUS`, Werkstatt.
+- [x] Angeln mit kleinem Geschicklichkeits-Moment (im richtigen Augenblick tippen → besserer Fang).
+      *Erledigt:* Schwimmer und „❗“; die Zeit misst der Server (`bite`/`reel`, `REEL_MS`), ohne Tippen gibt es
+      einen normalen Fang – kein Druck.
+- [x] Rezepte, die Ketten bilden (Mehl → Brot → Kuchen), damit Planen sich lohnt.
+      *Erledigt:* Brot + Käse → Belegtes Brot; Suppe + Kuchen + Belegtes Brot → Festmahl (240 🪙).
 
 ## 11. Wirtschaft im Gleichgewicht
 
@@ -178,8 +184,9 @@ schön und zeigt ihn her.
 **Stand:** Viele Quellen (Verkauf, Aufträge, Belohnungen), wenige Senken (Fahrzeuge, Raketen, Tiere).
 
 **Aufgaben:**
-- [ ] Einen Balance-Test schreiben: simulierte Stunden Spiel → wie viele Münzen, wann welches Ziel (unit test mit den
+- [x] Einen Balance-Test schreiben: simulierte Stunden Spiel → wie viele Münzen, wann welches Ziel (unit test mit den
       Tabellen aus `shared/`), damit Änderungen an Preisen nicht aus Versehen alles kippen.
+      *Erledigt:* `tests/balance.test.ts` (Ernte pro Stunde, Kochen, Aufträge, Werkstatt, Leuchtturm, erste Stunde).
 - [ ] Neue Senken mit Freude statt Pflicht: Deko, Hausausbau, Saison-Saatgut, Inselerweiterung.
       *Teilweise:* Deko (Blumen kosten Münzen) und Hausausbau gibt es seit Runde 5.
 
@@ -228,7 +235,8 @@ sichert regelmäßig.
 
 **Aufgaben:**
 - [ ] Ladebildschirm mit Fortschritt und ein Spieltipp, statt leerer Seite.
-- [ ] Phaser in eigenes Bündel aufteilen, damit Updates schneller laden (Vite `manualChunks`).
+- [x] Phaser in eigenes Bündel aufteilen, damit Updates schneller laden (Vite `manualChunks`).
+      *Erledigt:* Spielcode 180 kB statt 1,6 MB nach einem Update.
 - [ ] Bildrate auf schwachen Handys messen (e2e-Test misst schon Frames) und Teilcheneffekte dann drosseln.
 - [ ] Verbindungsabbruch sichtbar und freundlich behandeln („Verbinde neu …“), ohne dass Eingaben verloren gehen.
 
@@ -267,5 +275,5 @@ Jede Runde ist ein Prompt groß und für sich spielbar. Am meisten Wirkung für 
 3. ✅ **Runde 3 – Klang:** Musik und Umgebungsgeräusche (13).
 4. ✅ **Runde 4 – Miteinander:** Geschenke, Welt-Ticker, gemeinsames Weltprojekt (8).
 5. ✅ **Runde 5 – Gestalten:** Deko, Haus, Figur anpassen (9).
-6. **Runde 6 – Tiefe:** Werkzeug-Stufen, Angel-Moment, Rezeptketten (10), Balance-Test (11).
+6. ✅ **Runde 6 – Tiefe:** Werkzeug-Stufen, Angel-Moment, Rezeptketten (10), Balance-Test (11).
 7. **Laufend:** Leistung (15), Feinschliff (16), Messen (17), Jahreszeiten (7), Push (12).

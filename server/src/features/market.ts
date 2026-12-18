@@ -2,7 +2,8 @@
 // Functions of a running World (server/src/world.ts), split out by topic; `w` is the world.
 import {
   CRAFTS, ITEMS, MAX_STACK, TILE, WORLD_H, WORLD_W, canAfford, isItem, type Order, FISH_REST_MS, ORDER_COUNT,
-  makeOrder, rollCatch, isRaining, sellPrice, eventAt, FISH_SWARM_BONUS,
+  makeOrder, rollCatch, isRaining, sellPrice, eventAt, FISH_SWARM_BONUS, BITE_MIN_MS, BITE_MAX_MS, REEL_MS, REEL_SLACK_MS,
+  REEL_BONUS, REEL_BIG, FINE_ROD_BIG,
 } from "@mpgame/shared";
 import type { Conn, World } from "../world.js";
 import { isVehicle } from "../util.js";
@@ -71,16 +72,44 @@ export function deliver(w: World, c: Conn, id: unknown) {
 }
 
 
-/** Casting a line from the shore: something bites (or not); a tile fished lately stays quiet for a while. */
+/**
+ * Casting a line from the shore. A tile fished lately stays quiet (nothing bites, at once). Otherwise something tugs
+ * at the line a moment later ("bite"): reeling in right then catches better; waiting is an ordinary catch (stepFishing).
+ */
 export function fish(w: World, c: Conn, x: number, y: number) {
   const i = y * WORLD_W + x, now = Date.now();
+  if (c.bite) landCatch(w, c, false); // a line was still out (e.g. casting one tile after another): that one first
   const rested = now - (w.fished.get(i) ?? 0) >= FISH_REST_MS;
   w.fished.set(i, now);
   if (w.fished.size > 2000) for (const [j, at] of w.fished) if (now - at > FISH_REST_MS) w.fished.delete(j);
-  // fish bite better in the rain, and much better when a swarm is at the shore
-  const bonus = (isRaining(now) ? 0.2 : 0) + (eventAt(now)?.kind === "fishSwarm" ? FISH_SWARM_BONUS : 0);
-  const caught = rested ? rollCatch(Math.random, bonus) : null;
   w.add(c, "cast");
+  if (!rested) { w.broadcast({ t: "splash", id: c.user.id, x, y, caught: null }); w.sendInv(c); return null; }
+  const wait = BITE_MIN_MS + Math.random() * (BITE_MAX_MS - BITE_MIN_MS);
+  c.bite = { x, y, at: now + wait };
+  w.send(c.ws, { t: "bite", x, y, in: Math.round(wait) });
+  return null;
+}
+
+/** Reel in: right after the tug it is a good catch; too early it is just an ordinary one. */
+export function reel(w: World, c: Conn) {
+  if (!c.bite) return;
+  const d = Date.now() - c.bite.at;
+  landCatch(w, c, d >= -150 && d <= REEL_MS + REEL_SLACK_MS);
+}
+
+/** Nobody reeled in: after the moment has passed the line comes in by itself. */
+export function stepFishing(w: World, c: Conn) {
+  if (c.bite && Date.now() > c.bite.at + REEL_MS + REEL_SLACK_MS) landCatch(w, c, false);
+}
+
+/** What was on the line: better luck in the rain, with a fish swarm, the fine rod, and after a well-timed reel. */
+function landCatch(w: World, c: Conn, good: boolean) {
+  const { x, y } = c.bite!, now = Date.now();
+  c.bite = undefined;
+  const bonus = (isRaining(now) ? 0.2 : 0) + (eventAt(now)?.kind === "fishSwarm" ? FISH_SWARM_BONUS : 0) + (good ? REEL_BONUS : 0);
+  const big = (good ? REEL_BIG : 0) + (w.count(c, "fineRod") > 0 ? FINE_ROD_BIG : 0);
+  const caught = rollCatch(Math.random, bonus, big);
+  if (good) w.add(c, "reel");
   if (caught) {
     w.give(c, caught);
     if (caught.fish || caught.bigFish) w.add(c, "fish");
@@ -88,9 +117,8 @@ export function fish(w: World, c: Conn, x: number, y: number) {
     spill(w, c, caught);
     lucky(w, c, "fish");
   }
-  w.broadcast({ t: "splash", id: c.user.id, x, y, caught });
+  w.broadcast({ t: "splash", id: c.user.id, x, y, caught, ...(good ? { good } : {}) });
   w.sendInv(c);
-  return null;
 }
 
 

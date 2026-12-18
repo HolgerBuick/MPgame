@@ -45,6 +45,7 @@ send(a, { t: "craft", item: "rod" }); await sleep(300);
 ok("no second rod", a.inv.rod === 1);
 let casts = 0;
 near(water, a.me.x, a.me.y);
+near(water, water[0].x, water[0].y); // one stretch of shore, not back and forth across the island
 for (const t of water.slice(0, 12)) { send(a, { t: "goto", x: t.x, y: t.y, action: "fish" }); casts++; }
 for (let k = 0; k < 600 && (a.splash?.length ?? 0) < casts; k++) await sleep(100); await sleep(300);
 ok("splash per cast", (a.splash?.length ?? 0) === casts);

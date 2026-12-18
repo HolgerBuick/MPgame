@@ -122,6 +122,14 @@ Everything is done by tapping, there is no tool to pick:
   position; walkable), bench, lantern (a night light, collected in `game.ts`), well, hedge (joins its neighbours) –
   folded into one „🌸 Decorate“ button (`DECO_BUILDS`, `ui/actions.ts`). A house grows on the spot: hut → cottage →
   manor (`house2`/`house3` are built `on` the stage before; taking one down goes a stage back).
+- **Tools and the fishing moment 🪓🎣:** better tools (`TOOLS`, crafted or bought in the workshop) bring a little more
+  (`TOOL_BONUS`: axe +1 wood, pickaxe +1 stone; the fine rod adds `FINE_ROD_BIG` to tropical fish and works as a rod).
+  Casting sends `bite` (the tug comes after 0.9–2.6 s); a `reel` within `REEL_MS` (+ `REEL_SLACK_MS` for the network,
+  timed on the server) adds `REEL_BONUS`/`REEL_BIG`; without one, the line comes in by itself as an ordinary catch
+  (`fish`, `reel`, `stepFishing` in `server/src/features/market.ts`). On the client any tap reels in.
+- **Recipe chains 🍱:** sandwich (bread + cheese) and feast (soup + pie + sandwich) in `RECIPES`.
+- **Balance:** `tests/balance.test.ts` checks the economy (crops pay, slower ones a bit more per hour; cooking,
+  orders, the workshop and the lighthouse always pay) and simulates a first hour.
 - **Look 👕:** shirt and hat colour from the ☰ menu (`look` message → stats key `look`, `lookCode`); sent with each
   player in `state`, drawn by `figureTexture(scene, id, look)` (`client/src/figure.ts`).
 - **Clarity:** the market has tabs (sell with orders · buy · animals · vehicles · lighthouse), the help in ☰ folds out by topic,

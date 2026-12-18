@@ -10,5 +10,7 @@ export default defineConfig({
       "/ws": { target: "ws://localhost:3000", ws: true },
     },
   },
-  build: { chunkSizeWarningLimit: 2000 },
+  // Phaser in a file of its own: it rarely changes, so after an update browsers load only the small game part again
+  // (files under /assets/ are cached for good, see server/src/index.ts)
+  build: { chunkSizeWarningLimit: 2000, rollupOptions: { output: { manualChunks: { phaser: ["phaser"] } } } },
 });

@@ -117,3 +117,15 @@ export function actionsAt(
   if (built && (tile !== TILE.STORE || opts.empty !== false)) out.push({ id: "remove", cost: {}, gives: built.cost, tile: built.on?.[0] ?? TILE.GRASS });
   return out;
 }
+
+/** Better tools bring a little more of the same (only when it fits in the backpack). */
+export const TOOL_BONUS: { tool: ItemId; actions: string[]; gives: Inventory }[] = [
+  { tool: "axe", actions: ["chop"], gives: { wood: 1 } },
+  { tool: "pickaxe", actions: ["mine", "mineOre", "mineGold"], gives: { stone: 1 } },
+];
+export function toolBonus(action: string, inv: Inventory): { tool: ItemId; gives: Inventory } | null {
+  const b = TOOL_BONUS.find((t) => t.actions.includes(action) && (inv[t.tool] ?? 0) > 0);
+  return b ? { tool: b.tool, gives: b.gives } : null;
+}
+/** Do I have the tool an action needs? The fine rod does what a rod does. */
+export const hasTool = (inv: Inventory, tool: ItemId) => (inv[tool] ?? 0) > 0 || (tool === "rod" && (inv.fineRod ?? 0) > 0);

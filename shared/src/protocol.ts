@@ -77,7 +77,9 @@ export type ClientMsg =
   /** bring n of an item for the world project (standing at the market) */
   | { t: "contribute"; item: ItemId; n: number }
   /** choose my shirt and hat colour (lookCode; 0: as picked from my id) */
-  | { t: "look"; v: number };
+  | { t: "look"; v: number }
+  /** reel in: something tugs at my line (see "bite") */
+  | { t: "reel" };
 
 export interface CropState extends Crop {
   i: number; // tile index (y * WORLD_W + x)
@@ -124,7 +126,9 @@ export type ServerMsg =
   /** the market orders (all of them); done: who just delivered which one */
   | { t: "orders"; list: Order[]; done?: { who: string; name: string; order: Order } }
   /** someone cast a line at tile (x, y); what they caught (null = nothing bit) */
-  | { t: "splash"; id: string; x: number; y: number; caught: Inventory | null }
+  | { t: "splash"; id: string; x: number; y: number; caught: Inventory | null; good?: boolean }
+  /** my line is out at (x, y): in `in` ms something tugs at it – reel in then for a better catch */
+  | { t: "bite"; x: number; y: number; in: number }
   /** all animals of the world (sent when one moves or changes) */
   | { t: "animals"; list: Animal[] }
   /** something was cooked at tile index i (for the smoke and the sound) */

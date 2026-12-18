@@ -2,7 +2,7 @@
 import {
   CRAFTS, ITEMS, ITEM_IDS, PLANE_CARGO, TRAILER_SIZE, WORLD_H, WORLD_W, canAfford, capacityOf, loadOf, takesRoom,
   VEHICLES, STORE_SIZE, ANIMALS, ANIMAL_KINDS, levelOf, sellPrice, wantedItems, type Inventory, type ItemId,
-  PROJECT_STAGES, projectMissing, projectShare, SHIRT_COUNT, lookCode,
+  PROJECT_STAGES, projectMissing, projectShare, SHIRT_COUNT, lookCode, TOOLS,
   type VehicleKind,
 } from "@mpgame/shared";
 import { albumParts } from "./today";
@@ -234,7 +234,7 @@ export function renderSheet() {
     // vehicles: buy with coins, or build them in the workshop from materials; sell them back
     if (marketTab === "vehicles") {
     parts.push(el("h4", "", `${t("vehicles")} · 🔧 ${t("workshop")}`), el("p", "", t("vehiclesHint")));
-    for (const k of [...VEHICLES, "rod"] as const) {
+    for (const k of [...VEHICLES, ...TOOLS]) {
       const price = ITEMS[k].buy!, cost = CRAFTS[k] ?? {};
       if (have(k)) {
         parts.push(itemLine(k, `${t("owned")} · ${vehicleInfo(k)}`, [btn(t("sellFor", ITEMS[k].sell!), () => game?.sell(k, 1), !here)]));
@@ -313,8 +313,11 @@ export function redrawMap() {
 }
 setInterval(() => { if (sheet === "map") redrawMap(); }, 500); // players move
 
-export function vehicleInfo(k: VehicleKind | "rod") {
+export function vehicleInfo(k: ItemId) {
   if (k === "rod") return t("rodInfo");
+  if (k === "axe") return t("axeInfo");
+  if (k === "pickaxe") return t("pickaxeInfo");
+  if (k === "fineRod") return t("fineRodInfo");
   return k === "plane" ? t("planeInfo", PLANE_CARGO) : k === "trailer" ? t("trailerInfo", TRAILER_SIZE) : t("tractorInfo");
 }
 

@@ -197,6 +197,9 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   let proj: Project | null = null;
   let towerG: Phaser.GameObjects.Graphics | null = null;
   let beamG: Phaser.GameObjects.Graphics | null = null;
+  /** my line in the water (float, line, "❗"), and when it last tugged */
+  let bobber: Phaser.GameObjects.Container | null = null;
+  let biteAt = 0;
   /** lanterns (tile indices): they glow at night */
   let lanterns = new Set<number>();
   /** the animals of the world, with what draws them */
@@ -240,6 +243,8 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     plane: Phaser.GameObjects.Image; shadow: Phaser.GameObjects.Ellipse; trail: Phaser.GameObjects.Image;
     /** height in the air, 0 (on the ground) … 1 (cruising): eased, so take-off and landing can be seen */
     alt: number; heading: number;
+    /** the walking frame last shown (a new step makes a little dust) */
+    step?: number;
     /** an emote over its head, until when */
     bubble?: Phaser.GameObjects.Container; bubbleUntil?: number;
   }>();
@@ -444,7 +449,10 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       } else if (m.t === "cooked") {
         this.cooked(m.i);
       } else if (m.t === "splash") {
-        this.splash(m.id, m.x, m.y, m.caught);
+        if (m.id === you) { bobber?.destroy(); bobber = null; }
+        this.splash(m.id, m.x, m.y, m.caught, m.good);
+      } else if (m.t === "bite") {
+        this.bite(m.x, m.y, m.in);
       } else if (m.t === "emote") {
         this.bubble(m.id, m.e);
       } else if (m.t === "shot") {
@@ -574,7 +582,37 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     }
 
     /** Someone cast a line at tile (x, y): rings on the water, and what came out of it. */
-    splash(id: string, x: number, y: number, caught: Inventory | null) {
+    /** My line is out: a float bobs on the water; when it tugs, a "❗" says: tap now. Any tap reels in. */
+    bite(x: number, y: number, inMs: number) {
+      bobber?.destroy();
+      const cx = (x + 0.5) * T, cy = (y + 0.5) * T, me = players.get(you)?.sprite;
+      const c = this.add.container(0, 0).setDepth(2.5);
+      const line = this.add.graphics();
+      const float = this.add.container(cx, cy, [
+        this.add.ellipse(0, 3, 12, 4, 0x000000, 0.2), this.add.circle(0, 0, 4, 0xffffff), this.add.rectangle(0, -2, 8, 4, 0xe2453c),
+      ]);
+      const mark = this.add.text(cx, cy - T * 0.9, "❗", { fontSize: "22px" }).setOrigin(0.5).setVisible(false);
+      c.add([line, float, mark]);
+      c.update = () => { // keep the line between the rod and the float while the figure stands there
+        line.clear();
+        if (me) line.lineStyle(1, 0xffffff, 0.8).lineBetween(me.x + 6, me.y - T * 0.9, float.x, float.y);
+      };
+      c.update();
+      this.tweens.add({ targets: float, y: cy + 1.5, yoyo: true, repeat: -1, duration: 700, ease: "Sine.easeInOut" });
+      bobber = c;
+      if (!localStorage.getItem("fishTip")) { localStorage.setItem("fishTip", "1"); cb.onToast(t("fishTip")); }
+      this.time.delayedCall(inMs, () => {
+        if (bobber !== c) return;
+        play("tug");
+        mark.setVisible(true).setScale(0.3);
+        this.tweens.add({ targets: mark, scale: 1, duration: 160, ease: "Back.easeOut" });
+        this.tweens.add({ targets: float, y: cy + 6, duration: 90, yoyo: true, repeat: 3 }); // it dips under
+        biteAt = performance.now();
+        (window as unknown as { __bite?: number }).__bite = biteAt; // test hook
+      });
+    }
+
+    splash(id: string, x: number, y: number, caught: Inventory | null, good = false) {
       const cx = (x + 0.5) * T, cy = (y + 0.5) * T, p = players.get(id);
       if (this.nearMe(y * WORLD_W + x)) play("splash");
       if (p) { // the line from the figure to the float
@@ -591,6 +629,10 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       this.tweens.add({ targets: fly, y: cy - T * 1.2, alpha: { from: 1, to: caught ? 1 : 0 }, delay: 450, duration: 600, ease: "Back.easeOut",
         onComplete: () => this.tweens.add({ targets: fly, alpha: 0, delay: 300, duration: 300, onComplete: () => fly.destroy() }) });
       if (id === you && !caught) cb.onToast(t("noBite"));
+      if (id === you && good) {
+        const txt = this.add.text(cx, cy - T * 1.9, t("perfectCatch"), { fontSize: "15px", color: "#ffe28a", stroke: "#000", strokeThickness: 3, fontStyle: "bold" }).setOrigin(0.5).setDepth(7);
+        this.tweens.add({ targets: txt, y: txt.y - T * 0.6, alpha: 0, delay: 700, duration: 700, onComplete: () => txt.destroy() });
+      }
     }
 
     /** The animals changed: new ones appear, sold ones go, the others walk to where they are now. */
@@ -651,6 +693,15 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         const h = this.add.text(e.sprite.x + (k - 1) * 8, e.sprite.y - T * 0.6, "❤️", { fontSize: "12px" }).setOrigin(0.5).setDepth(6);
         this.tweens.add({ targets: h, y: h.y - T, alpha: 0, delay: k * 120, duration: 900, onComplete: () => h.destroy() });
       }
+    }
+
+    /** A puff of dust at the feet (sand is lighter); skipped over water, off screen and with "less motion". */
+    dust(x: number, y: number, big: boolean) {
+      const tx = Math.floor(x / T), ty = Math.floor(y / T), tile = tiles[ty * WORLD_W + tx];
+      if (calm() || tile === TILE.WATER || tile === TILE.BRIDGE || !this.cameras.main.worldView.contains(x, y)) return;
+      const color = tile === TILE.SAND ? 0xf3e6bd : tile === TILE.PATH || tile === TILE.FLOOR ? 0xd8d2c4 : 0xc9b48a;
+      const d = this.add.circle(x + (Math.random() - 0.5) * 8, y - 1, big ? 3.5 : 2.2, color, 0.7).setDepth(1.9);
+      this.tweens.add({ targets: d, y: d.y - 4, scale: big ? 2.6 : 1.9, alpha: 0, duration: big ? 650 : 420, onComplete: () => d.destroy() });
     }
 
     /** A present: little hearts fly from the giver to the receiver. */
@@ -955,6 +1006,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       this.drawAnimals(this.game.loop.delta / 1000);
       this.twinkle(now);
       this.drawHint(now);
+      bobber?.update();
       const lamp = this.drawBeam();
       const lights = [...players.values()].map((p) => ({ x: p.sprite.x, y: p.sprite.y }));
       if (lamp) lights.push(lamp);
@@ -1052,7 +1104,11 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
           e.trail.setRotation(e.heading).setPosition(e.sprite.x - Math.cos(e.heading) * T * 0.8, e.sprite.y + 2 - Math.sin(e.heading) * T * 0.8);
         }
         // on a tractor the farmer sits small on the seat and doesn't step; walking: 8 steps a second
-        e.sprite.setFrame(frameName(e.facing, moving && !riding ? Math.floor(e.walkT * 8) % 4 : 0));
+        const step = moving && !riding ? Math.floor(e.walkT * 8) % 4 : 0;
+        e.sprite.setFrame(frameName(e.facing, step));
+        // a little dust at every footstep (more behind a tractor); none in the air or over water
+        if (moving && !flying && (riding ? Math.random() < 0.25 : step !== e.step && step % 2 === 1)) this.dust(e.sprite.x, e.sprite.y, riding);
+        e.step = step;
         e.sprite.setVisible(!flying).setScale(riding ? FIGURE_SCALE * 0.62 : FIGURE_SCALE).setOrigin(0.5, riding ? 1.02 : FEET);
         // the plane: climbs after take-off and sinks before landing (alt), nose toward where it flies
         const dt = this.game.loop.delta / 1000;
@@ -1185,6 +1241,12 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   function onTap(x: number, y: number, fx = x + 0.5, fy = y + 0.5) {
     const me = players.get(you);
     if (!me || x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H) return;
+    if (bobber) { // a line is out: any tap reels in (right after the tug: a better catch)
+      send({ t: "reel" });
+      bobber.destroy();
+      bobber = null;
+      return;
+    }
     scene?.tapRing(fx, fy);
     play("tap");
     const i = y * WORLD_W + x;
