@@ -198,7 +198,8 @@ schön und zeigt ihn her.
       Tabellen aus `shared/`), damit Änderungen an Preisen nicht aus Versehen alles kippen.
       *Erledigt:* `tests/balance.test.ts` (Ernte pro Stunde, Kochen, Aufträge, Werkstatt, Leuchtturm, erste Stunde).
 - [ ] Neue Senken mit Freude statt Pflicht: Deko, Hausausbau, Saison-Saatgut, Inselerweiterung.
-      *Teilweise:* Deko (Blumen kosten Münzen) und Hausausbau gibt es seit Runde 5.
+      *Teilweise:* Deko (Blumen kosten Münzen) und Hausausbau gibt es seit Runde 5, Saison-Saat seit Runde 8.
+      Seit Runde 12 haben Blumenbeete einen Nutzen: Sie machen den Honig eines Bienenstocks schneller.
 
 ## 12. Respekt vor der Zeit des Spielers
 
@@ -312,4 +313,6 @@ Jede Runde ist ein Prompt groß und für sich spielbar. Am meisten Wirkung für 
     langsamen Handys (15), Admin-Bereich wieder erreichbar.
 11. ✅ **Runde 11 – Klarheit:** voller Rucksack erklärt sich mit „Alles ins Lagerhaus“ (16), „Was ist das?“ per
     Finger halten und Ränder in der Farbe des Erbauers (5), Namen statt „jemand anderes“.
-12. **Laufend:** Feinschliff (16), Push (12).
+12. ✅ **Runde 12 – Bienen:** Bienenstock mit Honig, Blumenbeete machen ihn schneller (11), Honigkuchen (10),
+    summende Bienen (2).
+13. **Laufend:** Feinschliff (16), Push (12).

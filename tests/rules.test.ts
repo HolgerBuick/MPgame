@@ -7,6 +7,7 @@ import {
   CROPS, FIRST_CROP_MS, nextStreak, plantedAt, ALBUM, TASKS, TASKS_PER_DAY, pickTasks, wantedItems, sellPrice, eventAt,
   EVENT_SLOT_MS, endlessGoal, XP, PROJECT_STAGES, projectMissing, projectShare, giftable, lookCode, isLook, SHIRT_COUNT,
   HAT_COUNT, DECO_BUILDS, TILES, watered, thirsty, WATER_SAVE, SEASONS, SEASON_CROP, seasonAt, seasonEnds, isNight, DAY_MS,
+  flowersNear, hiveStart, HIVE_FLOWER_SAVE, HIVE_FLOWERS,
 } from "@mpgame/shared";
 import { generateWorld } from "../server/src/worldgen.ts";
 
@@ -291,6 +292,27 @@ test("houses grow in stages, and taking one down goes a stage back", () => {
   assert.ok(!actionsAt(TILE.GRASS, undefined, 0).some((o) => o.id === "build:house2")); // no cottage without a hut
   for (const id of DECO_BUILDS) assert.ok(actionsAt(TILE.GRASS, undefined, 0).some((o) => o.id === id), id);
   assert.equal(TILES[TILE.FLOWERS].solid, false); // one can walk through flower beds
+});
+
+test("beehives: honey starts again after collecting, flowers make it sooner, no watering", () => {
+  const honey = { type: "honey" as const, at: 0 };
+  assert.deepEqual(actionsAt(TILE.HIVE, honey, 1000).map((o) => o.id), ["remove"], "busy bees: it can only be taken down");
+  const remove = actionsAt(TILE.HIVE, honey, 1000)[0];
+  assert.ok(remove.crop === null && remove.tile === TILE.GRASS && remove.gives.wood === BUILDS.hive.cost.wood, "the bees go with it");
+  const ripe = actionsAt(TILE.HIVE, honey, CROPS.honey.growMs);
+  assert.equal(ripe[0].id, "harvest");
+  assert.equal(ripe[0].crop, "honey", "collecting leaves the bees at work");
+  assert.ok((ripe[0].gives.honey ?? 0) > 0);
+  assert.ok(!thirsty(honey, 1000), "bees need no watering can");
+  assert.ok(actionsAt(TILE.GRASS, undefined, 0).some((o) => o.id === "build:hive" && o.tile === TILE.HIVE));
+  // flowers: beds and sunflowers within two tiles count, at most four
+  const tiles = new Map([[`1,0`, TILE.FLOWERS], [`-2,2`, TILE.FLOWERS], [`3,0`, TILE.FLOWERS]]);
+  const n = flowersNear((x, y) => tiles.get(`${x},${y}`) ?? TILE.GRASS, (x, y) => (x === 0 && y === 1 ? { type: "sunflower", at: 0 } : undefined), 0, 0);
+  assert.equal(n, 3, "two beds and a sunflower in reach, one bed too far");
+  assert.equal(flowersNear(() => TILE.FLOWERS, () => undefined, 0, 0), HIVE_FLOWERS);
+  assert.equal(hiveStart(1_000_000, 2), 1_000_000 - Math.round(2 * HIVE_FLOWER_SAVE * CROPS.honey.growMs));
+  assert.equal(hiveStart(1_000_000, 9), hiveStart(1_000_000, HIVE_FLOWERS));
+  assert.ok(ITEMS.honeyCake.sell! > 2 * ITEMS.honey.sell! + ITEMS.egg.sell! + 2 * ITEMS.wheat.sell!, "honey cake pays for its honey");
 });
 
 test("look codes cover every shirt and hat, and nothing else", () => {

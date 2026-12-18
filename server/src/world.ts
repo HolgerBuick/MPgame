@@ -5,7 +5,7 @@ import {
   routeSpeed, speedOf, type Point, type Ride, capacityOf, fits, loadOf, type FailReason, type Notice, type ActionOption, EMOTES, levelOf,
   levelReward, type ClientMsg, type Crop, type CropState, type Inventory, type ItemId, type PlayerState,
   type ServerMsg, type Stats, type Tile, plantedAt, eventAt, ITEMS, PRIZE_CHANCE, PRIZE_EXTRA, isLook, toolBonus, hasTool, HOME,
-  isRaining, thirsty, watered,
+  isRaining, thirsty, watered, flowersNear, hiveStart,
 } from "@mpgame/shared";
 import type { SavedWorld } from "./store.js";
 import type { User } from "./auth.js";
@@ -339,6 +339,15 @@ export class World {
     this.dirty = true;
     this.broadcast({ t: "tile", x: i % WORLD_W, y: Math.floor(i / WORLD_W), tile, by });
   }
+  /** A beehive's honey starting now, with a head start for every flower bed around it. */
+  private honeyStart(i: number): Crop {
+    const x = i % WORLD_W, y = Math.floor(i / WORLD_W);
+    const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < WORLD_W && y < WORLD_H;
+    const flowers = flowersNear(
+      (x, y) => (inside(x, y) ? this.data.tiles[y * WORLD_W + x] : TILE.WATER),
+      (x, y) => (inside(x, y) ? (this.data.crops[y * WORLD_W + x] as Crop | undefined) : undefined), x, y);
+    return { type: "honey", at: hiveStart(Date.now(), flowers) };
+  }
   private setCrop(i: number, crop: Crop | null) {
     if (crop) this.data.crops[i] = crop; else delete this.data.crops[i];
     this.dirty = true;
@@ -410,8 +419,9 @@ export class World {
     if (opt.tile !== undefined) this.setTile(i, opt.tile, isBuilt(opt.tile) ? c.user.id : null);
     if (opt.water) this.setCrop(i, watered(this.data.crops[i] as Crop));
     if (opt.crop !== undefined) {
-      this.setCrop(i, opt.crop ? { type: opt.crop, at: plantedAt(opt.crop, Date.now(), this.stats(c.user.id).harvest > 0) } : null);
-    }
+      this.setCrop(i, !opt.crop ? null : CROPS[opt.crop].hive ? this.honeyStart(i)
+        : { type: opt.crop, at: plantedAt(opt.crop, Date.now(), this.stats(c.user.id).harvest > 0) });
+    } else if (opt.tile === TILE.HIVE) this.setCrop(i, this.honeyStart(i)); // a new beehive: the bees start at once
     // Tractor: sowing and harvesting is done on every matching tile around the figure at once.
     if (area && AREA_ACTIONS.has(actionId) && this.hasTractor(c)) {
       const px = Math.floor(c.x), py = Math.floor(c.y);

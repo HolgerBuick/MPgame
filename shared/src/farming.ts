@@ -3,7 +3,7 @@ import { TILE } from "./world.ts";
 import type { Inventory, ItemId } from "./items.ts";
 import { SEASON_CROP, seasonAt } from "./seasons.ts";
 
-export type CropId = "wheat" | "carrot" | "pumpkin" | "tree" | "strawberry" | "sunflower" | "corn" | "cabbage";
+export type CropId = "wheat" | "carrot" | "pumpkin" | "tree" | "strawberry" | "sunflower" | "corn" | "cabbage" | "honey";
 export interface CropDef {
   growMs: number;
   /** the item used to sow/plant it */
@@ -12,6 +12,8 @@ export interface CropDef {
   yields?: Inventory;
   /** when grown, the crop turns into this tile by itself (saplings -> trees) */
   becomes?: number;
+  /** made by bees in a beehive: never sown or watered; after collecting it starts again by itself */
+  hive?: true;
 }
 export const CROPS: Record<CropId, CropDef> = {
   wheat: { growMs: 240_000, seed: "seeds", yields: { wheat: 4, seeds: 1 } },
@@ -24,7 +26,25 @@ export const CROPS: Record<CropId, CropDef> = {
   sunflower: { growMs: 480_000, seed: "seasonSeeds", yields: { sunflower: 3, seasonSeeds: 1 } },
   corn: { growMs: 480_000, seed: "seasonSeeds", yields: { corn: 3, seasonSeeds: 1 } },
   cabbage: { growMs: 480_000, seed: "seasonSeeds", yields: { cabbage: 3, seasonSeeds: 1 } },
+  // the bees of a beehive: flower beds nearby make them quicker (see hiveStart)
+  honey: { growMs: 720_000, seed: "honey", yields: { honey: 2 }, hive: true },
 };
+
+// ---- Beehives: honey, sooner with flowers around ----
+/** How far bees fly for flowers (tiles, in each direction), and how many flower beds count. */
+export const HIVE_REACH = 2, HIVE_FLOWERS = 4;
+/** Each flower bed nearby saves this share of the honey's time (4 beds: 60 % sooner). */
+export const HIVE_FLOWER_SAVE = 0.15;
+/** Flower beds (and grown sunflowers) within HIVE_REACH of tile (x, y), at most HIVE_FLOWERS. */
+export function flowersNear(tileAt: (x: number, y: number) => number, cropAt: (x: number, y: number) => Crop | undefined, x: number, y: number) {
+  let n = 0;
+  for (let dy = -HIVE_REACH; dy <= HIVE_REACH; dy++) for (let dx = -HIVE_REACH; dx <= HIVE_REACH; dx++) {
+    if (tileAt(x + dx, y + dy) === TILE.FLOWERS || cropAt(x + dx, y + dy)?.type === "sunflower") n++;
+  }
+  return Math.min(HIVE_FLOWERS, n);
+}
+/** When a hive's honey counts as started, with `flowers` flower beds around it. */
+export const hiveStart = (now: number, flowers: number) => now - Math.round(Math.min(HIVE_FLOWERS, flowers) * HIVE_FLOWER_SAVE * CROPS.honey.growMs);
 /** Until a player has harvested once, what they sow is ripe this quickly: the whole loop is seen in the first minutes. */
 export const FIRST_CROP_MS = 30_000;
 /** When a crop sown now counts as planted: earlier for a player's very first harvest (see FIRST_CROP_MS). */
@@ -36,7 +56,7 @@ export function plantedAt(crop: CropId, now: number, harvestedBefore: boolean) {
 export const FIELD_CROPS: CropId[] = ["wheat", "carrot", "pumpkin"];
 
 export type BuildId = "fence" | "gate" | "floor" | "path" | "scarecrow" | "wall" | "store" | "bridge" | "flak" | "kitchen"
-  | "flowers" | "bench" | "lantern" | "well" | "hedge" | "house" | "house2" | "house3";
+  | "flowers" | "bench" | "lantern" | "well" | "hedge" | "house" | "house2" | "house3" | "hive";
 /**
  * Things built directly from materials, on grass or sand unless `on` says otherwise (the first `on` tile is what
  * is left after taking it down). Taking them down gives the materials back.
@@ -62,6 +82,8 @@ export const BUILDS: Record<BuildId, { tile: number; cost: Inventory; on?: numbe
   house: { tile: TILE.HOUSE1, cost: { wood: 20, stone: 10 } },
   house2: { tile: TILE.HOUSE2, cost: { wood: 20, stone: 20, iron: 5 }, on: [TILE.HOUSE1] },
   house3: { tile: TILE.HOUSE3, cost: { stone: 30, iron: 10, gold: 3 }, on: [TILE.HOUSE2] },
+  // bees: honey, quicker with flower beds around
+  hive: { tile: TILE.HIVE, cost: { wood: 6, iron: 1 } },
 };
 /** Pure decoration (the "🌸 Decorate" group in the action bar). */
 export const DECO_BUILDS = new Set<string>(["build:flowers", "build:bench", "build:lantern", "build:well", "build:hedge"]);
@@ -80,7 +102,7 @@ export const WATER_SAVE = 0.25;
 /** A crop watered now: planted earlier by WATER_SAVE of its growing time. */
 export const watered = (c: Crop): Crop => ({ ...c, at: c.at - Math.round(WATER_SAVE * CROPS[c.type].growMs), wet: true });
 /** Can this crop still be watered (growing, not yet watered, a field crop)? */
-export const thirsty = (c: Crop, now: number) => !c.wet && !!CROPS[c.type]?.yields && now - c.at < CROPS[c.type].growMs;
+export const thirsty = (c: Crop, now: number) => !c.wet && !!CROPS[c.type]?.yields && !CROPS[c.type].hive && now - c.at < CROPS[c.type].growMs;
 
 /** One thing you can do on a tile: what it costs, what you get, and how the tile changes. */
 export interface ActionOption {
@@ -108,7 +130,10 @@ export function actionsAt(
   if (crop) {
     const def = CROPS[crop.type];
     if (thirsty(crop, now)) return [{ id: "water", cost: {}, gives: {}, needs: "can", water: true }];
-    return def?.yields && now - crop.at >= def.growMs ? [{ id: "harvest", cost: {}, gives: def.yields, crop: null }] : [];
+    // collecting honey leaves the bees at work: the crop starts again (the server adds the flowers' head start)
+    const ripe = def?.yields && now - crop.at >= def.growMs ? [{ id: "harvest", cost: {}, gives: def.yields, crop: def.hive ? crop.type : null }] : [];
+    if (tile === TILE.HIVE) return [...ripe, { id: "remove", cost: {}, gives: BUILDS.hive.cost, tile: TILE.GRASS, crop: null }];
+    return ripe;
   }
   const out: ActionOption[] = [];
   if (tile === TILE.TREE) out.push({ id: "chop", cost: {}, gives: { wood: 2, sapling: 1 }, tile: TILE.GRASS });

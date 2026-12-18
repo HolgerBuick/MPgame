@@ -147,6 +147,14 @@ Everything is done by tapping, there is no tool to pick:
   the finished one turns a beam at night. The **world ticker** (`news` messages, `client/src/ui/ticker.ts`) tells
   about the others: level 3+, a vehicle, a tropical fish, gold by luck, a full album page, all daily tasks, gifts, the
   lighthouse.
+- **Bees 🐝** (`TILE.HIVE`, `BUILDS.hive`: 6 wood + 1 iron): a beehive carries a `honey` crop (`CROPS.honey`,
+  `hive: true`) that is never sown or watered. Collecting it (the usual `harvest`, so „✨ Ready“, the tractor and prize
+  crops work) gives 2 🍯 and starts the honey again (`crop: "honey"` in the option). Every flower bed or sunflower
+  within `HIVE_REACH` (2) gives `HIVE_FLOWER_SAVE` (15 %) of the time as a head start, at most `HIVE_FLOWERS` (4)
+  (`flowersNear`, `hiveStart`; the server counts them when the honey starts: `honeyStart` in `world.ts`). Only the
+  builder collects. Taking it down gives the materials back and lets the bees go. Honey cake: 2 honey + 1 egg + 2
+  wheat. Drawn as a straw skep (`tiles.ts`) with three bees buzzing around it (`twinkle` in `game.ts`, not with "less
+  motion"); a tap tells how long and what the flowers do.
 - **Decorate and a house 🌸🏠** (`BUILDS` in `shared/src/farming.ts`): flower beds (coins; colour from the tile's
   position; walkable), bench, lantern (a night light, collected in `game.ts`), well, hedge (joins its neighbours) –
   folded into one „🌸 Decorate“ button (`DECO_BUILDS`, `ui/actions.ts`). A house grows on the spot: hut → cottage →

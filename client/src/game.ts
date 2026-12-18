@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import {
-  CROPS, ITEMS, RAM_HP, REACH, TAP_ACTIONS, hasTool, isRaining, TILE, TILES, WORLD_H, WORLD_W, actionsAt, canAfford, isSolid, steer, LAND_MS, TICK_RATE,
+  CROPS, ITEMS, flowersNear, HIVE_FLOWER_SAVE, RAM_HP, REACH, TAP_ACTIONS, hasTool, isRaining, TILE, TILES, WORLD_H, WORLD_W, actionsAt, canAfford, isSolid, steer, LAND_MS, TICK_RATE,
   type ActionOption, type Notice, type Order, type Animal, type AnimalKind, type RecipeId, ANIMALS, type ParkedVehicle, type VehicleKind, type ClientMsg, type Crop, type Inventory, type ItemId, type PlayerState, type ServerMsg, type Stats, type Project,
 } from "@mpgame/shared";
 import { Ambient, darkness, dayTime } from "./ambient";
@@ -207,6 +207,8 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   let comboText: Phaser.GameObjects.Text | null = null;
   /** ripe crops (tile indices), for the twinkling stars */
   let ripe: number[] = [];
+  /** beehives with their bees (tile indices; bees are drawn every frame around those on screen) */
+  let hives: number[] = [];
   let engineLoad = 0;
   /** vehicles nobody sits in, and what draws them */
   let parked: ParkedVehicle[] = [];
@@ -510,7 +512,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       } else if (m.t === "crop") {
         if (this.nearMe(m.i)) {
           const watered = !!m.crop?.wet && crops.has(m.i) && !crops.get(m.i)!.wet && !isRaining(serverNow());
-          const s = cropSound(crops.has(m.i), !!m.crop, watered);
+          const s = cropSound(crops.has(m.i) || m.crop?.type === "honey", !!m.crop, watered); // bees aren't sown
           if (s) play(s);
         }
         if (m.crop) crops.set(m.i, m.crop); else crops.delete(m.i);
@@ -1066,6 +1068,19 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         g.fillTriangle(cx, cy - r, cx, cy + r, cx - r * 0.28, cy).fillTriangle(cx, cy - r, cx, cy + r, cx + r * 0.28, cy);
         g.fillStyle(0xfff3a0, 0.9).fillCircle(cx, cy, 1.4);
       }
+      // bees buzzing around each beehive on screen (not with "less motion")
+      if (calm()) return;
+      for (const i of hives) {
+        const px = (i % WORLD_W) * T, py = Math.floor(i / WORLD_W) * T;
+        if (px < v.x - T * 2 || py < v.y - T * 2 || px > v.right + T || py > v.bottom + T) continue;
+        for (let k = 0; k < 3; k++) {
+          const s = 1 + k * 0.23, ph = i * 0.37 + k * 2.1;
+          const bx = px + 16 + 13 * Math.sin(now / 520 * s + ph), by = py + 10 + 7 * Math.sin(now / 330 * s + ph * 1.7);
+          g.fillStyle(0xffffff, 0.7).fillEllipse(bx, by - 2, 3, 2);
+          g.fillStyle(0xf5c518).fillEllipse(bx, by, 4, 3);
+          g.fillStyle(0x2b2b2b).fillRect(bx - 0.4, by - 1.5, 1, 3);
+        }
+      }
     }
 
     /**
@@ -1125,11 +1140,24 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       }
       const now = serverNow();
       ripe = [];
+      hives = [];
       for (const [i, c] of crops) {
         const def = CROPS[c.type];
         if (!def) continue;
         const px = (i % WORLD_W) * T, py = Math.floor(i / WORLD_W) * T, cx = px + T / 2;
         const p = Math.min(1, (now - c.at) / def.growMs);
+        if (def.hive) { // honey in a beehive: a bar while the bees work, then honey running down the skep
+          hives.push(i);
+          if (p < 1) {
+            g.fillStyle(0x000000, 0.45).fillRect(px + 6, py + 29, T - 12, 3);
+            g.fillStyle(0xffc93c, 0.95).fillRect(px + 6, py + 29, (T - 12) * p, 3);
+            continue;
+          }
+          g.fillStyle(0xf2a51a, 0.95).fillEllipse(cx, py + 6, 10, 4);
+          for (const [dx, len] of [[-5, 9], [1, 13], [5, 7]]) g.fillRect(cx + dx, py + 6, 2, len).fillCircle(cx + dx + 1, py + 6 + len, 1.6);
+          ripe.push(i);
+          continue;
+        }
         if (c.type === "tree") { // sapling growing into a tree
           g.fillStyle(0x6d4c2f).fillRect(px + 15, py + 30 - (6 + 10 * p), 3, 6 + 10 * p);
           g.fillStyle(0x3fa34d).fillCircle(px + 16, py + 30 - (6 + 10 * p), 4 + 6 * p);
@@ -1475,12 +1503,21 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   /** "Not yours": with the builder's name when it is known. */
   const notYours = (i: number) => { const n = ownerName(builtBy.get(i) ?? ""); return n ? t("notYoursBy", n) : t("notYours"); };
   const inText = (ms: number) => { const s = Math.max(1, Math.ceil(ms / 1000)); return s >= 90 ? `${Math.round(s / 60)} min` : `${s} s`; };
+  /** A beehive's state: honey ready, or how long the bees still need and what the flowers around it do. */
+  function hiveText(i: number, crop: Crop) {
+    const left = CROPS.honey.growMs - (serverNow() - crop.at);
+    if (left <= 0) return t("hiveRipe");
+    const x = i % WORLD_W, y = Math.floor(i / WORLD_W), inside = (x: number, y: number) => x >= 0 && y >= 0 && x < WORLD_W && y < WORLD_H;
+    const n = flowersNear((x, y) => (inside(x, y) ? tiles[y * WORLD_W + x] : TILE.WATER), (x, y) => (inside(x, y) ? crops.get(y * WORLD_W + x) : undefined), x, y);
+    return `${t("hiveBusy", inText(left))} · ${n ? t("hiveFlowers", n, Math.round(n * HIVE_FLOWER_SAVE * 100)) : t("hiveNoFlowers")}`;
+  }
   /** "What is this?": the tile's name and what it is for, the crop on it, and whose it is. */
   function infoAt(x: number, y: number): string {
     const i = y * WORLD_W + x, tile = x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H ? TILE.WATER : tiles[i];
     const parts = [`${tileName(tile)}: ${tileInfo(tile)}`];
     const crop = crops.get(i), def = crop && CROPS[crop.type];
-    if (crop && def) {
+    if (crop && def?.hive) parts.push(hiveText(i, crop));
+    else if (crop && def) {
       const left = def.growMs - (serverNow() - crop.at);
       parts.push(left > 0 ? t("growing", cropName(crop.type), inText(left)) + (crop.wet ? " 💧" : "") : t("infoRipe", cropName(crop.type)));
     }
@@ -1646,6 +1683,11 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     flash = { x, y, until: performance.now() + 300, ok: true };
     if (queued.has(i)) { send({ t: "goto", x, y, action: direct?.id ?? "-" }); return; } // take it back
     if (direct) { deselect(); walk(x, y, direct.id); return; }
+    if (crop && CROPS[crop.type]?.hive) { // a beehive at work: how long, and how flowers help; its bar to take it down
+      cb.onToast(hiveText(i, crop));
+      if (selected && selected.x === x && selected.y === y) deselect(); else select(x, y);
+      return;
+    }
     if (crop) {
       // growing and not yet watered: with a watering can, a tap waters it (ripe a quarter sooner)
       if (all.some((o) => o.id === "water") && lastInv && hasTool(lastInv, "can")) { deselect(); walk(x, y, "water"); return; }
@@ -1862,6 +1904,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       for (const [i, c] of crops) {
         const def = CROPS[c.type];
         if (!def?.yields || now - c.at < def.growMs) continue;
+        if (def.hive && builtBy.get(i) !== you) continue; // someone else's honey is theirs
         const x = i % WORLD_W, y = Math.floor(i / WORLD_W);
         if (Math.hypot(x + 0.5 - me.x, y + 0.5 - me.y) > range) continue;
         consider(x, y); out.crops++;

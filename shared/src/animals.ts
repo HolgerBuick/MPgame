@@ -25,12 +25,13 @@ export interface Animal {
 }
 
 // ---- Cooking: in your own kitchen ----
-export type RecipeId = "bread" | "soup" | "cheese" | "cake" | "sandwich" | "feast";
+export type RecipeId = "bread" | "soup" | "cheese" | "cake" | "honeyCake" | "sandwich" | "feast";
 export const RECIPES: Record<RecipeId, { cost: Inventory; gives: Inventory }> = {
   bread: { cost: { wheat: 3 }, gives: { bread: 1 } },
   soup: { cost: { fish: 2, carrot: 1 }, gives: { soup: 1 } },
   cheese: { cost: { milk: 2 }, gives: { cheese: 1 } },
   cake: { cost: { pumpkin: 1, egg: 2, wheat: 2 }, gives: { cake: 1 } },
+  honeyCake: { cost: { honey: 2, egg: 1, wheat: 2 }, gives: { honeyCake: 1 } },
   // chains: dishes made from dishes, so planning ahead pays
   sandwich: { cost: { bread: 1, cheese: 1 }, gives: { sandwich: 1 } },
   feast: { cost: { soup: 1, cake: 1, sandwich: 1 }, gives: { feast: 1 } },

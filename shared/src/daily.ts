@@ -83,8 +83,8 @@ export const ALBUM: AlbumPage[] = [
   { id: "ground", icon: "⛏", items: ["wood", "stone", "iron", "gold"], reward: { coins: 60 } },
   { id: "field", icon: "🌾", items: ["wheat", "carrot", "pumpkin"], reward: { coins: 50, pumpkinSeeds: 2 } },
   { id: "water", icon: "🎣", items: ["fish", "bigFish"], reward: { coins: 40 } },
-  { id: "farm", icon: "🐾", items: ["egg", "wool", "milk"], reward: { coins: 80 } },
-  { id: "kitchen", icon: "🍳", items: ["bread", "soup", "cheese", "cake"], reward: { coins: 120, gold: 1 } },
+  { id: "farm", icon: "🐾", items: ["egg", "wool", "milk", "honey"], reward: { coins: 80 } },
+  { id: "kitchen", icon: "🍳", items: ["bread", "soup", "cheese", "cake", "honeyCake"], reward: { coins: 120, gold: 1 } },
   // a page for the whole year: each season plant only grows in its week, the night fish only bites at night
   { id: "year", icon: "🍂", items: ["strawberry", "sunflower", "corn", "cabbage", "nightFish"], reward: { coins: 250, gold: 2 } },
 ];

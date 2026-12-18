@@ -11,7 +11,7 @@ oder hier ergänzen. Grob sortiert: oben, was viel bringt und wenig kostet.
 - **Gemeinsame Weltziele**: z. B. „Baut zusammen eine Brücke zur Felseninsel“ mit Belohnung für alle.
 - **Haus und Deko**: ein eigenes Haus, Blumen, Bänke, Laternen, Wege – Belohnung fürs Gestalten.
 - **Jahreszeiten**: Frühling bis Winter mit anderen Pflanzen, Schnee, Festtagen.
-- **Mehr Tiere und Produkte**: Bienen (Honig), Schweine (Trüffel), Pferd zum Reiten.
+- **Mehr Tiere und Produkte**: Schweine (Trüffel), Pferd zum Reiten. (Bienen mit Honig gibt es seit Runde 12.)
 - **Werkzeug-Stufen**: bessere Axt/Spitzhacke/Angel, die schneller sind oder mehr bringen.
 - **Erfolge** (Abzeichen) und eine Rangliste pro Welt (meiste Ernte, bester Fang …).
 - **Besuche**: die Insel eines Freundes anschauen, Geschenke dalassen.

@@ -45,6 +45,7 @@ const F = {
   well: take(1),
   hedge: take(16), // by which sides join another hedge
   house: take(3), // hut, cottage, manor
+  hive: take(1),
 };
 const FRAMES = next;
 /** How many pictures the "tiles" texture holds. */
@@ -116,6 +117,7 @@ export function objectFrame(tiles: ArrayLike<number>, x: number, y: number): num
     case TILE.HOUSE1: return F.house;
     case TILE.HOUSE2: return F.house + 1;
     case TILE.HOUSE3: return F.house + 2;
+    case TILE.HIVE: return F.hive;
     case TILE.BRIDGE: { const m = mask(tiles, x, y, (n) => !isWet(n) || n === TILE.BRIDGE); return F.bridge + ((m & 10) && !(m & 5) ? 1 : 0); }
     default: return -1;
   }
@@ -414,6 +416,18 @@ function drawObject(g: G, f: number, x: number, y: number, s: number) {
       g.fillStyle(0xd9c79a).fillRect(x + 15, y + 9, 2, 7); // the rope and bucket
       g.fillStyle(0x7a5228).fillRect(x + 13, y + 15, 6, 3);
       break;
+    case F.hive: { // a straw skep on a little wooden stand: rings of straw, a dark doorway at the bottom
+      shadow(g, x + 17, y + 29, 24, 6);
+      g.fillStyle(0x6d4320).fillRect(x + 6, y + 25, 20, 3).fillRect(x + 8, y + 27, 2, 3).fillRect(x + 22, y + 27, 2, 3);
+      const rings = [[22, 23], [24, 19], [23, 15], [20, 11], [15, 7]] as const; // width, y of each ring, bottom up
+      for (const [w, ry] of rings) {
+        g.fillStyle(0xc98f2f).fillEllipse(x + 16, y + ry, w, 6);
+        g.fillStyle(0xe8b84e).fillEllipse(x + 16, y + ry - 1, w - 3, 3);
+      }
+      g.fillStyle(0xf3d27a).fillEllipse(x + 16, y + 5, 8, 3);
+      g.fillStyle(0x3a2410).fillEllipse(x + 16, y + 22, 6, 4); // the doorway
+      break;
+    }
     case F.lighthouse: // a round stone foundation with stakes and a rope: here something big is being built
       shadow(g, x + 17, y + 26, 30, 10);
       g.fillStyle(0x8f8f8f).fillEllipse(x + 16, y + 22, 28, 14);
@@ -506,7 +520,7 @@ function drawWhole(g: G, id: number, x: number, y: number, s: number) {
     [TILE.MARKET]: F.market, [TILE.FLAK]: F.flak, [TILE.BRIDGE]: F.bridge, [TILE.KITCHEN]: F.kitchen,
     [TILE.LIGHTHOUSE]: F.lighthouse, [TILE.FLOWERS]: F.flowers, [TILE.BENCH]: F.bench, [TILE.LANTERN]: F.lantern,
     [TILE.WELL]: F.well, [TILE.HEDGE]: F.hedge + 10, [TILE.HOUSE1]: F.house, [TILE.HOUSE2]: F.house + 1,
-    [TILE.HOUSE3]: F.house + 2,
+    [TILE.HOUSE3]: F.house + 2, [TILE.HIVE]: F.hive,
   };
   if (obj[id] !== undefined) drawObject(g, obj[id]!, x, y, s);
 }

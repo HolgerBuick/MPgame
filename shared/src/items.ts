@@ -7,7 +7,7 @@ export type ItemId =
   | "gold" | "tractor" | "plane" | "trailer" | "rocket" | "rod" | "fish" | "bigFish"
   | "egg" | "wool" | "milk" | "bread" | "soup" | "cheese" | "cake"
   | "axe" | "pickaxe" | "fineRod" | "sandwich" | "feast"
-  | "seasonSeeds" | "strawberry" | "sunflower" | "corn" | "cabbage" | "nightFish" | "can";
+  | "seasonSeeds" | "strawberry" | "sunflower" | "corn" | "cabbage" | "nightFish" | "can" | "honey" | "honeyCake";
 /** material: for building · seed: to sow/plant · produce: harvest, to sell · food: cooked · weapon: to shoot at planes */
 export type ItemKind = "money" | "material" | "seed" | "produce" | "food" | "tool" | "weapon";
 export interface ItemDef { icon: string; kind: ItemKind; sell?: number; buy?: number }
@@ -53,6 +53,8 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   corn: { icon: "🌽", kind: "produce", sell: 7 },
   cabbage: { icon: "🥬", kind: "produce", sell: 7 },
   nightFish: { icon: "🐡", kind: "produce", sell: 30 }, // only bites at night
+  honey: { icon: "🍯", kind: "produce", sell: 12 }, // from a beehive
+  honeyCake: { icon: "🍰", kind: "food", sell: 55 }, // honey + egg + wheat
 };
 export const ITEM_IDS = Object.keys(ITEMS) as ItemId[];
 export const isItem = (v: unknown): v is ItemId => typeof v === "string" && Object.hasOwn(ITEMS, v);

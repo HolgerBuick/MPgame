@@ -2,6 +2,13 @@
 
 Neueste Änderungen oben. Technische Einzelheiten stehen in den Commit-Nachrichten.
 
+## 2026-12-18 (11) – Bienen 🐝
+- **Bienenstock** (Gras antippen → „Bienenstock“, 6 🪵 + 1 🔩): Seine Bienen machen von selbst 🍯 Honig. Wenn er
+  funkelt, antippen und einsammeln – dann fangen sie gleich wieder an. Um den Stock summen kleine Bienen.
+- **Blumen helfen:** Jedes Blumenbeet (oder jede Sonnenblume) bis 2 Felder entfernt macht den Honig 15 % schneller,
+  höchstens vier. Den Bienenstock antippen zeigt, wie lange es noch dauert und wie viele Blumen mithelfen.
+- **🍰 Honigkuchen** in der Küche: 2 🍯 + 1 🥚 + 2 🌾. Honig und Honigkuchen haben ihren Platz im Album.
+
 ## 2026-12-18 (10) – Was ist das, und wem gehört es?
 - **Finger auf etwas halten** (statt tippen): eine kurze Erklärung – was es ist, wofür es gut ist, wie lange eine
   Pflanze noch braucht und wem es gehört. Die Figur läuft dabei nicht los.
