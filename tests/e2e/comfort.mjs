@@ -81,9 +81,22 @@ await p.screenshot({ path: OUT + "/comfort-map.png" });
 await p.click("#sheetClose"); await sleep(300);
 // a full backpack: harvesting fails, the message says why and offers the storehouse, which takes it all
 await p.evaluate(() => (window.__sfx = []));
-const tapField = async () => { const f = await p.evaluate(() => window.__toScreen(35.5 * 32, 50.5 * 32)); await p.touchscreen.tap(f.x, f.y); };
-await tapField();
-for (let k = 0; k < 40 && !(await p.textContent("#toasts")).includes("Kein Platz"); k++) await sleep(200);
+// tap the field once the camera stands still (it glides after the figure for a while)
+const tapField = async () => {
+  let f = await p.evaluate(() => window.__toScreen(35.5 * 32, 50.5 * 32));
+  for (let k = 0; k < 20; k++) {
+    await sleep(250);
+    const g = await p.evaluate(() => window.__toScreen(35.5 * 32, 50.5 * 32));
+    const still = Math.hypot(g.x - f.x, g.y - f.y) < 1;
+    f = g;
+    if (still) break;
+  }
+  await p.touchscreen.tap(f.x, f.y);
+};
+for (let tries = 0; tries < 3 && !(await p.textContent("#toasts")).includes("Kein Platz"); tries++) {
+  await tapField();
+  for (let k = 0; k < 30 && !(await p.textContent("#toasts")).includes("Kein Platz"); k++) await sleep(200);
+}
 const full = await p.textContent("#toasts");
 ok("full: how full, what helps, a storehouse button: " + full, /Kein Platz mehr im Rucksack \(4\d\/50\)/.test(full) && full.includes("in dein Lagerhaus") && (await p.isVisible("#toasts button:has-text('Alles ins Lagerhaus')")));
 await p.screenshot({ path: OUT + "/comfort-full.png" });
@@ -93,7 +106,7 @@ for (let k = 0; k < 60; k++) { bag = await p.evaluate(() => window.__inv()); if 
 ok("everything walked into the storehouse: " + JSON.stringify(bag), bag && !bag.fish && !bag.wood);
 // (the camera may still glide after the walk to the storehouse: tap again if the first tap missed the field)
 for (let tries = 0; tries < 3 && !bag?.wheat; tries++) {
-  await sleep(800); await tapField();
+  await tapField();
   for (let k = 0; k < 25 && !bag?.wheat; k++) { await sleep(200); bag = await p.evaluate(() => window.__inv()); }
 }
 ok("then the harvest works: " + JSON.stringify(bag), bag?.wheat > 0);
