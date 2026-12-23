@@ -7,7 +7,7 @@ const COLORS: Record<number, string> = {
   [TILE.GRASS]: "#5fae4a", [TILE.WATER]: "#3b7fd9", [TILE.STONE]: "#9aa3ad", [TILE.SAND]: "#e6d39a", [TILE.TREE]: "#2f7a35",
   [TILE.SOIL]: "#8a5a35", [TILE.FENCE]: "#6b4a2b", [TILE.FLOOR]: "#c99a5b", [TILE.SCARECROW]: "#d7b55a", [TILE.PATH]: "#c8c8c0",
   [TILE.GATE]: "#6b4a2b", [TILE.ORE]: "#a0613d", [TILE.STORE]: "#c0392b", [TILE.MARKET]: "#ffffff", [TILE.WALL]: "#6f7680",
-  [TILE.GOLD]: "#f2c230", [TILE.BRIDGE]: "#a87a48", [TILE.FLAK]: "#4b5563", [TILE.KITCHEN]: "#d9cdb8", [TILE.LIGHTHOUSE]: "#f4f1ea",
+  [TILE.GOLD]: "#f2c230", [TILE.BRIDGE]: "#a87a48", [TILE.FLAK]: "#4b5563", [TILE.KITCHEN]: "#d9cdb8", [TILE.LANDMARK]: "#f4f1ea",
   [TILE.FLOWERS]: "#e87ab0", [TILE.BENCH]: "#b07a40", [TILE.LANTERN]: "#ffd970", [TILE.WELL]: "#a8a8a8", [TILE.HEDGE]: "#2f7a34",
   [TILE.HOUSE1]: "#a8743d", [TILE.HOUSE2]: "#b3523a", [TILE.HOUSE3]: "#46627d", [TILE.HIVE]: "#d9a53a",
 };

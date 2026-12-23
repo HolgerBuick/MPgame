@@ -1,6 +1,6 @@
 // World manager: knows every world, starts one when somebody joins, saves and unloads it when empty.
 import { randomBytes } from "node:crypto";
-import { CROPS, HOME, TILE, WORLD_H, WORLD_W, isItem, type WorldInfo } from "@mpgame/shared";
+import { CROPS, HOME, PROJECT_BY_ID, TILE, WORLD_H, WORLD_W, isItem, type Project, type WorldInfo } from "@mpgame/shared";
 import { SAVE_VERSION, type SavedWorld, type WorldStore } from "./store.js";
 import { HOME_BOX, addIslands, generateWorld } from "./worldgen.js";
 import { World } from "./world.js";
@@ -184,6 +184,12 @@ function migrate(w: SavedWorld) {
     });
     if (best >= 0) w.tiles[best] = TILE.MARKET;
   }
-  // Steps for later save versions go here, e.g. `if ((w.version ?? 1) < 3) { … }`.
+  // Version 3: several world projects. The old one was always the lighthouse; a finished one becomes a landmark.
+  if ((w.version ?? 1) < 3 && w.project) {
+    const p = w.project as Project;
+    p.id ??= "lighthouse";
+    if (p.stage >= PROJECT_BY_ID[p.id].stages.length) { (w.built ??= []).push({ id: p.id, site: p.site }); delete w.project; }
+  }
+  // Steps for later save versions go here, e.g. `if ((w.version ?? 1) < 4) { … }`.
   w.version = SAVE_VERSION;
 }

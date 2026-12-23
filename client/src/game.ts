@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import {
   CROPS, ITEMS, flowersNear, HIVE_FLOWER_SAVE, RAM_HP, REACH, TAP_ACTIONS, hasTool, isRaining, TILE, TILES, WORLD_H, WORLD_W, actionsAt, canAfford, isSolid, steer, LAND_MS, TICK_RATE,
-  type ActionOption, type Notice, type Order, type Animal, type AnimalKind, type RecipeId, ANIMALS, type ParkedVehicle, type VehicleKind, type ClientMsg, type Crop, type Inventory, type ItemId, type PlayerState, type ServerMsg, type Stats, type Project,
+  type ActionOption, type Notice, type Order, type Animal, type AnimalKind, type RecipeId, ANIMALS, type ParkedVehicle, type VehicleKind, type ClientMsg, type Crop, type Inventory, type ItemId, type PlayerState, type ServerMsg, type Stats, type Project, type Landmark, PROJECT_BY_ID,
 } from "@mpgame/shared";
 import { Ambient, darkness, dayTime } from "./ambient";
 import { currentSeason } from "./daytime";
@@ -9,10 +9,11 @@ import { animalTexture } from "./animals";
 import type { MapInfo } from "./minimap";
 import { SEA_COLOR, framePos, groundFrame, makeTileTexture, objectFrame, setSeason } from "./tiles";
 import { FIGURE_SCALE, figureTexture, frameName, shirtColor, planeTexture, tractorTexture, trailerTexture, type Facing } from "./figure";
-import { cropName, t, tileInfo, tileName } from "./i18n";
+import { cropName, projectGood, projectName, t, tileInfo, tileName } from "./i18n";
 import { engineLevel, engineOn, play } from "./sfx";
 import { cropSound, invSound, movedSound, rideSound, tileSound, type Ride } from "./soundRules";
 import { calm } from "./motion";
+import { Landmarks, type Site } from "./landmarks";
 
 const T = 32; // pixels per tile on screen
 /** The figure's feet are a little below the middle of its tile. */
@@ -107,8 +108,10 @@ export interface GameHandle {
   gift(to: string, item: ItemId, n: number): void;
   /** Bring n of an item for the lighthouse (standing at the market). */
   contribute(item: ItemId, n: number): void;
-  /** The world project (null: not started yet). */
+  /** The world project being built (null: the next one, nextProject(built()), is not started yet). */
   project(): Project | null;
+  /** The world's finished buildings. */
+  built(): Landmark[];
   /** Distance (tiles) from me to another player (Infinity: not in sight). */
   distTo(id: string): number;
   /** Show a bouncing arrow over the nearest place for this goal (its stats key, e.g. "chop"), or none (null). */
@@ -227,10 +230,10 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   let hintArrow: Phaser.GameObjects.Text | null = null;
   let hintAt: { x: number; y: number } | null = null;
   let nextHint = 0;
-  /** the world project (the lighthouse), and what draws the tower over its tile */
+  /** the world project being built, the finished buildings, and what draws them over their tiles */
   let proj: Project | null = null;
-  let towerG: Phaser.GameObjects.Graphics | null = null;
-  let beamG: Phaser.GameObjects.Graphics | null = null;
+  let built: Landmark[] = [];
+  let landmarks: Landmarks | null = null;
   /** my line in the water (float, line, "❗"), and when it last tugged */
   let bobber: Phaser.GameObjects.Container | null = null;
   let biteAt = 0;
@@ -343,6 +346,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       this.cameras.main.setBackgroundColor(SEA_COLOR); // open sea around the island (same as water tiles)
       this.keys = this.input.keyboard!.addKeys("W,A,S,D,UP,DOWN,LEFT,RIGHT") as Record<string, Phaser.Input.Keyboard.Key>;
       this.cropsG = this.add.graphics().setDepth(1);
+      landmarks = new Landmarks(this);
       this.overlay = this.add.graphics().setDepth(5);
 
       this.cameras.main.setZoom(zoom);
@@ -506,10 +510,13 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         if (m.to === you || m.from === you) play("gift");
         cb.onGift(m);
       } else if (m.t === "project") {
-        const before = proj?.stage ?? 0;
+        const before = proj, wasBuilt = built.length;
         proj = m.project;
-        this.drawTower();
-        if (proj && proj.stage > before) { const s = proj.site; this.sparkle((s % WORLD_W + 0.5) * T, (Math.floor(s / WORLD_W) - 1) * T); }
+        built = m.built ?? [];
+        this.drawLandmarks();
+        // a stage done (or the whole building): stars over it
+        const at = proj && before && proj.id === before.id && proj.stage > before.stage ? proj.site : built.length > wasBuilt && before ? before.site : -1;
+        if (at >= 0 && landmarks) { const p = landmarks.top(at); this.sparkle(p.x, p.y); }
         cb.onProject(proj);
       } else if (m.t === "news") {
         cb.onNews(m);
@@ -600,7 +607,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
           if (o >= 0) objLayer?.putTileAt(o, x, y); else objLayer?.removeTileAt(x, y);
         }
         if (selected && selected.x === m.x && selected.y === m.y) select(m.x, m.y); // keep the action bar up to date
-        if (m.tile === TILE.LIGHTHOUSE || before === TILE.LIGHTHOUSE) this.drawTower();
+        if (m.tile === TILE.LANDMARK || before === TILE.LANDMARK) this.drawLandmarks();
         if (m.tile === TILE.LANTERN) lanterns.add(i); else lanterns.delete(i);
       } else if (m.t === "state") {
         const seen = new Set<string>();
@@ -859,64 +866,11 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       }
     }
 
-    /**
-     * The lighthouse over its tile (the tile itself shows the building site): a stone base after stage 1, the
-     * striped tower after stage 2, the lamp after stage 3. A stage being built shows a wooden scaffold.
-     */
-    drawTower() {
-      const g = towerG ??= this.add.graphics().setDepth(1.5);
-      g.clear();
-      if (!proj || tiles[proj.site] !== TILE.LIGHTHOUSE) return;
-      const cx = (proj.site % WORLD_W + 0.5) * T, base = (Math.floor(proj.site / WORLD_W) + 1) * T - 5;
-      const st = proj.stage;
-      const scaffold = (top: number, w: number) => {
-        g.lineStyle(2, 0x8a5a2b, 1);
-        g.lineBetween(cx - w, base, cx - w, top).lineBetween(cx + w, base, cx + w, top);
-        for (let y = base - 8; y > top; y -= 10) g.lineBetween(cx - w, y, cx + w, y);
-        g.lineStyle(1, 0x8a5a2b, 0.8).lineBetween(cx - w, base, cx + w, top);
-      };
-      if (st < 1) { scaffold(base - 18, 13); return; }
-      // stone base
-      g.fillStyle(0x000000, 0.25).fillEllipse(cx + 3, base + 1, 30, 9);
-      g.fillStyle(0x8c8c8c).fillRect(cx - 13, base - 14, 26, 14);
-      g.fillStyle(0xa9a9a9).fillEllipse(cx, base - 14, 26, 8);
-      g.fillStyle(0x777777).fillRect(cx - 13, base - 7, 26, 1).fillRect(cx - 4, base - 14, 1, 7).fillRect(cx + 6, base - 7, 1, 7);
-      g.fillStyle(0x5b3a24).fillRect(cx - 3, base - 9, 6, 9); // door
-      const top = base - 14 - T * 1.9; // the tower is almost two tiles high
-      if (st < 2) { scaffold(top, 9); return; }
-      // the tower: tapered, white with red bands
-      const w0 = 9, w1 = 6, h = base - 14 - top;
-      const band = (y0: number, y1: number, col: number) => {
-        const k0 = (base - 14 - y0) / h, k1 = (base - 14 - y1) / h;
-        const a = w0 + (w1 - w0) * k0, b = w0 + (w1 - w0) * k1;
-        g.fillStyle(col).fillPoints([{ x: cx - a, y: y0 }, { x: cx + a, y: y0 }, { x: cx + b, y: y1 }, { x: cx - b, y: y1 }], true);
-      };
-      for (let k = 0; k < 4; k++) band(base - 14 - (h * k) / 4, base - 14 - (h * (k + 1)) / 4, k % 2 ? 0xd83b3b : 0xf4f1ea);
-      g.fillStyle(0x000000, 0.12).fillRect(cx + 2, top, 5, h); // shade on one side
-      if (st < 3) { scaffold(top - 12, 7); return; }
-      // the lamp room: a gallery, warm glass, a red cap
-      g.fillStyle(0x333333).fillRect(cx - 9, top - 2, 18, 3);
-      g.fillStyle(0xffe08a).fillRect(cx - 5, top - 12, 10, 10);
-      g.fillStyle(0x333333).fillRect(cx - 1, top - 12, 2, 10);
-      g.fillStyle(0xb32d2d).fillTriangle(cx - 8, top - 12, cx + 8, top - 12, cx, top - 21);
-    }
-
-    /** The finished lighthouse at night: a turning beam of light (and its glow is one of the night lights). */
-    drawBeam() {
-      if (!proj || proj.stage < 3 || tiles[proj.site] !== TILE.LIGHTHOUSE) { beamG?.clear(); return null; }
-      const cx = (proj.site % WORLD_W + 0.5) * T, cy = (Math.floor(proj.site / WORLD_W) + 1) * T - 5 - 14 - T * 1.9 - 7;
-      const fixed = (window as unknown as { __dayTime?: number }).__dayTime; // test hook, as in ambient.ts
-      const dark = darkness(fixed ?? dayTime(serverNow()));
-      const g = beamG ??= this.add.graphics().setDepth(9.2).setBlendMode(Phaser.BlendModes.ADD);
-      g.clear();
-      if (dark < 0.2) return null;
-      const a = calm() ? 0.6 : performance.now() / 1400, len = T * 9;
-      for (const turn of [0, Math.PI]) {
-        const d = a + turn, s = 0.12;
-        g.fillStyle(0xfff3b0, 0.22 * dark).fillTriangle(cx, cy, cx + Math.cos(d - s) * len, cy + Math.sin(d - s) * len * 0.6,
-          cx + Math.cos(d + s) * len, cy + Math.sin(d + s) * len * 0.6);
-      }
-      return { x: cx, y: cy + T * 0.3 };
+    /** The world's buildings over their tiles: the finished ones and the one being built. */
+    drawLandmarks() {
+      const sites: Site[] = built.map((b) => ({ ...b, stage: PROJECT_BY_ID[b.id].stages.length }));
+      if (proj) sites.push(proj);
+      landmarks?.set(sites.filter((s) => tiles[s.site] === TILE.LANDMARK));
     }
 
     /** A speech bubble with an emote over a player's head. */
@@ -1233,9 +1187,9 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       this.twinkle(now);
       this.drawHint(now);
       bobber?.update();
-      const lamp = this.drawBeam();
+      const fixed = (window as unknown as { __dayTime?: number }).__dayTime; // test hook, as in ambient.ts
       const lights = [...players.values()].map((p) => ({ x: p.sprite.x, y: p.sprite.y }));
-      if (lamp) lights.push(lamp);
+      if (landmarks) lights.push(...landmarks.update(now, darkness(fixed ?? dayTime(serverNow())), calm()));
       for (const i of lanterns) lights.push({ x: (i % WORLD_W + 0.5) * T, y: Math.floor(i / WORLD_W) * T + T * 0.5 });
       this.ambient?.update(this.cameras.main, lights);
 
@@ -1250,8 +1204,8 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       // While the player is tapping tiles (repeat mode, waiting actions, or a tap in the last few seconds)
       // the camera only moves when the figure gets near the edge, so the map doesn't slide under the finger.
       const walking = !!me && Math.hypot(me.target.x * T - me.sprite.x, me.target.y * T - me.sprite.y) > 1;
-      const calm = !!armed || queued.size > 0 || (now - lastTapAt < 2500) || (walking && now - lastTapAt < 15000);
-      if (calm) {
+      const tapping = !!armed || queued.size > 0 || (now - lastTapAt < 2500) || (walking && now - lastTapAt < 15000);
+      if (tapping) {
         const dw = vw * 0.7, dh = Math.max(T, (cam.height - bottomInset) / cam.zoom * 0.6);
         // (not cam.setDeadzone: that snaps the camera onto the figure)
         if (!cam.deadzone) cam.deadzone = new Phaser.Geom.Rectangle(cam.midPoint.x - dw / 2, cam.midPoint.y - dh / 2, dw, dh);
@@ -1526,7 +1480,8 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   /** "What is this?": the tile's name and what it is for, the crop on it, and whose it is. */
   function infoAt(x: number, y: number): string {
     const i = y * WORLD_W + x, tile = x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H ? TILE.WATER : tiles[i];
-    const parts = [`${tileName(tile)}: ${tileInfo(tile)}`];
+    const site = tile === TILE.LANDMARK ? (proj?.site === i ? proj : built.find((b) => b.site === i)) : undefined;
+    const parts = [site ? `${PROJECT_BY_ID[site.id].icon} ${projectName(site.id)}: ${built.includes(site as Landmark) ? projectGood(site.id) : tileInfo(tile)}` : `${tileName(tile)}: ${tileInfo(tile)}`];
     const crop = crops.get(i), def = crop && CROPS[crop.type];
     if (crop && def?.hive) parts.push(hiveText(i, crop));
     else if (crop && def) {
@@ -1535,7 +1490,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     }
     const by = builtBy.get(i);
     if (by) parts.push(by === you ? t("ownMine") : t("ownBy", ownerName(by) ?? t("someone")));
-    else if (tile === TILE.LIGHTHOUSE) parts.push(t("ownAll"));
+    else if (tile === TILE.LANDMARK) parts.push(t("ownAll"));
     return parts.join(" · ");
   }
   /** Walkable for me: not solid, or my own gate. */
@@ -1629,7 +1584,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       }
     }
     // the lighthouse: what it still needs (brought at the market)
-    if (!armed && tiles[i] === TILE.LIGHTHOUSE) {
+    if (!armed && tiles[i] === TILE.LANDMARK) {
       flash = { x, y, until: performance.now() + 300, ok: true };
       deselect();
       cb.onOpen("project", i);
@@ -1935,6 +1890,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     home() { send({ t: "home" }); setFollow(true); },
     contribute(item, n) { send({ t: "contribute", item, n }); },
     project() { return proj; },
+    built() { return built; },
     distTo(id) {
       const a = players.get(you)?.target, b = players.get(id)?.target;
       return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : Infinity;

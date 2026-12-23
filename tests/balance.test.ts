@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  CRAFTS, CROPS, FIELD_CROPS, ITEMS, SEASON_CROPS, ORDER_ITEMS, PROJECT_STAGES, RECIPES, RECIPE_IDS, levelOf, levelReward, makeOrder,
+  CRAFTS, CROPS, FIELD_CROPS, ITEMS, SEASON_CROPS, ORDER_ITEMS, PROJECTS, RECIPES, isItem, RECIPE_IDS, levelOf, levelReward, makeOrder,
   type Inventory, type ItemId,
 } from "@mpgame/shared";
 
@@ -61,11 +61,12 @@ test("building in the workshop is cheaper than buying", () => {
   }
 });
 
-test("the lighthouse never costs a lone builder: each stage pays back what they bring", () => {
-  for (const [k, s] of PROJECT_STAGES.entries()) {
+test("a world project never costs a lone builder: each stage pays back what they bring", () => {
+  for (const p of PROJECTS) for (const [k, s] of p.stages.entries()) {
     const pieces = Object.values(s.need).reduce((a, n) => a + n, 0);
     const back = worth(s.reward) + s.perItem * pieces;
-    assert.ok(back >= worth(s.need), `stage ${k + 1}: brings ${worth(s.need)}, gets ${back}`);
+    assert.ok(back >= worth(s.need), `${p.id} stage ${k + 1}: brings ${worth(s.need)}, gets ${back}`);
+    for (const item of Object.keys(s.need)) assert.ok(isItem(item), `${p.id}: ${item}`);
   }
 });
 

@@ -2,7 +2,7 @@
 // Functions of a running World (server/src/world.ts), split out by topic; `w` is the world.
 import {
   TILE, WORLD_H, WORLD_W, canAfford, inReach, isSolid, loadOf, ANIMALS, ANIMAL_KINDS, ANIMAL_ROAM, MAX_ANIMALS,
-  RECIPES, type Animal, type AnimalKind, type RecipeId, type Inventory,
+  RECIPES, type Animal, type AnimalKind, type RecipeId, type Inventory, recipeCost,
 } from "@mpgame/shared";
 import type { Conn, World } from "../world.js";
 import { round } from "../util.js";
@@ -133,10 +133,10 @@ export function cook(w: World, c: Conn, i: unknown, recipe: unknown) {
   const kx = idx % WORLD_W, ky = Math.floor(idx / WORLD_W);
   if (!inReach(c.x, c.y, kx, ky)) return w.goNear(c, kx, ky, () => cook(w, c, idx, recipe));
   if (c.flying) return w.fail(c, "flying");
-  const r = RECIPES[recipe as RecipeId];
-  if (!canAfford(w.inventory(c.user.id), r.cost)) return w.fail(c, "cantAfford");
-  if (!w.fits(c, r.gives, r.cost) && !spillRoom(w, c, loadOf(r.gives) - loadOf(r.cost))) return w.fail(c, "full");
-  w.take(c, r.cost);
+  const r = RECIPES[recipe as RecipeId], cost = recipeCost(recipe, r.cost, w.data.built); // the windmill saves wheat
+  if (!canAfford(w.inventory(c.user.id), cost)) return w.fail(c, "cantAfford");
+  if (!w.fits(c, r.gives, cost) && !spillRoom(w, c, loadOf(r.gives) - loadOf(cost))) return w.fail(c, "full");
+  w.take(c, cost);
   w.give(c, r.gives);
   spill(w, c, r.gives);
   w.add(c, "cook");

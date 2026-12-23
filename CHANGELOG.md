@@ -2,6 +2,17 @@
 
 Neueste Änderungen oben. Technische Einzelheiten stehen in den Commit-Nachrichten.
 
+## 2026-12-23 (15) – Windmühle und Hafen 🌬️⚓
+- Nach dem Leuchtturm baut eure Welt weiter: zuerst eine **🌬️ Windmühle**, dann einen **⚓ Hafen** – jeweils in drei
+  Stufen, mit Belohnung für alle und Extra-Münzen für jedes Stück, das man bringt (Markt, Reiter „Bauwerk“).
+- **Fertige Bauwerke helfen allen für immer:** Beim Leuchtturm beißen nachts mehr Fische, die Windmühle macht Brot
+  billiger (2 🌾 statt 3), und der Hafen zahlt für jeden Auftrag ein Viertel mehr.
+- Die Windmühle dreht ihre Flügel, am Hafen schaukelt ein Boot am Steg, nachts brennt dort eine Lampe.
+- Ein Bauwerk antippen sagt, was es tut.
+- Welten, deren Leuchtturm schon fertig ist, können sofort mit der Windmühle anfangen.
+- **Fehler behoben:** Münzen blieben bei 9999 stehen – was darüber hinaus verdient wurde, ging verloren. Jetzt geht
+  es bis fast zehn Millionen; oben steht dann z. B. „🪙 12k“.
+
 ## 2026-12-23 (14) – Erinnerungen 🔔
 - Im ☰-Menü gibt es **„🔔 Erinnerungen“**. Eingeschaltet, meldet sich das Handy, auch wenn das Spiel zu ist –
   z. B. „🌾 Erntezeit auf deiner Insel: Auf „Sonneninsel“ sind 12 Pflanzen reif“, wenn deine Tiere etwas haben oder

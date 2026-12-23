@@ -5,7 +5,7 @@ import {
   ANIMALS, ANIMAL_KINDS, DAILY_GIFTS, GOALS, LUCKY_CHANCE, dailyGift, dayNumber, levelReward, rollLucky, BAG_SIZE, BUILDS, CRAFTS, RECIPES, RECIPE_IDS, WEATHER_SLOT_MS, isRaining, levelOf, xpForLevel, xpOf, EMOTES, FISHING, ITEMS, ORDER_COUNT, ORDER_ITEMS, PLANE_CARGO, TILE, TRAILER_SIZE, WORLD_W, WORLD_H,
   actionsAt, canAfford, capacityOf, findPath, fits, loadOf, makeOrder, planRoute, rollCatch, takesRoom, type ItemId,
   CROPS, FIRST_CROP_MS, nextStreak, plantedAt, ALBUM, TASKS, TASKS_PER_DAY, pickTasks, wantedItems, sellPrice, eventAt,
-  EVENT_SLOT_MS, endlessGoal, XP, PROJECT_STAGES, projectMissing, projectShare, giftable, lookCode, isLook, SHIRT_COUNT,
+  EVENT_SLOT_MS, endlessGoal, XP, PROJECT_BY_ID, PROJECTS, nextProject, orderPay, recipeCost, HARBOR_ORDER_BONUS, MILL_WHEAT_SAVE, stackLimit, MAX_STACK, projectMissing, projectShare, giftable, lookCode, isLook, SHIRT_COUNT,
   HAT_COUNT, DECO_BUILDS, TILES, watered, thirsty, WATER_SAVE, SEASONS, SEASON_CROP, seasonAt, seasonEnds, isNight, DAY_MS,
   flowersNear, hiveStart, HIVE_FLOWER_SAVE, HIVE_FLOWERS, BADGES, BADGE_BY_ID, TIER_REWARD, badgeCount, badgeTier, badgeTotal,
   countWeek, weekValue,
@@ -273,14 +273,25 @@ test("album pages hold distinct items; endless goals grow", () => {
   assert.ok((b.reward.coins ?? 0) > (a.reward.coins ?? 0) && (b.reward.gold ?? 0) >= 1);
 });
 
-test("the lighthouse: what is missing, how far it is, and done after the last stage", () => {
-  const p = { stage: 0, have: { wood: 30 } as Record<string, number> };
-  const need = PROJECT_STAGES[0].need;
+test("world projects: what is missing, how far it is, done after the last stage, then the next one", () => {
+  const p = { id: "lighthouse" as const, stage: 0, have: { wood: 30 } as Record<string, number> };
+  const stages = PROJECT_BY_ID.lighthouse.stages, need = stages[0].need;
   assert.equal(projectMissing(p).wood, need.wood! - 30);
   assert.ok(projectShare(p) > 0 && projectShare(p) < 1);
-  assert.deepEqual(projectMissing({ stage: PROJECT_STAGES.length, have: {} }), {});
-  assert.equal(projectShare({ stage: PROJECT_STAGES.length, have: {} }), 1);
+  assert.deepEqual(projectMissing({ id: "lighthouse", stage: stages.length, have: {} }), {});
+  assert.equal(projectShare({ id: "lighthouse", stage: stages.length, have: {} }), 1);
   assert.equal(projectShare(null), 0);
+  // one after another; what the finished ones do
+  assert.equal(nextProject([])?.id, "lighthouse");
+  assert.equal(nextProject([{ id: "lighthouse", site: 1 }])?.id, "windmill");
+  assert.equal(nextProject(PROJECTS.map((x, k) => ({ id: x.id, site: k }))), null);
+  assert.equal(orderPay(40, []), 40);
+  assert.equal(orderPay(40, [{ id: "harbor", site: 1 }]), 40 * (1 + HARBOR_ORDER_BONUS));
+  assert.deepEqual(recipeCost("bread", RECIPES.bread.cost, undefined), RECIPES.bread.cost);
+  assert.equal(recipeCost("bread", RECIPES.bread.cost, [{ id: "windmill", site: 1 }]).wheat, RECIPES.bread.cost.wheat! - MILL_WHEAT_SAVE);
+  assert.deepEqual(recipeCost("cheese", RECIPES.cheese.cost, [{ id: "windmill", site: 1 }]), RECIPES.cheese.cost);
+  assert.equal(stackLimit("wood"), MAX_STACK);
+  assert.ok(stackLimit("coins") > 100 * MAX_STACK);
   assert.ok(giftable("wood") && giftable("coins") && !giftable("tractor") && !giftable("plane"));
 });
 

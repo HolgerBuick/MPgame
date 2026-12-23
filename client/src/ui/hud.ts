@@ -3,7 +3,7 @@
 import {
   ITEMS, ITEM_IDS, TILE, EMOTES, capacityOf, loadOf, isRaining, levelOf, type Inventory, type Notice,
 } from "@mpgame/shared";
-import { t, tileName } from "../i18n";
+import { lang, t, tileName } from "../i18n";
 import { currentSeason, darkness, dayTime } from "../daytime";
 import { play as sound } from "../sfx";
 import { $, el, show, toast } from "./dom";
@@ -62,15 +62,18 @@ export function renderChips(instant = false) {
 /** The numbers in the top bar count up (or down) to their new value, and pop when they grow. */
 export const shown: Record<string, number> = {};
 export const counting: Record<string, number> = {};
+/** A count short enough for the top bar on a phone: 9999, 12k, 1.2M. */
+export const shortCount = (n: number) =>
+  n >= 1e6 ? `${(Math.floor(n / 1e5) / 10).toLocaleString(lang)}M` : n >= 1e4 ? `${Math.floor(n / 1000)}k` : String(n);
 export function countTo(id: string, icon: string, value: number, instant: boolean) {
   const from = shown[id] ?? value;
   shown[id] = value;
   cancelAnimationFrame(counting[id]);
-  if (instant || from === value) { $(id).textContent = `${icon} ${value}`; return; }
+  if (instant || from === value) { $(id).textContent = `${icon} ${shortCount(value)}`; return; }
   const start = performance.now(), dur = Math.min(900, 250 + Math.abs(value - from) * 20);
   const stepFn = (now: number) => {
     const k = Math.min(1, (now - start) / dur), v = Math.round(from + (value - from) * (1 - Math.pow(1 - k, 3)));
-    $(id).textContent = `${icon} ${v}`;
+    $(id).textContent = `${icon} ${shortCount(v)}`;
     if (k < 1) counting[id] = requestAnimationFrame(stepFn);
   };
   counting[id] = requestAnimationFrame(stepFn);

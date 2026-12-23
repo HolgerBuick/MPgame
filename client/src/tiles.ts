@@ -38,7 +38,7 @@ const F = {
   bridge: take(2), // planks running north-south, east-west
   flak: take(1),
   kitchen: take(1),
-  lighthouse: take(1), // the building site; the tower itself is drawn over it by stage (game.ts)
+  landmark: take(1), // the building site; the building itself is drawn over it by stage (landmarks.ts)
   flowers: take(4), // colours: red, yellow, blue, pink (from the tile's position)
   bench: take(1),
   lantern: take(1),
@@ -108,7 +108,7 @@ export function objectFrame(tiles: ArrayLike<number>, x: number, y: number): num
     case TILE.MARKET: return F.market;
     case TILE.FLAK: return F.flak;
     case TILE.KITCHEN: return F.kitchen;
-    case TILE.LIGHTHOUSE: return F.lighthouse;
+    case TILE.LANDMARK: return F.landmark;
     case TILE.FLOWERS: return F.flowers + Math.floor(tileHash(x + 7, y + 3) * 4);
     case TILE.BENCH: return F.bench;
     case TILE.LANTERN: return F.lantern;
@@ -428,7 +428,7 @@ function drawObject(g: G, f: number, x: number, y: number, s: number) {
       g.fillStyle(0x3a2410).fillEllipse(x + 16, y + 22, 6, 4); // the doorway
       break;
     }
-    case F.lighthouse: // a round stone foundation with stakes and a rope: here something big is being built
+    case F.landmark: // a round stone foundation with stakes and a rope: here something big is being built
       shadow(g, x + 17, y + 26, 30, 10);
       g.fillStyle(0x8f8f8f).fillEllipse(x + 16, y + 22, 28, 14);
       g.fillStyle(0xb5b5b5).fillEllipse(x + 16, y + 20, 24, 11);
@@ -518,7 +518,7 @@ function drawWhole(g: G, id: number, x: number, y: number, s: number) {
     [TILE.TREE]: F.tree, [TILE.STONE]: F.stone, [TILE.ORE]: F.ore, [TILE.GOLD]: F.gold, [TILE.FENCE]: F.fence + 10,
     [TILE.WALL]: F.wall + 10, [TILE.GATE]: F.gate, [TILE.SCARECROW]: F.scarecrow, [TILE.STORE]: F.store,
     [TILE.MARKET]: F.market, [TILE.FLAK]: F.flak, [TILE.BRIDGE]: F.bridge, [TILE.KITCHEN]: F.kitchen,
-    [TILE.LIGHTHOUSE]: F.lighthouse, [TILE.FLOWERS]: F.flowers, [TILE.BENCH]: F.bench, [TILE.LANTERN]: F.lantern,
+    [TILE.LANDMARK]: F.landmark, [TILE.FLOWERS]: F.flowers, [TILE.BENCH]: F.bench, [TILE.LANTERN]: F.lantern,
     [TILE.WELL]: F.well, [TILE.HEDGE]: F.hedge + 10, [TILE.HOUSE1]: F.house, [TILE.HOUSE2]: F.house + 1,
     [TILE.HOUSE3]: F.house + 2, [TILE.HIVE]: F.hive,
   };

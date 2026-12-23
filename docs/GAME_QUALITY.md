@@ -326,4 +326,6 @@ Jede Runde ist ein Prompt groß und für sich spielbar. Am meisten Wirkung für 
 13. ✅ **Runde 13 – Abzeichen und diese Woche:** zwölf Abzeichen in drei Stufen mit Belohnung, eine
     Wochen-Rangliste pro Welt (Erfahrung seit Montag, Bester je Kategorie) (3, 8).
 14. ✅ **Runde 14 – Erinnerungen:** Push-Benachrichtigungen, freiwillig, höchstens eine am Tag (12).
-15. **Laufend:** Feinschliff (16).
+15. ✅ **Runde 15 – Weiterbauen:** nach dem Leuchtturm eine Windmühle und ein Hafen, fertige Bauwerke helfen allen
+    für immer (mehr Fische nachts, billigeres Brot, mehr für Aufträge) (8); Münzen nicht mehr bei 9999 abgeschnitten (16).
+16. **Laufend:** Feinschliff (16).

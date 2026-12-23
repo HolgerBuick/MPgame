@@ -1,6 +1,6 @@
 // The action bar (what can be done on the tapped tile, or with my vehicle/storehouse/animal/kitchen) and repeat mode.
 import {
-  CROPS, ITEMS, SEASON_CROP, seasonAt, canAfford, loadOf, VEHICLE_ROOM, STORE_SIZE, ANIMALS, RECIPES, RECIPE_IDS, GIFT_REACH, giftable, DECO_BUILDS, hasTool, toolBonus, type ActionOption,
+  CROPS, ITEMS, SEASON_CROP, seasonAt, canAfford, loadOf, VEHICLE_ROOM, STORE_SIZE, ANIMALS, RECIPES, RECIPE_IDS, recipeCost, GIFT_REACH, giftable, DECO_BUILDS, hasTool, toolBonus, type ActionOption,
   type ItemId,
 } from "@mpgame/shared";
 import { type Selection } from "../game";
@@ -149,8 +149,8 @@ export function renderPlaceButtons(sel: Selection) {
     const i = sel.kitchen;
     $("actionsTitle").textContent = `🍳 ${t("cookTitle")}`;
     for (const id of RECIPE_IDS) {
-      const r = RECIPES[id], out = Object.keys(r.gives)[0] as ItemId, ok = canAfford(inv, r.cost);
-      buttons.push(actButton(ITEMS[out].icon, itemName(out), [ok ? list(r.cost) : `<span class="miss">${t("missing")}: ${list(missing(r.cost))}</span>`, `→ ${ITEMS[out].sell} 🪙`], ok, () => game?.cook(i, id)));
+      const r = RECIPES[id], out = Object.keys(r.gives)[0] as ItemId, cost = recipeCost(id, r.cost, game?.built()), ok = canAfford(inv, cost);
+      buttons.push(actButton(ITEMS[out].icon, itemName(out), [ok ? list(cost) : `<span class="miss">${t("missing")}: ${list(missing(cost))}</span>`, `→ ${ITEMS[out].sell} 🪙`], ok, () => game?.cook(i, id)));
     }
     const remove = sel.options.find((o) => o.id === "remove");
     if (remove) buttons.push(actButton("🔨", actionName("remove"), [`${list(remove.gives)} ${t("back")}`], true, () => game?.act(sel.x, sel.y, "remove")));

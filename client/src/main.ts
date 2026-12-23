@@ -1,9 +1,9 @@
 // The page: screens (login, lobby, game), starting and leaving a world, the server's messages, install button.
 // The parts of the playing screen live in ui/ (top bar, action bar, sheets, rewards, admin).
-import { BADGE_BY_ID, ITEMS, PROJECT_STAGES, TASKS, TIER_ICONS, levelOf } from "@mpgame/shared";
+import { BADGE_BY_ID, ITEMS, PROJECT_BY_ID, TASKS, TIER_ICONS, levelOf } from "@mpgame/shared";
 import { ApiError, api } from "./api";
 import { startGame } from "./game";
-import { badgeName, lang, pageName, statText, t, tr } from "./i18n";
+import { badgeName, lang, pageName, projectGood, projectName, statText, t, tr } from "./i18n";
 import { $, el, show, toast, toastAction } from "./ui/dom";
 import {
   account, built, game, inv, setAccount, setArmed, setGame, setGoalPending, setInv, setOrders, setSheet, setStats,
@@ -116,8 +116,8 @@ export function play(code: string) {
       } else if (r.why === "tasks") celebrate({ icon: "🏆", title: t("tasksAll"), sub: t("tasksNone"), gives: r.gives, sound: "levelUp" });
       else if (r.why === "album") celebrate({ icon: "📖", title: t("albumPage"), sub: pageName(r.page ?? ""), gives: r.gives, sound: "gift" });
       else if (r.why === "project") {
-        const done = (r.stage ?? 0) >= PROJECT_STAGES.length;
-        celebrate({ icon: "🗼", title: done ? t("projectDone") : t("projectStageDone", r.stage ?? 1), sub: r.share ? t("projectShare", r.share) : t("projectThanks"), gives: r.gives, sound: "levelUp" });
+        const def = PROJECT_BY_ID[r.project ?? "lighthouse"], name = projectName(def.id), done = (r.stage ?? 0) >= def.stages.length;
+        celebrate({ icon: def.icon, title: done ? t("projectDone", name) : t("projectStageDone", name, r.stage ?? 1), sub: r.share ? t("projectShare", r.share) : t("projectThanks"), gives: r.gives, sound: "levelUp" });
       } else if (r.why === "badge") {
         const got = r.badges ?? [], one = got.length === 1 ? got[0] : null;
         const line = got.map((b) => `${TIER_ICONS[b.tier - 1]} ${BADGE_BY_ID[b.id]?.icon ?? ""} ${badgeName(b.id)}`).join(" · ");
@@ -133,9 +133,14 @@ export function play(code: string) {
     onClose: (reason) => { leave(); void showLobby(reason); },
     onNotice: (n, old) => showNotice(n, old),
     onStorage: (i, items) => { if (i === storeAt) { setStoreItems(items); if (sheet === "store") renderSheet(); renderActions(); } },
-    onOpen: (kind) => {
+    onOpen: (kind, i) => {
+      if (kind === "project") { // a finished building says what it does; the one being built opens its market tab
+        const b = game?.built().find((x) => x.site === i);
+        if (b) return void toast(`${PROJECT_BY_ID[b.id].icon} ${projectName(b.id)}: ${projectGood(b.id)}`, 6000);
+        setMarketTab("project");
+        toast(t("projectAt", projectName(game?.project()?.id ?? "lighthouse")));
+      }
       setSheet(null); // (re)open, also if it was open
-      if (kind === "project") { setMarketTab("project"); toast(t("projectAt")); }
       openSheet("market");
     },
     onGift: (g) => {

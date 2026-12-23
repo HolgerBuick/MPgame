@@ -53,7 +53,7 @@ function of the clock (`isRaining`, `eventAt`, `dayTime`, `seasonAt`).
 | `features/storage.ts` | storehouses, throwing away, spilling into a vehicle when the backpack is full, loading cargo |
 | `features/vehicles.ts` | tractor, trailer, plane: parking, getting in/out, driving, ramming, healing |
 | `features/combat.ts` | rockets and anti-aircraft guns |
-| `features/together.ts` | gifts, `contribute` to the lighthouse (site, stages, rewards), `news` for the ticker |
+| `features/together.ts` | gifts, `contribute` to the world projects (lighthouse → windmill → harbor: site, stages, rewards, `built`), `news` for the ticker, weekly `ranks` |
 | `features/daily.ts` | daily tasks (picked on a new day, counted in `World.add`), the album (in `World.give`) |
 | `util.ts` | small helpers used by several of the above |
 | `worldgen.ts` | generating a new island (seeded) |
@@ -86,6 +86,7 @@ its setters (`setInv(items)`), because an imported variable can't be assigned to
 | `ui/today.ts` | the „📅“ line (daily tasks, the event of the hour) and the album in the menu |
 | `ui/dom.ts`, `ui/format.ts` | DOM helpers and toasts; writing amounts, times and dates |
 | `game.ts` | the Phaser scene: tilemaps, figures, vehicles, animals, input (tap, drag, pinch, swipe), camera, effects; `startGame` returns a `GameHandle` (what `main.ts` may ask/tell the game) and takes `Callbacks` (what the game tells `main.ts`) |
+| `landmarks.ts` | the world projects drawn over their site tile, stage by stage (scaffolds, the lighthouse, the windmill with turning sails, the harbor's pier, crane and boat) and their night lights |
 | `tiles.ts`, `figure.ts`, `animals.ts` | all pictures, drawn in code (no image files) |
 | `ambient.ts`, `daytime.ts` | day/night, rain or snow, clouds, butterflies, fireflies, falling leaves, gulls; `currentSeason` |
 | `minimap.ts` | the "Karte" sheet (with ripe fields and hungry/ready animals) |

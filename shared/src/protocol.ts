@@ -5,7 +5,7 @@ import type { Crop } from "./farming.ts";
 import type { Animal, AnimalKind, RecipeId } from "./animals.ts";
 
 import type { Order } from "./market.ts";
-import type { NewsKind, Project } from "./together.ts";
+import type { Landmark, NewsKind, Project, ProjectId } from "./together.ts";
 import type { BadgeId, RankRow } from "./badges.ts";
 
 /** Progress counters per player, used for the goals (action ids like "chop", "sow:wheat", plus "sell", "buy:<item>"). */
@@ -161,17 +161,20 @@ export type ServerMsg =
     task?: number; page?: string;
     /** why "badge": the steps just reached (1 = bronze … 3 = gold); more than one when old counters catch up */
     badges?: { id: BadgeId; tier: number }[];
-    /** why "project": the stage just finished (1 = the first) and the extra coins for what I brought */
-    stage?: number; share?: number;
+    /** why "project": which building, the stage just finished (1 = the first) and the extra coins for what I brought */
+    project?: ProjectId; stage?: number; share?: number;
     /** why "prize": the tile of the prize crop */
     x?: number; y?: number;
   }
   /** a gift was handed over (for the hearts; the receiver also gets a toast) */
   | { t: "gift"; from: string; to: string; fromName: string; item: ItemId; n: number }
-  /** the world project (sent on joining and whenever someone brings something) */
-  | { t: "project"; project: Project | null }
-  /** a line for the world ticker: who did what (v: a level, item, page or stage, by k) */
-  | { t: "news"; id: string; name: string; k: NewsKind; v?: string | number }
+  /**
+   * the world projects (sent on joining and whenever someone brings something): the one being built (null: the next
+   * one, nextProject(built), has not been started) and the finished buildings
+   */
+  | { t: "project"; project: Project | null; built: Landmark[] }
+  /** a line for the world ticker: who did what (v: a level, item, page or stage, by k; p: the building, for k project…) */
+  | { t: "news"; id: string; name: string; k: NewsKind; v?: string | number; p?: ProjectId }
   /** today's daily gift is waiting (streak: the how-manyth day in a row it will be) */
   | { t: "daily"; streak: number; gives: Inventory }
   /** a player shows an emote */

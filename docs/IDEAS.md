@@ -9,7 +9,8 @@ oder hier ergänzen. Grob sortiert: oben, was viel bringt und wenig kostet.
 - **Benachrichtigungen**: gibt es seit Runde 14 („🔔 Erinnerungen“). Später vielleicht: „Jemand hat dir etwas
   geschenkt“, „Der Leuchtturm ist fertig“ – aber nie mehr als eine am Tag.
 - **Handel zwischen Spielern**: Dinge anbieten und tauschen, ein gemeinsamer Marktplatz pro Welt.
-- **Gemeinsame Weltziele**: z. B. „Baut zusammen eine Brücke zur Felseninsel“ mit Belohnung für alle.
+- **Gemeinsame Weltziele**: gibt es seit Runde 4 und 15 (Leuchtturm, Windmühle, Hafen). Später vielleicht: weitere
+  Bauwerke (Brücke zur Felseninsel, Gewächshaus), wechselnde Wochenziele für die ganze Welt.
 - **Haus und Deko**: ein eigenes Haus, Blumen, Bänke, Laternen, Wege – Belohnung fürs Gestalten.
 - **Jahreszeiten**: Frühling bis Winter mit anderen Pflanzen, Schnee, Festtagen.
 - **Mehr Tiere und Produkte**: Schweine (Trüffel), Pferd zum Reiten. (Bienen mit Honig gibt es seit Runde 12.)

@@ -1,6 +1,6 @@
 import type { WebSocket } from "ws";
 import {
-  AREA_ACTIONS, CROPS, INTEREST_RADIUS, MAX_PLAYERS_PER_WORLD, MAX_STACK, START_ITEMS, HALF, blockedAt, clearLine,
+  AREA_ACTIONS, CROPS, INTEREST_RADIUS, MAX_PLAYERS_PER_WORLD, stackLimit, START_ITEMS, HALF, blockedAt, clearLine,
   TICK_RATE, TILE, WORLD_H, WORLD_W, actionsAt, canAfford, inReach, isBuilt, isSolid, planRoute, smoothPath, steer,
   routeSpeed, speedOf, type Point, type Ride, capacityOf, fits, loadOf, type FailReason, type Notice, type ActionOption, EMOTES, levelOf,
   levelReward, type ClientMsg, type Crop, type CropState, type Inventory, type ItemId, type PlayerState,
@@ -17,7 +17,7 @@ import { cargo, cargoAll, drop, noteRemoved, spill, spillRoom, store, storeAll, 
 import { board, checkVehicles, drive, fly, getOut, heal, leaveTractor, pushAgainst, ram, stepLanding, unhitch, vehicleList } from "./features/vehicles.js";
 import { flak, shoot } from "./features/combat.js";
 import { albumSeen, ensureTasks, taskProgress } from "./features/daily.js";
-import { contribute, gift, news, project, ranks } from "./features/together.js";
+import { contribute, gift, news, ranks, sendProject } from "./features/together.js";
 
 /** For automated tests only: PRIZE_ODDS=1 makes every harvest a prize crop. */
 const PRIZE_ODDS = Number(process.env.PRIZE_ODDS) || PRIZE_CHANCE;
@@ -135,8 +135,8 @@ export class World {
     this.send(ws, { t: "vehicles", list: vehicleList(this) });
     this.send(ws, { t: "orders", list: orders(this) });
     this.send(ws, { t: "animals", list: animals(this) });
-    this.send(ws, { t: "project", project: project(this) });
     const st = this.stats(user.id), c = this.conns.get(user.id)!;
+    sendProject(this, c);
     c.level = levelOf(st).level;
     st.lvlPaid ??= c.level; // level rewards count from now on (no flood for old saves)
     offerDaily(this, c);
@@ -246,7 +246,7 @@ export class World {
   count(c: Conn, item: ItemId) { return this.inventory(c.user.id)[item] ?? 0; }
   give(c: Conn, items: Inventory) {
     const inv = this.inventory(c.user.id);
-    for (const [k, n] of Object.entries(items) as [ItemId, number][]) inv[k] = Math.min(MAX_STACK, (inv[k] ?? 0) + n);
+    for (const [k, n] of Object.entries(items) as [ItemId, number][]) inv[k] = Math.min(stackLimit(k), (inv[k] ?? 0) + n);
     albumSeen(this, c, items);
   }
   take(c: Conn, items: Inventory) {

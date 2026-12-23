@@ -3,7 +3,7 @@
 import {
   CRAFTS, ITEMS, MAX_STACK, TILE, WORLD_H, WORLD_W, canAfford, isItem, type Order, FISH_REST_MS, ORDER_COUNT,
   makeOrder, rollCatch, isRaining, isNight, sellPrice, eventAt, FISH_SWARM_BONUS, BITE_MIN_MS, BITE_MAX_MS, REEL_MS, REEL_SLACK_MS,
-  REEL_BONUS, REEL_BIG, FINE_ROD_BIG,
+  REEL_BONUS, REEL_BIG, FINE_ROD_BIG, LIGHTHOUSE_NIGHT_FISH, hasBuilt, orderPay,
 } from "@mpgame/shared";
 import type { Conn, World } from "../world.js";
 import { isVehicle } from "../util.js";
@@ -63,7 +63,7 @@ export function deliver(w: World, c: Conn, id: unknown) {
   if (!nearMarket(w, c)) return w.fail(c, "farFromMarket");
   if (w.count(c, o.item) < o.n) return w.fail(c, "cantAfford");
   w.take(c, { [o.item]: o.n });
-  w.give(c, { coins: o.reward });
+  w.give(c, { coins: orderPay(o.reward, w.data.built) }); // the harbor pays more
   w.add(c, "order");
   list.splice(k, 1, makeOrder(w.data.nextOrder!++, Math.random, list.map((x) => x.item)));
   w.dirty = true;
@@ -106,9 +106,11 @@ export function stepFishing(w: World, c: Conn) {
 function landCatch(w: World, c: Conn, good: boolean) {
   const { x, y } = c.bite!, now = Date.now();
   c.bite = undefined;
-  const bonus = (isRaining(now) ? 0.2 : 0) + (eventAt(now)?.kind === "fishSwarm" ? FISH_SWARM_BONUS : 0) + (good ? REEL_BONUS : 0);
+  const night = isNight(now), lit = night && hasBuilt(w.data.built, "lighthouse"); // its light draws the fish at night
+  const bonus = (isRaining(now) ? 0.2 : 0) + (eventAt(now)?.kind === "fishSwarm" ? FISH_SWARM_BONUS : 0) + (good ? REEL_BONUS : 0)
+    + (lit ? LIGHTHOUSE_NIGHT_FISH : 0);
   const big = (good ? REEL_BIG : 0) + (w.count(c, "fineRod") > 0 ? FINE_ROD_BIG : 0);
-  const caught = rollCatch(Math.random, bonus, big, isNight(now));
+  const caught = rollCatch(Math.random, bonus, big, night);
   if (good) w.add(c, "reel");
   if (caught) {
     w.give(c, caught);

@@ -153,13 +153,17 @@ Everything is done by tapping, there is no tool to pick:
   localStorage); silent while muted or in the background.
 - **Together 🎁🗼** (`shared/src/together.ts`, server `server/src/features/together.ts`): tap another player's figure
   to **give** them 10 coins or one thing at a time (within `GIFT_REACH` = 3 tiles; vehicles can't be given; hearts fly
-  over). The **lighthouse** is the world project (`PROJECT_STAGES`, saved as `project` in the world): the first thing
-  brought at the market (tab „🗼“) picks its site, the nearest point of the shore near the market (tile
-  `LIGHTHOUSE`, owned by nobody); each full stage pays every member `reward` plus `perItem` coins per piece they
-  brought (away players find it in their backpack). The tower grows per stage (drawn in `game.ts`, `drawTower`), and
-  the finished one turns a beam at night. The **world ticker** (`news` messages, `client/src/ui/ticker.ts`) tells
-  about the others: level 3+, a vehicle, a tropical fish, gold by luck, a full album page, all daily tasks, gifts, the
-  lighthouse, a gold badge.
+  over). The **world projects** (`PROJECTS`) are built one after another: 🗼 lighthouse, 🌬️ windmill, ⚓ harbor. The one
+  being built is saved as `project` in the world, the finished ones as `built` (`Landmark`s). The first thing brought
+  at the market (tab „Bauwerk“) picks the site near the market (`pickSite`: the lighthouse on a point of the shore,
+  the windmill on open land, the harbor at a shore with open water below for its pier; tile `LANDMARK`, owned by
+  nobody); each full stage pays every member `reward` plus `perItem` coins per piece they brought (away players find
+  it in their backpack). The buildings grow per stage (`client/src/landmarks.ts`). A finished one helps everybody for
+  good: the lighthouse turns a beam at night and fish bite more at night (`LIGHTHOUSE_NIGHT_FISH`), the windmill turns
+  its sails and bread takes less wheat (`recipeCost`), the harbor gets a boat and orders pay more (`orderPay`). Tapping
+  a finished building says what it does. The **world ticker** (`news` messages, `client/src/ui/ticker.ts`) tells
+  about the others: level 3+, a vehicle, a tropical fish, gold by luck, a full album page, all daily tasks, gifts, a
+  building's stage, a gold badge.
 - **Bees 🐝** (`TILE.HIVE`, `BUILDS.hive`: 6 wood + 1 iron): a beehive carries a `honey` crop (`CROPS.honey`,
   `hive: true`) that is never sown or watered. Collecting it (the usual `harvest`, so „✨ Ready“, the tractor and prize
   crops work) gives 2 🍯 and starts the honey again (`crop: "honey"` in the option). Every flower bed or sunflower
@@ -195,7 +199,7 @@ Everything is done by tapping, there is no tool to pick:
   always have a way from the start to the water (`shorePath` in `server/src/worldgen.ts`).
 - **Look 👕:** shirt and hat colour from the ☰ menu (`look` message → stats key `look`, `lookCode`); sent with each
   player in `state`, drawn by `figureTexture(scene, id, look)` (`client/src/figure.ts`).
-- **Clarity:** the market has tabs (sell with orders · buy · animals · vehicles · lighthouse), the help in ☰ folds out by topic,
+- **Clarity:** the market has tabs (sell with orders · buy · animals · vehicles · building), the help in ☰ folds out by topic,
   and up to three short messages stack above the bottom bar.
 - **Sell everything 💰:** one button in the market sells all produce and food at once.
 - **Map 🗺 and emotes:** the "Karte" button shows the whole world (`client/src/minimap.ts`) with players, markets,

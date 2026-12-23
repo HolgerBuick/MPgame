@@ -2,12 +2,12 @@
 import {
   CRAFTS, ITEMS, ITEM_IDS, PLANE_CARGO, TRAILER_SIZE, WORLD_H, WORLD_W, canAfford, capacityOf, loadOf, takesRoom,
   VEHICLES, STORE_SIZE, ANIMALS, ANIMAL_KINDS, levelOf, sellPrice, wantedItems, type Inventory, type ItemId,
-  PROJECT_STAGES, projectMissing, projectShare, SHIRT_COUNT, lookCode, TOOLS,
+  PROJECT_BY_ID, nextProject, orderPay, projectMissing, projectShare, SHIRT_COUNT, lookCode, TOOLS,
   type VehicleKind,
 } from "@mpgame/shared";
 import { albumParts, badgeParts, rankParts } from "./today";
 import { needsHomeScreen, pushOn, pushSupported, setPush } from "./remind";
-import { animalName, itemName, lang, stageName, t } from "../i18n";
+import { animalName, itemName, lang, projectGood, projectName, stageName, t } from "../i18n";
 import { drawMap } from "../minimap";
 import { HATS, SHIRTS, shirtOf } from "../figure";
 import { isMuted, setMuted } from "../sfx";
@@ -150,10 +150,13 @@ export function renderSheet() {
     const deliverable = orders.filter((o) => have(o.item) >= o.n).length;
     const sellCount = ITEM_IDS.filter((k) => ITEMS[k].sell && takesRoom(k) && have(k) > 0).length;
     const tabs = el("div", "mtabs");
-    const proj = game?.project() ?? null, need = projectMissing(proj);
+    // the world project: the one being built, or the next one (not started yet), or null when all are done
+    const built = game?.built() ?? [], proj = game?.project() ?? null;
+    const pdef = proj ? PROJECT_BY_ID[proj.id] : nextProject(built);
+    const need = projectMissing(proj ?? (pdef && { id: pdef.id, stage: 0, have: {} }));
     const canBring = (Object.keys(need) as ItemId[]).some((k) => have(k) > 0);
     for (const [id, icon, label, badge] of [["sell", "🪙", t("tabSell"), deliverable ? "📜" : sellCount ? String(sellCount) : ""], ["buy", "🌱", t("tabBuy"), ""],
-      ["animals", "🐾", t("tabAnimals"), ""], ["vehicles", "🚜", t("tabVehicles"), ""], ["project", "🗼", t("tabProject"), canBring ? "!" : ""]] as const) {
+      ["animals", "🐾", t("tabAnimals"), ""], ["vehicles", "🚜", t("tabVehicles"), ""], ["project", pdef?.icon ?? "🏛️", t("tabProject"), canBring ? "!" : ""]] as const) {
       const b = el("button", marketTab === id ? "on" : "", `${icon}<small>${label}</small>${badge ? `<i>${badge}</i>` : ""}`);
       b.id = `tab-${id}`;
       b.onclick = () => { setMarketTab(id); renderSheet(); };
@@ -164,7 +167,7 @@ export function renderSheet() {
     if (marketTab === "sell" && orders.length) {
       parts.push(el("h4", "", `📜 ${t("orders")}`), el("p", "", t("ordersHint")));
       for (const o of orders) {
-        const row = itemLine(o.item, t("orderLine", o.reward, have(o.item), o.n), [btn(t("deliver"), () => game?.deliver(o.id), !here || have(o.item) < o.n, "deliver")], o.n);
+        const row = itemLine(o.item, t("orderLine", orderPay(o.reward, game?.built()), have(o.item), o.n), [btn(t("deliver"), () => game?.deliver(o.id), !here || have(o.item) < o.n, "deliver")], o.n);
         row.classList.add("order");
         parts.push(row);
       }
@@ -214,21 +217,26 @@ export function renderSheet() {
       parts.push(row);
     }
     }
-    // the lighthouse everybody builds: what the current stage still needs, and a button to bring it
+    // the building everybody builds: what the current stage still needs, and a button to bring it; what is built
     if (marketTab === "project") {
-      const stage = proj?.stage ?? 0, def = PROJECT_STAGES[stage];
-      parts.push(el("h4", "", t("projectTitle")));
-      if (!def) parts.push(el("p", "", t("projectDone")));
+      const stage = proj?.stage ?? 0, def = pdef?.stages[stage];
+      if (!pdef || !def) parts.push(el("h4", "", t("projectsTitle")), el("p", "", t("projectsAllDone")));
       else {
-        parts.push(el("p", "", t("projectHint")));
+        parts.push(el("h4", "", `${pdef.icon} ${t("projectTitle", projectName(pdef.id))}`), el("p", "", t("projectHint")));
+        parts.push(el("p", "projGood", `✨ ${t("projectGood", projectGood(pdef.id))}`));
         const share = Math.round(projectShare(proj) * 100);
-        const bar = el("div", "projBar", `<b style="width:${share}%"></b><span>${t("projectStage", stage + 1, PROJECT_STAGES.length, stageName(stage))} · ${share} %</span>`);
+        const bar = el("div", "projBar", `<b style="width:${share}%"></b><span>${t("projectStage", stage + 1, pdef.stages.length, stageName(pdef.id, stage))} · ${share} %</span>`);
         bar.id = "projBar";
         parts.push(bar, el("p", "", t("stageRewardLine", list(def.reward), def.perItem)));
         for (const [k, n] of Object.entries(def.need) as [ItemId, number][]) {
           const got = Math.min(n, proj?.have[k] ?? 0), left = n - got, bring = Math.min(left, have(k));
           parts.push(itemLine(k, `${got} / ${n}`, left ? [btn(t("bringAll", bring), () => game?.contribute(k, bring), !here || bring <= 0, "bring")] : [btn("✓", () => {}, true)], n));
         }
+      }
+      // what already stands, and what it does for everybody
+      if (built.length) {
+        parts.push(el("h4", "", t("projectsBuilt")));
+        for (const b of built) parts.push(el("p", "projGood", `${PROJECT_BY_ID[b.id].icon} <b>${projectName(b.id)}</b> – ${projectGood(b.id)}`));
       }
     }
     // vehicles: buy with coins, or build them in the workshop from materials; sell them back

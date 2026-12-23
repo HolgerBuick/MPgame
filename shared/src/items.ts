@@ -121,6 +121,10 @@ export const DRIVE_UNDER = new Set(["till", "build:path", "build:floor"]);
 
 export type Inventory = Partial<Record<ItemId, number>>;
 export const MAX_STACK = 9999;
+/** Coins pile up much higher than things (a plane alone sells for 750). */
+export const MAX_COINS = 9_999_999;
+/** The most one can have of an item. */
+export const stackLimit = (item: ItemId) => (ITEMS[item].kind === "money" ? MAX_COINS : MAX_STACK);
 export const START_ITEMS: Inventory = { seeds: 3, coins: 10 };
 
 export function canAfford(inv: Inventory, cost: Inventory): boolean {

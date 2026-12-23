@@ -1,7 +1,8 @@
 // Playing together (protocol, then a look in the browser): gifts between players, the world ticker, and the
-// lighthouse everybody builds at the market.
+// buildings everybody builds at the market (the lighthouse, then the windmill, then the harbor).
 import { sleep, ok, start, stop, api, join, send, go, setup, editSave, dayNow, W, OUT, chromium, enterGame, closeCards } from "./lib.mjs";
-import { PROJECT_STAGES } from "../../shared/src/index.ts";
+import { PROJECT_BY_ID } from "../../shared/src/index.ts";
+const PROJECT_STAGES = PROJECT_BY_ID.lighthouse.stages;
 setup("together");
 await start();
 const na = "Anna" + (Date.now() % 1000), nb = "Ben" + (Date.now() % 1000);
@@ -29,7 +30,7 @@ editSave(w.id, (save) => prep(save, () => {
 }));
 await start();
 a = await join(ta, w.code); b = await join(tb, w.code);
-ok("no project yet", a.project === null);
+ok("no project yet", a.project === null && a.built?.length === 0);
 
 // a gift: three pieces of wood from Anna to Ben
 send(a, { t: "gift", to: idb, item: "wood", n: 3 }); await sleep(500);
@@ -52,7 +53,7 @@ const ra = a.rewards.find((r) => r.why === "project"), rb = b.rewards.find((r) =
 const st0 = PROJECT_STAGES[0];
 ok("stage 1 done: everybody is paid " + JSON.stringify([ra, rb]), ra?.stage === 1 && rb?.stage === 1 && rb.gives.coins === st0.reward.coins);
 ok(`the helper gets a share: +${a.inv.coins - coinsA}`, ra.share === 100 * st0.perItem && a.inv.coins - coinsA === st0.reward.coins + 100 * st0.perItem && b.inv.coins - coinsB === st0.reward.coins);
-ok("ticker news about the stage", b.news?.some((n) => n.k === "project" && n.v === 1));
+ok("ticker news about the stage", b.news?.some((n) => n.k === "project" && n.v === 1 && n.p === "lighthouse"));
 send(a, { t: "contribute", item: "stone", n: 150 }); await sleep(400);
 ok("only what the stage needs: " + JSON.stringify(a.project), a.project.stage === 1 && a.project.have.stone === 80 && a.inv.stone === 80);
 
@@ -102,7 +103,8 @@ await p.screenshot({ path: OUT + "/t-ticker.png" });
 await p.click("#actionsClose").catch(() => {}); await sleep(300);
 // tap the lighthouse: the market opens at its tab
 await tap(36.5, 44.5); await sleep(700);
-ok("lighthouse tab: " + (await p.textContent("#projBar"))?.trim(), await p.isVisible("#projBar") && /Stufe 2 von 3/.test(await p.textContent("#projBar")));
+ok("lighthouse tab: " + (await p.textContent("#projBar"))?.trim(), await p.isVisible("#projBar") && /Stufe 2 von 3/.test(await p.textContent("#projBar"))
+  && (await p.textContent("#sheetBody")).includes("Leuchtturm"));
 await p.screenshot({ path: OUT + "/t-project.png" });
 await p.click("#sheetBody button.bring"); await sleep(600); // the iron (the stone is complete)
 ok("iron brought from the browser finishes stage 2: " + JSON.stringify(b.project), b.project?.stage === 2 && b.rewards.some((r) => r.why === "project" && r.stage === 2));
@@ -112,14 +114,79 @@ b.ws.close(); await sleep(300);
 ok("no errors in the page" + (errs.length ? ": " + errs.join(" | ") : ""), errs.length === 0);
 await br.close(); await stop();
 
-// the finished lighthouse at night: its beam turns
-editSave(w.id, (save) => { save.project.stage = PROJECT_STAGES.length; save.project.have = {}; save.positions[ida] = { x: 34.5, y: 48.5 }; });
+// A save from before there were several buildings (version 2), with the lighthouse finished: it becomes a landmark,
+// and the windmill is next.
+editSave(w.id, (save) => {
+  save.version = 2; delete save.project.id;
+  save.project.stage = PROJECT_STAGES.length; save.project.have = {}; save.project.by = {};
+  save.positions[ida] = { x: 33.5, y: 47.5 };
+  save.inventories[ida] = { coins: 100, wood: 300, stone: 200, iron: 60, wool: 10, wheat: 80, egg: 10, honey: 6 };
+});
+await start();
+a = await join(ta, w.code);
+ok("old save: the lighthouse stands, nothing is being built: " + JSON.stringify([a.project, a.built]),
+  a.project === null && a.built?.length === 1 && a.built[0].id === "lighthouse" && a.built[0].site === site && a.tiles[site] === 19);
+send(a, { t: "contribute", item: "wood", n: 80 }); await sleep(500);
+const mill = a.project?.site ?? -1;
+ok(`the windmill starts on open land at ${mill % W},${Math.floor(mill / W)}`, a.project?.id === "windmill" && mill !== site && a.tiles[mill] === 19
+  && Math.hypot(mill % W - site % W, Math.floor(mill / W) - Math.floor(site / W)) >= 4);
+for (const [item, n] of [["stone", 60], ["wood", 60], ["iron", 15], ["wool", 6], ["wheat", 60], ["egg", 10], ["honey", 6]]) {
+  send(a, { t: "contribute", item, n }); await sleep(250);
+}
+await sleep(300);
+ok("the windmill is finished: " + JSON.stringify(a.built), a.project === null && a.built.length === 2 && a.built[1].id === "windmill"
+  && a.rewards.some((r) => r.why === "project" && r.project === "windmill" && r.stage === 3) && a.news?.length >= 0);
+send(a, { t: "contribute", item: "wood", n: 50 }); await sleep(500);
+ok("then the harbor: " + JSON.stringify(a.project), a.project?.id === "harbor" && a.project.have.wood === 50 && a.tiles[a.project.site] === 19);
+// the harbor finished (edited in): orders pay more
+a.ws.close(); await sleep(300); await stop();
+let order;
+editSave(w.id, (save) => {
+  save.built.push({ id: "harbor", site: save.project.site }); delete save.project;
+  order = save.orders[0];
+  save.inventories[ida][order.item] = order.n;
+});
+await start();
+a = await join(ta, w.code);
+const coins0 = a.inv.coins;
+send(a, { t: "deliver", id: order.id }); await sleep(500);
+ok(`the harbor pays more for an order: ${order.reward} → +${a.inv.coins - coins0}`, a.inv.coins - coins0 === Math.round(order.reward * 1.25));
+a.ws.close(); await sleep(300); await stop();
+
+// the finished buildings in the browser, at night: the lighthouse beam turns, the windmill's sails too
+editSave(w.id, (save) => { save.positions[ida] = { x: 34.5, y: 46.5 }; });
 await start();
 const br2 = await browserType.launch();
 const p2 = await (await br2.newContext({ viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true, locale: "de-DE", deviceScaleFactor: 2 })).newPage();
+const errs2 = []; p2.on("pageerror", (e) => errs2.push(e.message));
 await enterGame(p2, na, "1234", { zoom: "1" });
 await closeCards(p2);
+await p2.screenshot({ path: OUT + "/t-buildings.png" });
 await p2.evaluate(() => { window.__dayTime = 0.02; }); await sleep(1500);
 await p2.screenshot({ path: OUT + "/t-night.png" });
-ok("night shot taken", true);
+// the market's building tab: everything is built, and what each building does
+await p2.click("#marketBtn"); await sleep(500);
+await p2.click("#tab-project"); await sleep(400);
+const body = (await p2.textContent("#sheetBody").catch(() => "")) ?? "";
+ok("all built: " + body.slice(0, 160), body.includes("alles gebaut") && body.includes("Windmühle") && body.includes("25 %"));
+await p2.screenshot({ path: OUT + "/t-built.png" });
+// the harbor: a pier out over the water, a crane, a boat, and a lamp at night
 await br2.close(); await stop();
+let harbor = -1;
+editSave(w.id, (save) => { harbor = save.built[2].site; save.positions[ida] = { x: harbor % W + 0.5, y: Math.floor(harbor / W) - 0.5 }; });
+await start();
+const br3 = await browserType.launch();
+const p3 = await (await br3.newContext({ viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true, locale: "de-DE", deviceScaleFactor: 2 })).newPage();
+p3.on("pageerror", (e) => errs2.push(e.message));
+await enterGame(p3, na, "1234", { zoom: "1.5" });
+await closeCards(p3);
+await p3.screenshot({ path: OUT + "/t-harbor.png" });
+// a tap on a finished building says what it does
+const hs = await p3.evaluate(([x, y]) => window.__toScreen(x, y), [(harbor % W + 0.5) * 32, (Math.floor(harbor / W) + 0.5) * 32]);
+await p3.touchscreen.tap(hs.x, hs.y); await sleep(600);
+const toastText = await p3.textContent("#toasts");
+ok("tapping the harbor: " + toastText, toastText.includes("Hafen") && toastText.includes("25 %"));
+await p3.evaluate(() => { window.__dayTime = 0.02; }); await sleep(1200);
+await p3.screenshot({ path: OUT + "/t-harbor-night.png" });
+ok("no errors in the page" + (errs2.length ? ": " + errs2.join(" | ") : ""), errs2.length === 0);
+await br3.close(); await stop();

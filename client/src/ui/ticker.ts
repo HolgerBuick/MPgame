@@ -1,6 +1,6 @@
 // The world ticker: a short line under the top bar about what the others just did ("Ben reached level 5"), so one
 // notices them. Lines wait their turn; each stays a few seconds. My own deeds get a card or a toast instead.
-import type { NewsKind } from "@mpgame/shared";
+import type { NewsKind, ProjectId } from "@mpgame/shared";
 import { newsText } from "../i18n";
 import { $ } from "./dom";
 
@@ -31,7 +31,7 @@ function next() {
 }
 
 /** A news message from the server: shown unless it is about me (id "" = about everybody). */
-export function news(me: string | undefined, n: { id: string; name: string; k: NewsKind; v?: string | number }) {
+export function news(me: string | undefined, n: { id: string; name: string; k: NewsKind; v?: string | number; p?: ProjectId }) {
   if (n.id && n.id === me) return;
-  tick(newsText(n.k, n.name, n.v));
+  tick(newsText(n.k, n.name, n.v, n.p));
 }

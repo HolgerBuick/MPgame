@@ -1,8 +1,9 @@
-// Playing together: gifts, the world ticker, and the world project (a lighthouse everyone builds).
+// Playing together: gifts, the world ticker, the weekly ranks, and the world projects (buildings everyone builds).
 // Functions of a running World (server/src/world.ts), split out by topic; `w` is the world.
 import {
-  GIFT_MAX, GIFT_REACH, HOME, ITEMS, capacityOf, fits, MAX_STACK, PROJECT_STAGES, TILE, WORLD_H, WORLD_W, giftable, isItem, isSolid,
-  projectMissing, type Inventory, type ItemId, type NewsKind, type Project, type RankRow, WEEK_STATS, badgeTotal, levelOf,
+  GIFT_MAX, GIFT_REACH, HOME, ITEMS, capacityOf, fits, MAX_STACK, stackLimit, PROJECT_BY_ID, TILE, WORLD_H, WORLD_W, giftable, isItem, isSolid,
+  projectMissing, nextProject, type Inventory, type ItemId, type Landmark, type NewsKind, type Project, type ProjectDef, type RankRow,
+  WEEK_STATS, badgeTotal, levelOf,
   seasonEnds, weekValue,
 } from "@mpgame/shared";
 import type { Conn, World } from "../world.js";
@@ -44,16 +45,22 @@ export function ranks(w: World, c: Conn) {
   w.send(c.ws, { t: "ranks", list, ends: seasonEnds(now) });
 }
 
-/** The world project as the clients see it (null: nobody has brought anything yet). */
-export function project(w: World): Project | null {
-  return w.data.project ?? null;
+/** The finished buildings of this world. */
+export const built = (w: World): Landmark[] => w.data.built ?? [];
+
+/** The world projects as the clients see them. */
+export function sendProject(w: World, c?: Conn) {
+  const m = { t: "project" as const, project: w.data.project ?? null, built: built(w) };
+  if (c) w.send(c.ws, m); else w.broadcast(m);
 }
 
 /**
- * Where the lighthouse goes: a free shore tile (sand or grass with water on two sides) close to the market nearest
- * the start, so everybody passes it. Falls back to any free land tile near the market.
+ * Where a building goes, close to the market nearest the start (so everybody passes it) and not next to another
+ * building: the lighthouse on a point of the shore (water on two sides), the windmill on open land (no water next to
+ * it), the harbor on the shore with open water below it (the pier is drawn out over it). Always with land behind it,
+ * so it walls nobody in. Falls back to any free land tile near the market.
  */
-function pickSite(w: World): number {
+function pickSite(w: World, place: ProjectDef["place"]): number {
   const t = w.data.tiles;
   let mx = HOME.x, my = HOME.y, best = Infinity;
   t.forEach((tile, i) => {
@@ -63,15 +70,18 @@ function pickSite(w: World): number {
   });
   const at = (x: number, y: number) => (x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H ? TILE.WATER : t[y * WORLD_W + x]);
   const free = (i: number) => (t[i] === TILE.SAND || t[i] === TILE.GRASS) && !w.data.crops[i] && !w.data.builtBy[i];
+  const others = built(w).map((b) => ({ x: b.site % WORLD_W, y: Math.floor(b.site / WORLD_W) }));
   let site = -1, siteD = Infinity, any = -1, anyD = Infinity;
   for (let y = 0; y < WORLD_H; y++) for (let x = 0; x < WORLD_W; x++) {
     const i = y * WORLD_W + x;
-    if (!free(i)) continue;
+    if (!free(i) || others.some((o) => Math.hypot(o.x - x, o.y - y) < 4)) continue;
     const d = Math.hypot(x - mx, y - my);
-    const wet = [at(x, y - 1), at(x + 1, y), at(x, y + 1), at(x - 1, y)].filter((n) => n === TILE.WATER).length;
-    // on a point of the shore (water on two sides), with land behind it, so it walls nobody in
-    const land = [at(x, y - 1), at(x + 1, y), at(x, y + 1), at(x - 1, y)].filter((n) => !isSolid(n)).length;
-    if (wet >= 2 && land >= 1 && d < siteD) { site = i; siteD = d; }
+    const around = [at(x, y - 1), at(x + 1, y), at(x, y + 1), at(x - 1, y)];
+    const wet = around.filter((n) => n === TILE.WATER).length, land = around.filter((n) => !isSolid(n)).length;
+    const fits = place === "shore" ? wet >= 2 && land >= 1
+      : place === "pier" ? at(x, y + 1) === TILE.WATER && at(x, y + 2) === TILE.WATER && at(x, y + 3) === TILE.WATER && !isSolid(at(x, y - 1))
+      : wet === 0 && land >= 3 && d >= 3;
+    if (fits && d < siteD) { site = i; siteD = d; }
     if (d >= 3 && d < anyD) { any = i; anyD = d; }
   }
   return site >= 0 ? site : any;
@@ -84,16 +94,18 @@ export function contribute(w: World, c: Conn, item: unknown, n: unknown) {
   if (!(count >= 1 && count <= MAX_STACK)) return;
   if (c.flying) return w.fail(c, "flying");
   if (!nearMarket(w, c)) return w.fail(c, "farFromMarket");
-  const p = w.data.project ?? { site: -1, stage: 0, have: {}, by: {} };
+  const def = w.data.project ? PROJECT_BY_ID[w.data.project.id] : nextProject(built(w));
+  if (!def) return sendProject(w, c); // everything is built
+  const p: Project = w.data.project ?? { id: def.id, site: -1, stage: 0, have: {}, by: {} };
   const left = projectMissing(p)[item] ?? 0;
-  if (!left) return w.send(c.ws, { t: "project", project: project(w) }); // not needed (any more)
+  if (!left) return sendProject(w, c); // not needed (any more)
   const give = Math.min(left, count, w.count(c, item));
   if (give <= 0) return w.fail(c, "cantAfford");
   if (!w.data.project) {
-    const site = pickSite(w);
+    const site = pickSite(w, def.place);
     if (site < 0) return;
     w.data.project = { ...p, site };
-    w.setTile(site, TILE.LIGHTHOUSE); // the building site appears
+    w.setTile(site, TILE.LANDMARK); // the building site appears
   }
   const pr = w.data.project;
   w.take(c, { [item]: give });
@@ -103,30 +115,35 @@ export function contribute(w: World, c: Conn, item: unknown, n: unknown) {
   w.dirty = true;
   if (!Object.keys(projectMissing(pr)).length) finishStage(w, pr);
   w.sendInv(c);
-  w.broadcast({ t: "project", project: pr });
+  sendProject(w);
 }
 
 /** A stage is full: everybody of the world gets the reward, the helpers a share for what they brought. */
 function finishStage(w: World, pr: Project) {
-  const stage = PROJECT_STAGES[pr.stage];
+  const def = PROJECT_BY_ID[pr.id], stage = def.stages[pr.stage];
   for (const id of w.data.members) {
     const share = (pr.by[id] ?? 0) * stage.perItem;
     const gives: Inventory = { ...stage.reward };
     if (share) gives.coins = (gives.coins ?? 0) + share;
     const o = w.conns.get(id);
     if (o) {
-      w.send(o.ws, { t: "reward", why: "project", stage: pr.stage + 1, share, gives: grant(w, o, gives) });
+      w.send(o.ws, { t: "reward", why: "project", project: pr.id, stage: pr.stage + 1, share, gives: grant(w, o, gives) });
       w.sendInv(o);
     } else { // away: it waits in their backpack (what does not fit comes as coins, like grant)
       const inv = (w.data.inventories[id] ??= {});
       for (const [k, v] of Object.entries(gives) as [ItemId, number][]) {
         const [key, add] = k === "coins" || fits(inv, { [k]: v }, {}, capacityOf({})) ? [k, v] : ["coins" as ItemId, v * (ITEMS[k].sell ?? 5)];
-        inv[key] = Math.min(MAX_STACK, (inv[key] ?? 0) + add);
+        inv[key] = Math.min(stackLimit(key), (inv[key] ?? 0) + add);
       }
     }
   }
   pr.stage++;
   pr.have = {};
   pr.by = {};
-  w.broadcast({ t: "news", id: "", name: "", k: pr.stage >= PROJECT_STAGES.length ? "projectDone" : "project", v: pr.stage });
+  const done = pr.stage >= def.stages.length;
+  if (done) { // it stands for good; the next project can start
+    (w.data.built ??= []).push({ id: pr.id, site: pr.site });
+    delete w.data.project;
+  }
+  w.broadcast({ t: "news", id: "", name: "", k: done ? "projectDone" : "project", v: pr.stage, p: pr.id });
 }

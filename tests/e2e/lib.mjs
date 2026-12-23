@@ -88,7 +88,7 @@ export async function join(token, code) {
     if (m.t === "gift") (st.gifts ??= []).push(m);
     if (m.t === "bite") (st.bites ??= []).push({ ...m, got: Date.now() });
     if (m.t === "news") (st.news ??= []).push(m);
-    if (m.t === "project") st.project = m.project;
+    if (m.t === "project") { st.project = m.project; st.built = m.built; }
     if (m.t === "ranks") st.ranks = m;
     if (m.t === "removed") st.removed = m;
     if (m.t === "state") st.me = m.players.find((p) => p.id === st.you) ?? st.me;

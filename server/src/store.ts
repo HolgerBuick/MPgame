@@ -2,13 +2,13 @@
 // The WorldStore interface is the seam to swap in PostgreSQL / Firestore / object storage later.
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { Animal, Inventory, Order, Project } from "@mpgame/shared";
+import type { Animal, Inventory, Landmark, Order, Project } from "@mpgame/shared";
 
 /**
  * The save format's version. When a change needs old saves to be converted, raise it and add a step to `migrate`
  * in manager.ts (old saves are converted when the server loads them; a backup from before is in data/backups).
  */
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 export interface SavedWorld {
   /** save format version (missing: from before versions were counted) */
@@ -49,8 +49,10 @@ export interface SavedWorld {
   /** everybody's animals, and the id the next one gets */
   animals?: Animal[];
   nextAnimal?: number;
-  /** the world project everybody builds (missing until someone brings the first thing) */
+  /** the world project being built (missing until someone brings the first thing for the next one) */
   project?: Project;
+  /** the finished world projects (missing: none yet) */
+  built?: Landmark[];
   created: number;
 }
 

@@ -38,7 +38,8 @@ ok(`loaded the plane (${JSON.stringify(plane().cargo)})`, plane().cargo?.stone >
 const rocks2 = near(findAll(a, (t) => t === 2), a.me.x, a.me.y).slice(0, 10);
 for (const r of rocks2) send(a, { t: "goto", x: r.x, y: r.y, action: "mine" });
 await idle(a, 60000);
-send(a, { t: "fly", on: true }); for (let k = 0; k < 80 && !a.me.flying; k++) await sleep(100);
+// (asked again if the walk back to the plane was cut short, e.g. by the end of the last mining walk)
+for (let tries = 0; tries < 3 && !a.me.flying; tries++) { send(a, { t: "fly", on: true }); for (let k = 0; k < 80 && !a.me.flying; k++) await sleep(100); }
 ok(`in the air the plane's load comes with me (${loadOf(a.inv)} > 50)`, a.me.flying && loadOf(a.inv) > 50);
 // fly back: tap the storehouse -> land next to it
 send(a, { t: "goto", x: 36, y: 52, action: null });
