@@ -74,7 +74,9 @@ fs.writeFileSync(f, JSON.stringify(save)); await start();
 a = await join(ta, w.code);
 let flak = []; a.ws.on("message", (d) => { const m = JSON.parse(d); if (m.t === "shot") flak.push(m); });
 await go(a, 40, 46);
-send(a, { t: "fly", on: true }); await sleep(13000);
+send(a, { t: "fly", on: true });
+for (let k = 0; k < 150 && !a.me?.flying; k++) await sleep(100); // it rolls first (slower on a busy machine)
+for (let k = 0; k < 140 && flak.length < 2; k++) await sleep(100); // one shot every 4 s
 ok(`flak fired at A ${flak.length}x (${flak.map((s) => s.hit ? "hit" : "miss")}) from ${flak[0]?.x},${flak[0]?.y}`, flak.length >= 2 && flak[0].x === 40.5);
 a.ws.close(); await sleep(300); await stop();
 function loadOf(inv) { return Object.entries(inv).filter(([k]) => !["coins", "tractor", "plane"].includes(k)).reduce((s, [, n]) => s + n, 0); }
