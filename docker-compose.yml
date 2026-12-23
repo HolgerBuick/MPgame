@@ -6,6 +6,7 @@ services:
     restart: unless-stopped
     environment:
       AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET in .env}
+      PUSH_CONTACT: ${PUSH_CONTACT:-}
     volumes:
       - worlds:/data
 

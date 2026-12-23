@@ -80,6 +80,8 @@ export class WorldManager {
     return { ...this.info(w), members: w.members, created: w.created };
   }
   all() { return [...this.worlds.values()]; }
+  /** Is this player in any world right now? */
+  isOnline(userId: string) { for (const w of this.running.values()) if (w.conns.has(userId)) return true; return false; }
 
   /** Deletes a world for good (players in it are sent back to the lobby). */
   async delete(id: string): Promise<boolean> {

@@ -11,13 +11,17 @@ export const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", html
 
 // ---- Toasts ----
 /** Short messages above the bottom bar: a few at once, each fades after a while (the same one isn't repeated). */
+/** At most three toasts: the oldest plain one goes first, one with a button (undo, a question) only last. */
+function trimToasts(box: HTMLElement) {
+  while (box.children.length > 3) (Array.from(box.children).find((c) => !c.classList.contains("act")) ?? box.firstElementChild!).remove();
+}
 export function toast(text: string, ms = 3500) {
   const box = $("toasts");
   for (const old of Array.from(box.children)) if (old.textContent === text) old.remove();
   const d = el("div", "toast");
   d.textContent = text;
   box.append(d);
-  while (box.children.length > 3) box.firstElementChild!.remove();
+  trimToasts(box);
   setTimeout(() => { d.style.opacity = "0"; setTimeout(() => d.remove(), 400); }, ms);
 }
 
@@ -30,7 +34,7 @@ export function toastAction(text: string, label: string, onTap: () => void, ms =
   b.onclick = (e) => { e.stopPropagation(); d.remove(); onTap(); };
   d.append(b);
   box.append(d);
-  while (box.children.length > 3) box.firstElementChild!.remove();
+  trimToasts(box);
   setTimeout(() => { d.style.opacity = "0"; setTimeout(() => d.remove(), 400); }, ms);
   return d;
 }

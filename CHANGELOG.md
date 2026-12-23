@@ -2,6 +2,19 @@
 
 Neueste Änderungen oben. Technische Einzelheiten stehen in den Commit-Nachrichten.
 
+## 2026-12-23 (14) – Erinnerungen 🔔
+- Im ☰-Menü gibt es **„🔔 Erinnerungen“**. Eingeschaltet, meldet sich das Handy, auch wenn das Spiel zu ist –
+  z. B. „🌾 Erntezeit auf deiner Insel: Auf „Sonneninsel“ sind 12 Pflanzen reif“, wenn deine Tiere etwas haben oder
+  dein Tagesgeschenk wartet.
+- **Höchstens eine am Tag**, nur tagsüber (9 bis 20 Uhr), nie während du spielst oder gleich danach, und nach zwei
+  Wochen Pause gar nicht mehr. Ausschalten geht mit demselben Knopf.
+- Ein Tipp auf die Erinnerung öffnet das Spiel **direkt in dieser Welt**.
+- Wer nach einer Pause zurückkommt und etwas wartet schon, wird einmal gefragt, ob das Handy künftig Bescheid sagen
+  soll („🔔 Ja“) – danach nie wieder; der Schalter im Menü bleibt.
+- Hinweise mit Knopf (z. B. „↩ Rückgängig“) werden nicht mehr von anderen Hinweisen weggeschoben.
+- Auf dem iPhone geht das, wenn das Spiel zum Home-Bildschirm hinzugefügt wurde (iOS 16.4 oder neuer).
+- Gespeichert wird dafür nur eine Empfangsadresse des Geräts – keine E-Mail, keine Telefonnummer.
+
 ## 2026-12-18 (13) – Abbauen rückgängig machen ↩
 - Wer etwas abbaut, sieht jetzt kurz, was zurückkam, mit dem Knopf **„↩ Rückgängig“** (30 Sekunden lang). Er stellt
   alles wieder hin, was man gerade abgebaut hat – auch eine ganze Zaunreihe, die man mit dem Finger überwischt hat,

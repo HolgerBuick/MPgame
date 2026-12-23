@@ -6,6 +6,7 @@ import {
   type VehicleKind,
 } from "@mpgame/shared";
 import { albumParts, badgeParts, rankParts } from "./today";
+import { needsHomeScreen, pushOn, pushSupported, setPush } from "./remind";
 import { animalName, itemName, lang, stageName, t } from "../i18n";
 import { drawMap } from "../minimap";
 import { HATS, SHIRTS, shirtOf } from "../figure";
@@ -296,6 +297,15 @@ export function renderSheet() {
     parts.push(btn(`🎵 ${t("music")}: ${musicOn() ? t("on") : t("off")}`, () => { setMusic(!musicOn()); renderSheet(); }, false, "bigBtn"));
     parts.push(btn(`🍃 ${t("calm")}: ${calm() ? t("on") : t("off")}`, () => { setCalm(!calm()); renderSheet(); }, false, "bigBtn"));
     parts.push(btn(`${t("textSize")}: ${bigText() ? t("textBig") : t("textNormal")}`, () => { setBigText(!bigText()); renderSheet(); }, false, "bigBtn"));
+    if (pushSupported()) {
+      const b = btn(`🔔 ${t("remind")}: ${pushOn() ? t("on") : t("off")}`, async () => {
+        b.disabled = true;
+        const r = await setPush(!pushOn());
+        toast(t(r === "on" ? "remindOn" : r === "off" ? "remindOff" : r === "denied" ? "remindDenied" : "remindFail"), 6000);
+        renderSheet();
+      }, false, "bigBtn");
+      parts.push(b);
+    } else if (needsHomeScreen()) parts.push(el("p", "", t("remindIphone")));
     parts.push(btn(t("goHome"), () => { game?.home(); closeSheet(); toast(t("goneHome")); }, false, "bigBtn"));
     parts.push(...feedbackParts());
     // help: one fold-out section per topic, instead of a long wall of text

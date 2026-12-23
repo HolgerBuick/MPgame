@@ -53,6 +53,10 @@ export const api = {
   worlds: () => call<WorldInfo[]>("GET", "/api/worlds"),
   createWorld: (name: string) => call<WorldInfo>("POST", "/api/worlds", { name }),
   feedback: (text: string, world: string) => call("POST", "/api/feedback", { text, world }),
+  /** Reminders (push): the server's key and how many devices of mine get them; switch this device on or off. */
+  push: () => call<{ key: string; devices: number }>("GET", "/api/push"),
+  pushOn: (sub: unknown, lang: string, tz: number) => call("POST", "/api/push", { sub, lang, tz }),
+  pushOff: (endpoint: string) => call("POST", "/api/push/off", { endpoint }),
   /** Fire and forget: reporting an error must never cause another one. */
   reportError: (text: string) => { call("POST", "/api/report", { text }).catch(() => {}); },
   admin: {

@@ -44,6 +44,7 @@ function of the clock (`isRaining`, `eventAt`, `dayTime`, `seasonAt`).
 | `numbers.ts` | anonymous sums for the admin area (`/api/admin/numbers`): active players, goals/levels reached, where islands stop |
 | `limit.ts` | against floods: messages per connection (token bucket), failed logins and new accounts per address |
 | `reports.ts` | ideas/problems from players and browser errors (`/api/feedback`, `/api/report`) in `reports.json`, for admins |
+| `push.ts` | reminders on the phone (Web Push): devices that switched them on, in `push.json` with the server's key pair; every 15 min `whatToTell` (ripe crops, animals, daily gift) for players away, at most one a day in their daytime (`pushDue`) |
 | `manager.ts` | all worlds: create, start when someone joins, save every 30 s, unload when empty; `migrate` for old saves |
 | `world.ts` | **one running world**, its core: players joining/leaving, the message switch (`handle`), backpack, routes and the action queue, the tick (20/s), sending |
 | `features/rewards.ts` | `grant`, lucky finds, goal rewards, the daily gift |

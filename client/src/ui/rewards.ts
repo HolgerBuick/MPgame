@@ -6,7 +6,8 @@ import {
 import { calm } from "../motion";
 import { GOALS, statText, t } from "../i18n";
 import { play as sound } from "../sfx";
-import { $, el, show } from "./dom";
+import { $, el, show, toast, toastAction } from "./dom";
+import { pushOn, pushSupported, setPush } from "./remind";
 import { game, goalPending, setGoalPending, stats } from "./state";
 import { rideNow } from "./hud";
 import { list } from "./format";
@@ -161,4 +162,18 @@ export function welcomeBack(lastSeen: number) {
     card.onButton = () => { game?.harvestAll(40); parties.shift(); showParty(); };
   }
   celebrate(card);
+  if (ready) offerReminders();
+}
+
+/**
+ * Something was waiting while I was away: the right moment to ask once whether the phone should say so next time.
+ * Asked only once per device (and not if reminders are on already or can't work here).
+ */
+function offerReminders() {
+  if (!pushSupported() || pushOn() || localStorage.getItem("remindAsked") || Notification.permission === "denied") return;
+  localStorage.setItem("remindAsked", "1");
+  setTimeout(() => toastAction(t("remindAsk"), t("remindYes"), async () => {
+    const r = await setPush(true);
+    toast(t(r === "on" ? "remindOn" : r === "denied" ? "remindDenied" : "remindFail"), 6000);
+  }, 15_000), 1500);
 }

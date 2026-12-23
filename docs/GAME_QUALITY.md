@@ -217,7 +217,9 @@ Nichts geht verloren, nichts verdirbt fies.
 - [x] „Willkommen zurück“-Karte: was in der Zeit passiert ist (X reif, Y Eier, Aufträge), mit einem Knopf „alles
       einsammeln“ gehen (die Figur läuft die Runde selbst).
       *Erledigt:* ab 30 Minuten Abwesenheit, Knopf „✨ Alles ernten“ (`welcomeBack` in `ui/rewards.ts`).
-- [ ] **Push-Benachrichtigungen** (PWA, freiwillig): „Deine Kürbisse sind reif“ – höchstens eine am Tag.
+- [x] **Push-Benachrichtigungen** (PWA, freiwillig): „Deine Kürbisse sind reif“ – höchstens eine am Tag.
+      *Erledigt:* „🔔 Erinnerungen“ im ☰-Menü; reife Pflanzen, Tiere oder Tagesgeschenk, tagsüber, nicht direkt nach
+      dem Spielen, nach zwei Wochen Pause nicht mehr; Antippen führt direkt in die Welt (`server/src/push.ts`).
 
 ## 13. Klang und Musik
 
@@ -323,4 +325,5 @@ Jede Runde ist ein Prompt groß und für sich spielbar. Am meisten Wirkung für 
     summende Bienen (2).
 13. ✅ **Runde 13 – Abzeichen und diese Woche:** zwölf Abzeichen in drei Stufen mit Belohnung, eine
     Wochen-Rangliste pro Welt (Erfahrung seit Montag, Bester je Kategorie) (3, 8).
-14. **Laufend:** Feinschliff (16), Push (12).
+14. ✅ **Runde 14 – Erinnerungen:** Push-Benachrichtigungen, freiwillig, höchstens eine am Tag (12).
+15. **Laufend:** Feinschliff (16).

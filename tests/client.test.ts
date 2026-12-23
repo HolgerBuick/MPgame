@@ -78,3 +78,27 @@ test("tile pictures: shores, fringes and joined fences", () => {
   assert.equal(h, tileHash(3, 4), "grass variants don't flicker");
   assert.ok(h >= 0 && h < 1);
 });
+
+test("the service worker turns a reminder into words in the device's language and opens that world", async () => {
+  const { readFileSync } = await import("node:fs");
+  const vm = await import("node:vm");
+  const on: Record<string, (e: unknown) => void> = {};
+  const shown: { title: string; opts: { body: string; data: { url: string } } }[] = [];
+  const self = {
+    addEventListener: (k: string, f: (e: unknown) => void) => { on[k] = f; },
+    registration: { showNotification: (title: string, opts: never) => { shown.push({ title, opts }); return Promise.resolve(); } },
+    skipWaiting() {}, clients: { claim() {} },
+  };
+  vm.runInNewContext(readFileSync(new URL("../client/public/sw.js", import.meta.url), "utf8"), { self, fetch, Response, encodeURIComponent });
+  const push = (d: unknown) => on.push({ data: { json: () => d }, waitUntil: () => {} });
+  push({ k: "ripe", n: 12, world: "Sonneninsel", code: "ABC234", lang: "de" });
+  assert.equal(shown[0].title, "🌾 Erntezeit auf deiner Insel");
+  assert.equal(shown[0].opts.body, "Auf „Sonneninsel“ sind 12 Pflanzen reif.");
+  assert.equal(shown[0].opts.data.url, "/?play=ABC234");
+  push({ k: "daily", n: 3, world: "Isle", code: "X", lang: "en" });
+  assert.equal(shown[1].opts.body, "Day 3 in a row – it is ready on „Isle“.");
+  push({ k: "animals", n: 2, world: "W", code: "X", lang: "fr" });
+  assert.ok(shown[2].title.includes("animals"), "other languages: English");
+  on.push({ data: { json: () => { throw new Error("not json"); } }, waitUntil: () => {} });
+  assert.equal(shown.length, 4, "something unreadable still shows a friendly reminder");
+});

@@ -34,6 +34,8 @@ const browserType = chromium();
 if (!browserType) { console.log("SKIP (Playwright is not installed)"); await stop(); process.exit(0); }
 const br = await browserType.launch();
 const ctx = await br.newContext({ viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true, locale: "de-DE", deviceScaleFactor: 2 });
+// a phone that was never asked about notifications (headless Chromium always says "denied", and the game won't ask)
+await ctx.addInitScript(() => Object.defineProperty(Notification, "permission", { get: () => "default" }));
 const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
 await p.goto(B + "/");
 await p.evaluate(([code, t]) => localStorage.setItem("seen:" + code, String(t)), [w.code, now - 3 * 3_600_000]);
@@ -48,6 +50,8 @@ await p.click("#celBtn"); await sleep(4000);
 let sfx = await p.evaluate(() => window.__sfx);
 ok("both harvested: " + sfx.join(","), sfx.filter((s) => s === "harvest" || s === "lucky").length >= 2); // a lucky find sounds instead
 ok("no daily gift yet for a brand-new player", !/Tagesgeschenk/.test(await title()));
+ok("something was waiting: once, the game offers reminders: " + await p.textContent("#toasts"), (await p.textContent("#toasts")).includes("Bescheid sagen")
+  && await p.evaluate(() => localStorage.getItem("remindAsked") === "1"));
 const hint = await p.evaluate(() => window.__hint);
 ok("arrow points at the tree: " + JSON.stringify(hint), hint?.x === 34 && hint?.y === 49);
 await p.screenshot({ path: OUT + "/s-arrow.png" });

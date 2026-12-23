@@ -14,3 +14,43 @@ self.addEventListener("fetch", (e) => {
     { headers: { "content-type": "text/html; charset=utf-8" } },
   )));
 });
+
+// ---- Reminders (push): the server sends what and how many (server/src/push.ts); the words are made here ----
+const PUSH_TEXT = {
+  de: {
+    ripe: ["🌾 Erntezeit auf deiner Insel", "Auf „{w}“ sind {n} Pflanzen reif."],
+    animals: ["🐔 Deine Tiere warten", "Auf „{w}“ haben {n} Tiere etwas für dich."],
+    daily: ["🎁 Dein Tagesgeschenk wartet", "Tag {n} in Folge – auf „{w}“ liegt es bereit."],
+  },
+  en: {
+    ripe: ["🌾 Harvest time on your island", "{n} crops are ripe on „{w}“."],
+    animals: ["🐔 Your animals are waiting", "{n} animals on „{w}“ have something for you."],
+    daily: ["🎁 Your daily gift is waiting", "Day {n} in a row – it is ready on „{w}“."],
+  },
+};
+/** Title and text of a reminder (also used by the tests). */
+function pushText(d) {
+  const lang = d.lang === "de" ? "de" : "en";
+  const pair = PUSH_TEXT[lang][d.k] || PUSH_TEXT[lang].daily;
+  const fill = (s) => s.replace("{w}", String(d.world || "")).replace("{n}", String(d.n || ""));
+  return { title: fill(pair[0]), body: fill(pair[1]) };
+}
+self.addEventListener("push", (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { /* not ours */ }
+  const { title, body } = pushText(d);
+  e.waitUntil(self.registration.showNotification(title, {
+    body, icon: "/icon-192.png", badge: "/icon-192.png", tag: "insel", // a newer one replaces an older one
+    data: { url: d.code ? `/?play=${encodeURIComponent(d.code)}` : "/" },
+  }));
+});
+// A tap on the reminder: back into the game (an open window is used, else a new one), straight into that world.
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || "/";
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+    const open = list.find((c) => "focus" in c);
+    if (open) { if ("navigate" in open) open.navigate(url).catch(() => {}); return open.focus(); }
+    return self.clients.openWindow(url);
+  }));
+});

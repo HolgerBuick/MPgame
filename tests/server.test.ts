@@ -8,7 +8,8 @@ import { dailyBackup, startBackups } from "../server/src/backup";
 import { numbers } from "../server/src/numbers";
 import { Reports } from "../server/src/reports";
 import { Bucket, MSG_PER_SEC, Window } from "../server/src/limit";
-import { GOALS, goalKey } from "@mpgame/shared";
+import { CROPS, GOALS, TILE, WORLD_H, WORLD_W, dayNumber, goalKey } from "@mpgame/shared";
+import { Push, pushDue, whatToTell } from "../server/src/push";
 
 test("backups: a copy at start and one a day, old ones removed", async () => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), "mpgame-backup-"));
@@ -78,4 +79,82 @@ test("reports: kept newest first, limited per hour, errors without names and onl
   await r.clear();
   const again = new Reports(file); await again.load();
   assert.equal(again.all().length, 0);
+});
+
+test("push: when a reminder may go, and what it tells", () => {
+  const noon = Date.UTC(2026, 11, 22, 12), hour = 3_600_000;
+  const u = { devices: [{} as never], seen: noon - 5 * hour };
+  assert.ok(pushDue(u, 0, noon), "away for five hours, noon in London");
+  assert.ok(!pushDue({ ...u, seen: noon - hour }, 0, noon), "just played");
+  assert.ok(!pushDue({ ...u, sent: noon - 10 * hour }, 0, noon), "one a day");
+  assert.ok(!pushDue(u, -12 * 60, noon), "midnight in New Zealand (UTC+12)");
+  assert.ok(pushDue(u, -60, noon), "1 pm in Berlin");
+  assert.ok(!pushDue({ ...u, seen: noon - 15 * 86_400_000 }, 0, noon), "away for two weeks: no more");
+  assert.ok(!pushDue({ devices: [], seen: noon - 5 * hour }, 0, noon));
+
+  const w = {
+    id: "w", code: "ABC", name: "Insel", members: ["a", "b"], tiles: new Array(WORLD_W * WORLD_H).fill(TILE.SOIL),
+    crops: {} as Record<string, unknown>, stats: { a: { harvest: 3, dailyDay: dayNumber(noon) }, b: {} },
+    builtBy: {}, animals: [] as unknown[],
+  };
+  const world = () => w as never;
+  assert.equal(whatToTell("a", [world()], noon), null, "nothing ripe, gift opened today");
+  for (let i = 0; i < 4; i++) w.crops[i] = { type: "wheat", at: noon - CROPS.wheat.growMs - 1 };
+  w.crops[9] = { type: "wheat", at: noon }; // still growing
+  assert.deepEqual(whatToTell("a", [world()], noon), { k: "ripe", n: 4, world: "Insel", code: "ABC" });
+  assert.equal(whatToTell("b", [world()], noon), null, "never played here");
+  assert.equal(whatToTell("x", [world()], noon), null, "not a member");
+  w.crops = {};
+  w.animals = [{ id: 1, owner: "a", kind: "chicken", x: 0, y: 0, readyAt: noon - 1, follow: false }];
+  assert.equal(whatToTell("a", [world()], noon)?.k, "animals");
+  w.animals = [];
+  w.stats.a.dailyDay = dayNumber(noon) - 1;
+  assert.deepEqual(whatToTell("a", [world()], noon), { k: "daily", n: 1, world: "Insel", code: "ABC" });
+});
+
+test("push: devices on and off, one account per device, a reminder at most once a day", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mpgame-push-"));
+  const sink = path.join(dir, "sent.jsonl");
+  const p = new Push(path.join(dir, "push.json"), { sink });
+  await p.load();
+  assert.ok(p.publicKey().length > 40, "a key pair made on the first start");
+  const sub = { endpoint: "https://push.example/abc", keys: { p256dh: "k", auth: "a" } };
+  assert.ok(!p.subscribe("a", { ...sub, endpoint: "http://evil/" }, "de", 0), "only https addresses");
+  assert.ok(p.subscribe("a", sub, "de", -60, "https://game.example"));
+  assert.ok(p.subscribe("b", sub, "en", 0), "the same device, now another account");
+  assert.equal(p.devices("a"), 0);
+  assert.equal(p.devices("b"), 1);
+  const again = new Push(path.join(dir, "push.json"));
+  await again.load();
+  assert.equal(again.publicKey(), p.publicKey(), "the key is kept");
+
+  const noon = Date.UTC(2026, 11, 22, 12);
+  const w = { id: "w", code: "C", name: "N", members: ["b"], tiles: [TILE.SOIL, TILE.SOIL, TILE.SOIL], builtBy: {},
+    crops: { 0: { type: "wheat", at: 0 }, 1: { type: "wheat", at: 0 }, 2: { type: "wheat", at: 0 } }, stats: { b: { harvest: 1, dailyDay: dayNumber(noon) } } };
+  (p as unknown as { data: { users: Record<string, { seen: number }> } }).data.users.b.seen = noon - 4 * 3_600_000;
+  await p.check(noon, [w as never], () => true);
+  assert.ok(!fs.existsSync(sink), "not while playing");
+  (p as unknown as { data: { users: Record<string, { seen: number }> } }).data.users.b.seen = noon - 4 * 3_600_000;
+  await p.check(noon, [w as never], () => false);
+  await p.check(noon + 3_600_000, [w as never], () => false);
+  const sent = fs.readFileSync(sink, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  assert.equal(sent.length, 1, "once, not every hour");
+  assert.deepEqual([sent[0].user, sent[0].k, sent[0].n, sent[0].lang], ["b", "ripe", 3, "en"]);
+  p.forget("b");
+  assert.equal(p.devices("b"), 0);
+  p.stop();
+});
+
+test("push: a real message can be built for a browser's address (encrypted, signed with the key)", async () => {
+  const crypto = await import("node:crypto");
+  const webpush = (await import("web-push")).default;
+  const ecdh = crypto.createECDH("prime256v1"); ecdh.generateKeys();
+  const sub = { endpoint: "https://push.example/x", keys: { p256dh: ecdh.getPublicKey("base64url"), auth: crypto.randomBytes(16).toString("base64url") } };
+  const vapid = webpush.generateVAPIDKeys();
+  const req = webpush.generateRequestDetails(sub, JSON.stringify({ k: "ripe", n: 3 }), {
+    vapidDetails: { subject: "https://game.example", ...vapid }, TTL: 60,
+  });
+  assert.equal(req.method, "POST");
+  assert.ok(String(req.headers.Authorization).startsWith("vapid t="));
+  assert.ok((req.body as Buffer).length > 20);
 });

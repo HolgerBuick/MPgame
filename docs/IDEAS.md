@@ -6,7 +6,8 @@ oder hier ergänzen. Grob sortiert: oben, was viel bringt und wenig kostet.
 
 ## Spiel
 
-- **Benachrichtigungen** (PWA-Push): „Deine Karotten sind reif“, „Dein Tagesgeschenk wartet“ – holt Spieler zurück.
+- **Benachrichtigungen**: gibt es seit Runde 14 („🔔 Erinnerungen“). Später vielleicht: „Jemand hat dir etwas
+  geschenkt“, „Der Leuchtturm ist fertig“ – aber nie mehr als eine am Tag.
 - **Handel zwischen Spielern**: Dinge anbieten und tauschen, ein gemeinsamer Marktplatz pro Welt.
 - **Gemeinsame Weltziele**: z. B. „Baut zusammen eine Brücke zur Felseninsel“ mit Belohnung für alle.
 - **Haus und Deko**: ein eigenes Haus, Blumen, Bänke, Laternen, Wege – Belohnung fürs Gestalten.

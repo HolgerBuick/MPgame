@@ -17,6 +17,7 @@ if (growScale > 0 && growScale !== 1) for (const d of Object.values(CROPS)) d.gr
 import { WorldManager } from "./manager.js";
 import { Reports } from "./reports.js";
 import { numbers } from "./numbers.js";
+import { Push } from "./push.js";
 import type { World } from "./world.js";
 
 const PORT = Number(process.env.PORT ?? 3000);
@@ -36,6 +37,11 @@ const users = new UserStore(USERS_FILE);
 const reports = new Reports(process.env.REPORTS_FILE ?? join(dirname(DATA_DIR), "reports.json"));
 await reports.load();
 await users.load();
+// reminders on the phone for players who switched them on (push.ts); PUSH_SINK/PUSH_CHECK_MS are for tests
+const push = new Push(process.env.PUSH_FILE ?? join(dirname(DATA_DIR), "push.json"),
+  { contact: process.env.PUSH_CONTACT, sink: process.env.PUSH_SINK });
+await push.load();
+push.start(Number(process.env.PUSH_CHECK_MS) || 15 * 60_000, () => manager.all(), (id) => manager.isOnline(id));
 
 // ---------- tiny JSON API ----------
 async function readJson(req: IncomingMessage): Promise<any> {
@@ -159,6 +165,18 @@ const server = createServer(async (req, res) => {
       const kept = reports.add(user.id, path === "/api/feedback" ? "feedback" : "error", user.name, text, world);
       return kept || path === "/api/report" ? reply(res, 200, { ok: true }) : reply(res, 400, { error: "notKept" });
     }
+    // reminders: the server's public key (for the browser's subscribe) and this account's devices
+    if (m === "GET" && path === "/api/push") return reply(res, 200, { key: push.publicKey(), devices: push.devices(user.id) });
+    if (m === "POST" && path === "/api/push") {
+      const { sub, lang, tz } = await readJson(req);
+      const origin = typeof req.headers.origin === "string" ? req.headers.origin : undefined;
+      return push.subscribe(user.id, sub, lang, tz, origin) ? reply(res, 200, { ok: true }) : reply(res, 400, { error: "Bad request" });
+    }
+    if (m === "POST" && path === "/api/push/off") {
+      const { endpoint } = await readJson(req);
+      push.unsubscribe(user.id, endpoint);
+      return reply(res, 200, { ok: true });
+    }
     if (m === "POST" && path === "/api/worlds") {
       const { name } = await readJson(req);
       return reply(res, 200, manager.info(await manager.create(asUser(user), String(name ?? ""))));
@@ -201,6 +219,7 @@ const server = createServer(async (req, res) => {
         if (m === "DELETE" && parts.length === 2) {
           if (target.id === user.id) return reply(res, 400, { error: "notYourself" });
           manager.removeMember(target.id);
+          push.forget(target.id);
           await users.delete(target.id);
           return reply(res, 200, {});
         }
@@ -238,6 +257,7 @@ wss.on("connection", (ws, req) => {
   if (!world) return fail("No world with that code");
   if (!world.join(user, ws)) return fail("World is full");
 
+  push.seen(user.id);
   const bucket = new Bucket(MSG_BURST, MSG_PER_SEC);
   let dropped = 0;
   ws.on("message", (raw) => {
@@ -247,11 +267,11 @@ wss.on("connection", (ws, req) => {
     }
     try { world.handle(user, JSON.parse(raw.toString()) as ClientMsg); } catch { /* ignore malformed */ }
   });
-  ws.on("close", () => world.leave(user, ws));
+  ws.on("close", () => { world.leave(user, ws); push.seen(user.id); });
 });
 
 server.listen(PORT, () => console.log(`MPgame server on http://localhost:${PORT}`));
 
-const stop = async () => { await manager.shutdown(); process.exit(0); };
+const stop = async () => { push.stop(); await manager.shutdown(); process.exit(0); };
 process.on("SIGINT", stop);
 process.on("SIGTERM", stop);

@@ -127,6 +127,15 @@ Everything is done by tapping, there is no tool to pick:
   first goal. Until someone has harvested once, what they sow is ripe in 30 s (`FIRST_CROP_MS`, `plantedAt`).
 - **Welcome back:** after 30 minutes away (remembered per world in the browser) a card says how long, what is ripe and
   offers „✨ Harvest all“: the figure walks a round over every ripe crop within 40 tiles (`harvestAll`).
+- **Reminders 🔔** (☰ menu, per device; `client/src/ui/remind.ts`, `server/src/push.ts`, `client/public/sw.js`): the
+  browser subscribes with the server's key (`GET/POST /api/push`, `/api/push/off`); the server picks, every 15 minutes,
+  what to tell a player who is away (`whatToTell`: 3+ ripe crops in a world they played, else their animals, else the
+  daily gift with its streak) and sends it at most once a day, from 9 to 20 o'clock on their clock (`pushDue`). The
+  service worker turns kind + number into words (de/en, as the device was set) and a tap opens `/?play=CODE`, which
+  logs straight into that world. After logging in, the device's subscription is sent again (it moves to the account
+  now logged in); logging out takes it away. The game asks once per device, at the right moment: when the
+  "welcome back" card shows something was waiting (`offerReminders` in `ui/rewards.ts`), as a toast with "🔔 Yes".
+  Toasts with a button are pushed out last when more toasts come (`trimToasts`).
 - **Tap feedback:** every tap draws a small ring and clicks softly; a felled tree topples over, a mined rock crumbles
   into chips (`tileFx`). Phones buzz briefly for gathering, buying, levels and finds (`BUZZ` in `sfx.ts`, off with the
   sound). „🍃 Less motion“ in ☰ (or the phone's own setting) turns off confetti, falling trees and pulsing buttons

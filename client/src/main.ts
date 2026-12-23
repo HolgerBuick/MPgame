@@ -20,6 +20,7 @@ import { renderActions, renderMode, showActions } from "./ui/actions";
 import { closeSheet, openSheet, renderSheet } from "./ui/sheets";
 import "./ui/admin"; // the admin area wires its own buttons
 import { fullHelp } from "./ui/comfort";
+import { pushLogout, syncPush } from "./ui/remind";
 
 document.documentElement.lang = lang;
 // Static texts in the page: data-i18n (text), data-i18n-ph (placeholder), data-i18n-title (tooltip).
@@ -52,6 +53,11 @@ export async function showLobby(message = "") {
     $("meName").textContent = `👤 ${me.name}`;
     show("adminBtn", me.admin);
     const worlds = await api.worlds();
+    void syncPush();
+    // a tapped reminder opens "/?play=CODE": straight into that world
+    const want = new URLSearchParams(location.search).get("play");
+    if (want) history.replaceState(null, "", "/");
+    if (want && worlds.some((w) => w.code === want)) { play(want); return; }
     const box = $("worlds");
     if (!worlds.length) { box.replaceChildren(el("p", "", t("noWorlds"))); return; }
     box.replaceChildren(...worlds.map((w) => {
@@ -195,7 +201,7 @@ async function enter(kind: "login" | "register") {
 $("loginBtn").onclick = () => enter("login");
 $("registerBtn").onclick = () => enter("register");
 $("password").onkeydown = (e) => { if (e.key === "Enter") void enter("login"); };
-$("logoutBtn").onclick = () => { api.logout(); setAccount(null); $("loginMsg").textContent = ""; setScreen("login"); };
+$("logoutBtn").onclick = async () => { await pushLogout(); api.logout(); setAccount(null); $("loginMsg").textContent = ""; setScreen("login"); };
 
 export function showPassword() {
   setScreen("password");

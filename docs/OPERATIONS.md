@@ -15,6 +15,18 @@ one address, logging in is blocked there for 10 minutes; at most 20 new accounts
 hour. A game connection may send 50 messages a second (200 at once); one that keeps flooding is closed
 (`server/src/limit.ts`). Normal play never comes near these limits.
 
+## Reminders (push notifications)
+
+Players can switch on "🔔 Reminders" in the ☰ menu, per device (the browser asks for permission). The server then
+sends at most one a day, between 9 and 20 o'clock on the player's clock, never while they play or within 3 hours
+after, and no more after two weeks away (`server/src/push.ts`). What it says: ripe crops, animals with something to
+collect, or the waiting daily gift. Messages go through the browsers' push services (Google, Mozilla, Apple), so the
+server needs normal outgoing internet access; nothing else needs setting up. On first start it makes a key pair and
+keeps it with the devices in `push.json` next to `users.json` (no e-mail, no phone number). Losing that file only
+means players switch reminders on again. Optional in `.env`: `PUSH_CONTACT` (`mailto:…` or `https://…`), the
+contact the push services see; without it the game's own https address is used. On an iPhone reminders work only
+when the game was added to the home screen (iOS 16.4 or newer).
+
 ## Install as an app
 
 The game is a Progressive Web App (`client/public/manifest.webmanifest`, `sw.js`, icons). Over HTTPS, Android/Chrome
