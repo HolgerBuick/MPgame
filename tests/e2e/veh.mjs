@@ -18,11 +18,11 @@ const v = (k) => a.veh?.find((x) => x.owner === me && x.kind === k);
 await go(a, 33, 47);
 send(a, { t: "buy", item: "tractor", n: 1 }); await sleep(300);
 ok("bought tractor: sitting on it", a.me.tractor && !v("tractor"));
+const room0 = a.room.size;
 send(a, { t: "buy", item: "trailer", n: 1 }); await sleep(300);
-ok("bought trailer: hitched", a.me.trailer && !v("trailer"));
+ok(`bought trailer: hitched, room ${room0} → ${a.room.size}`, a.me.trailer && !v("trailer") && a.room.size === room0 + 100 && a.room.trailer);
 send(a, { t: "buy", item: "plane", n: 1 }); await sleep(300);
-ok(`bought plane: stands at ${JSON.stringify(v("plane"))}`, !!v("plane"));
-// drive to 30,52, load up to 150 (have 40 stone, buy... give via mining is slow: check capacity instead via buying seeds)
+ok(`bought plane: stands at ${JSON.stringify(v("plane"))}, room ${a.room.size}`, !!v("plane") && a.room.size === room0 + 250);
 await go(a, 30, 52);
 send(a, { t: "buy", item: "seeds", n: 5 }); await sleep(200); ok("trading away from market refused", a.fails.pop() === "farFromMarket");
 send(a, { t: "drive", on: false }); await sleep(300);
@@ -30,19 +30,10 @@ ok(`got off: tractor at ${JSON.stringify(v("tractor"))}, trailer at ${JSON.strin
 await go(a, 36, 50);
 send(a, { t: "drive", on: true }); for (let k = 0; k < 50 && !a.me.tractor; k++) await sleep(100);
 ok(`walked back and got on; trailer hitched again: ${a.me.trailer}`, a.me.tractor && a.me.trailer && !v("tractor") && !v("trailer"));
-// overload: 40 stone + 100 via save? Use cargo: unhitch with 40 stone -> fits backpack; so put into trailer via cargo
 send(a, { t: "hitch", on: false }); await sleep(300);
-ok("unhitched", !a.me.trailer && v("trailer"));
-const tr = v("trailer"); await go(a, Math.floor(tr.x), Math.floor(tr.y) - 1);
-send(a, { t: "drive", on: false }); await sleep(200);
-send(a, { t: "cargo", kind: "trailer", item: "stone", n: 30 }); await sleep(300);
-ok(`loaded 30 stone into the trailer (${JSON.stringify(v("trailer").cargo)}, bag ${a.inv.stone})`, v("trailer").cargo?.stone === 30 && a.inv.stone === 10);
-send(a, { t: "drive", on: true }); await sleep(400);
-ok(`back on tractor: trailer hitched, stone carried ${a.inv.stone}`, a.me.trailer && a.inv.stone === 40);
-// to the storehouse, unhitch next to it, store straight from the trailer
-await go(a, 35, 51); send(a, { t: "hitch", on: false }); await sleep(300);
+ok(`unhitched: the trailer's room stays mine (${a.room.size})`, !a.me.trailer && v("trailer") && a.room.size === room0 + 250);
+await go(a, 35, 51);
 send(a, { t: "drive", on: false }); await sleep(300);
-console.log("  trailer", v("trailer"), "tractor", v("tractor"), "inv", a.inv.stone);
 // plane: walk there and take off
 send(a, { t: "fly", on: true }); for (let k = 0; k < 80 && !a.me.flying; k++) await sleep(100);
 ok("walked to the plane and took off", a.me.flying);

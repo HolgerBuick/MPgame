@@ -1,13 +1,13 @@
-// The action bar (what can be done on the tapped tile, or with my vehicle/storehouse/animal/kitchen) and repeat mode.
+// The action bar (what can be done on the tapped tile, or with my vehicle/animal/kitchen) and repeat mode.
 import {
-  CROPS, ITEMS, SEASON_CROP, seasonAt, canAfford, loadOf, VEHICLE_ROOM, STORE_SIZE, ANIMALS, RECIPES, RECIPE_IDS, recipeCost, GIFT_REACH, giftable, DECO_BUILDS, hasTool, toolBonus, type ActionOption,
+  CROPS, ITEMS, SEASON_CROP, seasonAt, canAfford, loadOf, TRAILER_SIZE, PLANE_CARGO, STORE_SIZE, TILE, WORLD_W, ANIMALS, RECIPES, RECIPE_IDS, recipeCost, GIFT_REACH, giftable, DECO_BUILDS, hasTool, toolBonus, type ActionOption,
   type ItemId,
 } from "@mpgame/shared";
 import { type Selection } from "../game";
 import { actionName, animalName, itemName, t, tileName } from "../i18n";
 import { $, el, show, toast } from "./dom";
 import {
-  armed, game, inv, selection, setArmed, setSelection, setSheet, setStoreAt, storeItems, tileIcons, waiting,
+  armed, game, inv, room, selection, setArmed, setSelection, setSheet, tileIcons, waiting,
 } from "./state";
 import { rideNow } from "./hud";
 import { duration, have, list, missing, named } from "./format";
@@ -57,14 +57,21 @@ export function renderActions() {
   show("actions", !!sel);
   updateInset();
   if (!sel) return;
-  if (sel.vehicle || sel.store !== undefined || sel.animal || sel.kitchen !== undefined || sel.player) { renderPlaceButtons(sel); updateInset(); return; }
+  if (sel.vehicle || sel.animal || sel.kitchen !== undefined || sel.player) { renderPlaceButtons(sel); updateInset(); return; }
   show("actionsIcon", true);
   $<HTMLImageElement>("actionsIcon").src = tileIcons[sel.tile] ?? "";
   $("actionsTitle").textContent = tileName(sel.tile);
+  // my storehouse: it only makes room for my things (wherever I am), and a button shows them
+  if (sel.tile === TILE.STORE && game?.builtByMe(sel.y * WORLD_W + sel.x)) {
+    $("actionsTitle").textContent = `🏚 ${tileName(sel.tile)} · ${t("storeRoom", STORE_SIZE)}`;
+  }
   // decoration is folded into one "🌸 Decorate" button, so the list of useful things stays short
   const deco = sel.options.filter((o) => DECO_BUILDS.has(o.id)), open = decoFor === sel && deco.length > 0;
   const shown = open ? deco : sel.options.filter((o) => !DECO_BUILDS.has(o.id));
   const extra: HTMLButtonElement[] = [];
+  if (sel.tile === TILE.STORE && game?.builtByMe(sel.y * WORLD_W + sel.x)) {
+    extra.push(actButton("🎒", t("showThings"), [t("load", loadOf(inv), room.size)], true, () => { game?.deselect(); openSheet("bag"); }));
+  }
   if (open) extra.push(actButton("↩", t("decoBack"), [], true, () => { decoFor = null; renderActions(); $("actionList").scrollLeft = 0; }));
   else if (deco.length) extra.push(actButton("🌸", actionName("deco"), [t("decoHint")], true, () => { decoFor = sel; renderActions(); $("actionList").scrollLeft = 0; }));
   $("actionList").replaceChildren(...(open ? extra : []), ...shown.map((o) => {
@@ -99,31 +106,17 @@ export function actButton(icon: string, title: string, lines: string[], ok: bool
   b.onclick = () => { if (ok) run(); };
   return b;
 }
-/** My vehicle or storehouse was tapped: a few direct buttons (each walks there by itself). */
+/** My vehicle, animal or kitchen, or another player, was tapped: a few direct buttons (each walks there by itself). */
 export function renderPlaceButtons(sel: Selection) {
   show("actionsIcon", false);
-  const r = rideNow(), bag = loadOf(inv);
+  const r = rideNow();
   const buttons: HTMLButtonElement[] = [];
   if (sel.vehicle) {
-    const v = sel.vehicle, k = v.kind, size = VEHICLE_ROOM[k], load = loadOf(v.cargo ?? {});
-    $("actionsTitle").textContent = `${ITEMS[k].icon} ${itemName(k)}${size ? ` · 📦 ${load}/${size}` : ""}`;
+    const v = sel.vehicle, k = v.kind, size = k === "trailer" ? TRAILER_SIZE : k === "plane" ? PLANE_CARGO : 0;
+    $("actionsTitle").textContent = `${ITEMS[k].icon} ${itemName(k)}${size ? ` · ${t("storeRoom", size)}` : ""}`;
     if (k === "tractor") buttons.push(actButton("🚜", t("getIn").replace(/^\S+ /, ""), [t("goesThere")], !r.flying, () => { game?.drive(true); game?.deselect(); }));
-    if (k === "plane") buttons.push(actButton("✈️", t("takeOff").replace(/^\S+ /, ""), [load ? t("takesLoad", load) : t("goesThere")], !r.flying, () => { game?.fly(true); game?.deselect(); }));
+    if (k === "plane") buttons.push(actButton("✈️", t("takeOff").replace(/^\S+ /, ""), [t("goesThere")], !r.flying, () => { game?.fly(true); game?.deselect(); }));
     if (k === "trailer") buttons.push(actButton("🔗", t("hitchOn").replace(/^\S+ /, ""), [r.tractor ? t("drivesThere") : t("needTractorShort")], r.tractor, () => { game?.hitch(true); game?.deselect(); }));
-    if (size) {
-      buttons.push(actButton("📥", t("loadIn"), [bag ? t("fromBag", bag) : t("bagEmpty"), load >= size ? t("vehicleFull") : ""], bag > 0 && load < size && !r.flying, () => game?.cargoAll(k, "in")));
-      buttons.push(actButton("📤", t("unload"), [load ? list(v.cargo ?? {}) : t("empty")], load > 0 && !r.flying, () => game?.cargoAll(k, "out")));
-    }
-  } else if (sel.store !== undefined) {
-    const i = sel.store;
-    setStoreAt(i);
-    $("actionsTitle").textContent = `🏚 ${t("storehouse")} · ${loadOf(storeItems)}/${STORE_SIZE}`;
-    // my loaded vehicles standing next to it are emptied too
-    const beside = (game?.myVehicles() ?? []).filter((v) => v.cargo && Math.hypot(v.x - (sel.x + 0.5), v.y - (sel.y + 0.5)) <= 3);
-    const total = bag + beside.reduce((n, v) => n + loadOf(v.cargo ?? {}), 0);
-    const what = [bag ? `🎒 ${bag}` : "", ...beside.map((v) => `${ITEMS[v.kind].icon} ${loadOf(v.cargo ?? {})}`)].filter(Boolean).join(" + ");
-    buttons.push(actButton("📥", t("storeAll"), [what || t("bagEmpty")], total > 0, () => game?.storeAll(i)));
-    buttons.push(actButton("📦", t("openStore"), [loadOf(storeItems) ? list(storeItems) : t("empty")], true, () => { game?.deselect(); setSheet(null); openSheet("store"); }));
   } else if (sel.player) {
     // another player: each tap gives one (coins: ten), most plentiful things first
     const p = sel.player;

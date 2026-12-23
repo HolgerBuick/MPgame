@@ -4,7 +4,7 @@
 export type Sfx =
   | "chop" | "mine" | "harvest" | "coins" | "build" | "remove" | "fail" | "ram" | "crash" | "alert" | "plane" | "pickup"
   | "takeoff" | "landing" | "launch" | "boom"
-  | "load" | "unload" | "store" | "toss" | "sow" | "till" | "getOn" | "getOff" | "hitch" | "buy"
+  | "unload" | "toss" | "sow" | "till" | "getOn" | "getOff" | "hitch" | "buy"
   | "splash" | "pop" | "tug" | "fanfare" | "cluck" | "baa" | "moo" | "cook" | "levelUp" | "lucky" | "gift" | "claim" | "tap"
   | "fall" | "crumble";
 
@@ -112,11 +112,9 @@ function playAt(s: Sfx) {
     case "launch": noise(a, now, 0.6, 1800, 1.2, 0.8); tone(a, now, 300, 1400, 0.5, "sawtooth", 0.05); break;
     case "boom": noise(a, now, 0.7, 180, 4, 0.6); tone(a, now, 90, 40, 0.6, "sine", 0.4); break;
     // crates thumping into a vehicle, one after another
-    case "load": for (let k = 0; k < 3; k++) { noise(a, now + k * 0.11, 0.08, 350, 2, 1.2); tone(a, now + k * 0.11, 220, 140, 0.08, "sine", 0.25); } break;
     // the same, lifted out: rising
     case "unload": for (let k = 0; k < 3; k++) { noise(a, now + k * 0.11, 0.08, 500, 2, 1.2); tone(a, now + k * 0.11, 150 + k * 60, 260 + k * 60, 0.08, "sine", 0.2); } break;
     // a wooden door and things set down
-    case "store": tone(a, now, 300, 180, 0.12, "triangle", 0.18); noise(a, now + 0.12, 0.15, 260, 1.5, 1); noise(a, now + 0.3, 0.1, 400, 1.5, 0.8); break;
     // thrown away: a whoosh down
     case "toss": noise(a, now, 0.3, 1200, 0.8, 0.5); tone(a, now, 600, 200, 0.25, "sine", 0.1); break;
     // seeds trickling

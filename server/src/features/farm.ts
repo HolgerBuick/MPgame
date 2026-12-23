@@ -8,7 +8,6 @@ import type { Conn, World } from "../world.js";
 import { round } from "../util.js";
 import { lucky } from "./rewards.js";
 import { nearMarket } from "./market.js";
-import { spill, spillRoom } from "./storage.js";
 
 // ---- animals ----
 export function animals(w: World): Animal[] { return (w.data.animals ??= []); }
@@ -66,9 +65,8 @@ export function animalCmd(w: World, c: Conn, id: number, what: unknown, retry = 
   } else {
     if (a.readyAt === null || now < a.readyAt) return w.fail(c, "notReady");
     const gives = { [def.product]: 1 } as Inventory;
-    if (!w.fits(c, gives) && !spillRoom(w, c, 1)) return w.fail(c, "full");
+    if (!w.fits(c, gives)) return w.fail(c, "full");
     w.give(c, gives);
-    spill(w, c, gives);
     w.add(c, "collect");
     lucky(w, c, "collect");
     w.add(c, `collect:${a.kind}`);
@@ -135,10 +133,9 @@ export function cook(w: World, c: Conn, i: unknown, recipe: unknown) {
   if (c.flying) return w.fail(c, "flying");
   const r = RECIPES[recipe as RecipeId], cost = recipeCost(recipe, r.cost, w.data.built); // the windmill saves wheat
   if (!canAfford(w.inventory(c.user.id), cost)) return w.fail(c, "cantAfford");
-  if (!w.fits(c, r.gives, cost) && !spillRoom(w, c, loadOf(r.gives) - loadOf(cost))) return w.fail(c, "full");
+  if (!w.fits(c, r.gives, cost)) return w.fail(c, "full");
   w.take(c, cost);
   w.give(c, r.gives);
-  spill(w, c, r.gives);
   w.add(c, "cook");
   w.add(c, `cook:${recipe}`);
   w.sendInv(c);

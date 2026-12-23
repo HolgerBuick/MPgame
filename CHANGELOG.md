@@ -2,6 +2,18 @@
 
 Neueste Änderungen oben. Technische Einzelheiten stehen in den Commit-Nachrichten.
 
+## 2026-12-23 (16) – Ein Vorrat für alles 🎒
+- **Kein Hin- und Hertragen mehr:** Alles, was du hast, ist an einem Ort – in deinem **Vorrat** (unten „🎒 Vorrat“).
+  Du kannst alles überall benutzen und am Markt verkaufen, egal wo es „liegt“.
+- **Lagerhaus, Anhänger und Flugzeug machen nur Platz:** 50 hast du immer, jedes Lagerhaus gibt **+500**, der
+  Anhänger **+100**, das Flugzeug **+150** – egal, wo sie stehen. Nichts mehr ein- und ausladen oder einlagern.
+- Der Vorrat zeigt einen Balken, wie voll er ist, und woraus der Platz besteht.
+- Kein Platz mehr? Der Hinweis hat jetzt den Knopf **„🏪 Zum Markt“**: Die Figur geht hin, der Markt geht auf, und
+  „Alles verkaufen“ macht ihn mit einem Tipp leer.
+- Was bisher in Lagerhäusern, im Anhänger oder im Flugzeug lag, ist jetzt ganz normal in deinem Vorrat.
+- Das Ziel „Lagere etwas ein“ ist ersetzt durch **„Hol dir einen Anhänger 🛞“**.
+- Ein Lagerhaus, dessen Platz du gerade brauchst, lässt sich nicht abreißen (erst etwas verkaufen).
+
 ## 2026-12-23 (15) – Windmühle und Hafen 🌬️⚓
 - Nach dem Leuchtturm baut eure Welt weiter: zuerst eine **🌬️ Windmühle**, dann einen **⚓ Hafen** – jeweils in drei
   Stufen, mit Belohnung für alle und Extra-Münzen für jedes Stück, das man bringt (Markt, Reiter „Bauwerk“).

@@ -59,7 +59,7 @@ export const GOALS: { stat: string; reward: Inventory }[] = [
   { stat: "cook", reward: { coins: 40, pumpkinSeeds: 1 } },
   { stat: "tractor", reward: { coins: 60 } },
   { stat: "build:store", reward: { coins: 50 } },
-  { stat: "store", reward: { coins: 30 } },
+  { stat: "trailer", reward: { coins: 40 } },
   { stat: "build:bridge", reward: { coins: 60 } },
   { stat: "mineGold", reward: { coins: 80 } },
   { stat: "plane", reward: { coins: 200, gold: 2 } },

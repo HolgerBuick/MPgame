@@ -65,17 +65,16 @@ export const api = async (m, p, body, tok) =>
 /** Join a world as a protocol client; the returned object keeps the latest state the server sent. */
 export async function join(token, code) {
   const ws = new WebSocket(`ws://localhost:${PORT}/ws?token=${token}&code=${code}`);
-  const st = { inv: {}, stats: {}, tiles: null, fails: [], notices: [], damage: {}, storage: null, queue: [], ws, me: null, rewards: [] };
+  const st = { inv: {}, stats: {}, tiles: null, fails: [], notices: [], damage: {}, room: null, queue: [], ws, me: null, rewards: [] };
   ws.on("message", (d) => {
     const m = JSON.parse(d);
-    if (m.t === "welcome") { st.you = m.you; st.inv = m.inv; st.stats = m.stats; st.tiles = m.world.tiles; st.w = m.world.w; st.notices.push(...m.notices); st.damage = m.damage; st.welcomeNotices = m.notices; st.owners = m.owners; }
-    if (m.t === "inv") { st.inv = m.items; st.stats = m.stats; }
+    if (m.t === "welcome") { st.you = m.you; st.inv = m.inv; st.stats = m.stats; st.tiles = m.world.tiles; st.w = m.world.w; st.notices.push(...m.notices); st.damage = m.damage; st.welcomeNotices = m.notices; st.owners = m.owners; st.room = m.room; }
+    if (m.t === "inv") { st.inv = m.items; st.stats = m.stats; st.room = m.room; }
     if (m.t === "tile") st.tiles[m.y * W + m.x] = m.tile;
     if (m.t === "fail") st.fails.push(m.reason);
     if (m.t === "queue") st.queue = m.tiles;
     if (m.t === "notice") st.notices.push(m.notice);
     if (m.t === "damage") st.damage[m.i] = m.hits;
-    if (m.t === "storage") st.storage = m.items;
     if (m.t === "vehicles") st.veh = m.list;
     if (m.t === "orders") st.orders = m;
     if (m.t === "animals") st.animals = m.list;

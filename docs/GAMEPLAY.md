@@ -14,31 +14,31 @@ Everything is done by tapping, there is no tool to pick:
   Saplings grow into trees in 5 min. For tests the server takes `GROW_SCALE` (e.g. 0.1 = ten times faster).
 - **Market 🏪:** a stall in the middle of the home island; selling, buying and the workshop only work standing next to
   it (tap it: the figure walks there and the market opens). Old saves get a stall near the start.
-- **Backpack 🎒 and storehouses 🏚:** the backpack holds 50 things (`BAG_SIZE`; coins and vehicles take no room; 🗑 throws things away at once, and the toast offers "↩ Undo" for `UNDO_MS` = 30 s: `undrop`);
-  sitting in a plane adds 150, driving a tractor with the trailer hitched 100. A storehouse (12 wood + 6 stone) keeps up to
-  500; only its builder can open it, and only an empty one can be taken down. So goods have to be carried: walk, drive, or fly.
+- **One place for all my things 🎒 ("Vorrat"):** everything a player has is in one inventory, usable and sellable
+  wherever they are – nothing is carried, stored, loaded or unloaded. Only the room is limited:
+  `roomOf` = 50 (`BAG_SIZE`) + 500 per own storehouse 🏚 (`STORE_SIZE`; 12 wood + 6 stone) + 100 with a trailer
+  (`TRAILER_SIZE`) + 150 with a plane (`PLANE_CARGO`), wherever they stand. Coins, tools and vehicles take no room.
+  The server sends the room with every `inv` (`room: { stores, trailer, plane, size }`); the 🎒 sheet shows a bar and
+  what makes the room. A storehouse or vehicle whose room is in use can't be taken down or sold (`roomInUse`).
+  🗑 throws things away at once, and the toast offers "↩ Undo" for `UNDO_MS` = 30 s (`undrop`). Save version 4 moved
+  what lay in storehouses and vehicles (`stores`, `parked[*].cargo`) into the owners' inventories.
 - **Moving (`shared/src/movement.ts`):** tapped routes are straightened (`smoothPath`: straight to the furthest point
   in sight); figures and vehicles speed up and brake (`steer`, `routeSpeed`): on foot nearly at once, a tractor rolls
   off and stops within half a tile, a plane rolls, flies curves and glides in. The client predicts its own figure
   while steering and draws others 100 ms in the past (see ARCHITECTURE, "Movement on the client").
 - **Vehicles 🚜🛞✈️:** tractor, trailer (120 coins or 8 wood + 4 iron) and plane stand somewhere in the world
-  (`parked` in the save: "userId/kind" → position, heading `h` and load). Get on / take off walks (drives) right up
-  to the vehicle and gets in where it stands; getting off leaves it exactly there, pointing the way it went, with
-  whatever no longer fits in the backpack loaded in it (`park`), and the figure climbs off to its left and walks a
-  step (`getOff`; after a landing toward the tapped spot). The trailer is left right behind the tractor. Landing
-  takes `LAND_MS` (`landing` in the player state: the plane comes down and rolls out) before the pilot gets out. Getting back in brings the load along. A parked vehicle can be loaded/unloaded by hand
-  (`cargo` message), and one standing within 3 tiles of a storehouse can be emptied straight into it (`store` with
-  `from`). Leaving the game gets you out (a plane lands on the nearest ground). Old saves: an owned tractor is driven,
-  an owned plane is placed next to the player.
-- **Vehicles and loads, without menus:** tapping my vehicle shows buttons in the action bar (get on / take off /
-  hitch, 📥 load everything from the backpack, 📤 unload as much as fits); each walks there first (`goNear`, route
-  `then`). When the backpack is full, gathered things spill into my plane or trailer if it stands within 8 tiles
-  (`spill`, `moved` message → "+2 🪨 → ✈️"). The tractor itself carries nothing: what it harvests goes into the
-  backpack, or the hitched trailer. A "full" refusal shows one toast (`fullHelp` in `client/src/ui/comfort.ts`, at most
-  every 6 s) with the load, what helps in this situation (hitch the trailer, park a vehicle nearby, storehouse,
-  market) and a button: "🏚 All into the storehouse" (nearest own storehouse, `storeAll`) or "🎒 Open backpack". Tapping my storehouse: 📥 store everything (backpack + my loaded vehicles
-  within 3 tiles, `storeAll`) or open it to take things out. Bottom bar: 🎒 Backpack (also lists where my vehicles
-  stand) · 🏪 Market · 🏚 Store. The top button is the vehicle action of the moment (get off / land / take off).
+  (`parked` in the save: "userId/kind" → position and heading `h`). Get on / take off walks (drives) right up
+  to the vehicle and gets in where it stands; getting off leaves it exactly there, pointing the way it went (`park`),
+  and the figure climbs off to its left and walks a step (`getOff`; after a landing toward the tapped spot). The
+  trailer is left right behind the tractor. Landing takes `LAND_MS` (`landing` in the player state: the plane comes
+  down and rolls out) before the pilot gets out. Leaving the game gets you out (a plane lands on the nearest ground).
+  Old saves: an owned tractor is driven, an owned plane is placed next to the player.
+- **Vehicles without menus:** tapping my vehicle shows its button in the action bar (get on / take off / hitch);
+  each walks there first (`goNear`, route `then`). A "full" refusal shows one toast (`fullHelp` in
+  `client/src/ui/comfort.ts`, at most every 6 s) with the load, what helps (sell at the market, build a storehouse)
+  and a "🏪 To the market" button (walks there and opens it, where "Sell everything" empties it in one tap). Tapping
+  my storehouse shows "+500 room" and a button to my things. Bottom bar: 🎒 Things (also lists where my vehicles
+  stand) · 🏪 Market · 🗺 Map. The top button is the vehicle action of the moment (get off / land / take off).
 - **Taken down by mistake:** every "remove" is noted (`noteRemoved` in `server/src/features/storage.ts`: the tile, its
   owner, a beehive's honey, what it gave back); removals without a pause of `UNDO_MS` count as one row. The `removed`
   message shows one toast ("🔨 3 taken down: +3 🪵 · ↩ Undo"); `unremove` puts back, newest first, every piece whose
@@ -69,14 +69,14 @@ Everything is done by tapping, there is no tool to pick:
   Bridges (2 wood + 1 stone) are built on water next to land or another bridge; anybody may cross them.
 - **Plane ✈️:** workshop, 20 wood + 20 iron + 10 gold (or 1500 coins). "Take off" (top bar): fly anywhere at
   `PLANE_SPEED` over water and everything, no work while flying. A tapped target is flown to and the plane lands by
-  itself – on the spot, or on the nearest free tile within 6 (tap your storehouse or the market to land beside it and
-  open it); over open water it stays up. Drawn from above (`planeTexture`, the tractor likewise with `tractorTexture`, both in the
+  itself – on the spot, or on the nearest free tile within 6 (tap the market to land beside it and open it); over
+  open water it stays up. Drawn from above (`planeTexture`, the tractor likewise with `tractorTexture`, both in the
   player's colour), turned to its heading and leaning into turns, climbing after take-off and sinking while landing; engine hum (also for the tractor, pitched high enough for phone speakers),
   take-off and landing sounds.
 - **Rockets 🚀 / anti-aircraft:** rockets cost 20 coins; tapping another player's plane within `ROCKET_RANGE` (10)
   fires one (`ROCKET_HIT` 75 %). An anti-aircraft gun (10 stone + 5 iron) fires every 4 s at the nearest other
   player's plane within 6 tiles (50 %). After `PLANE_HP` (3) hits the plane is lost: the pilot lands on the nearest
-  free tile and the cargo that no longer fits falls out. Damage heals one hit a minute.
+  free tile, its room is gone, and what no longer fits is lost. Damage heals one hit a minute.
 - **Figure:** a farmer with a straw hat, drawn in code (`client/src/figure.ts`): front, back and both sides with
   4 walking frames each; shirt, trousers, skin and hair colours come from the player id, so everyone looks different.
 - **Sound 🔊:** made with the Web Audio API in `client/src/sfx.ts` (no files); can be switched off in ☰. Which event
@@ -118,7 +118,7 @@ Everything is done by tapping, there is no tool to pick:
   `levelReward`). A daily gift waits once a day (`DAILY_GIFTS`, bigger for every day in a row, the 7th brings gold;
   every missed day takes one step back, `nextStreak`).
   Gathering now and then brings a ✨ lucky find (`rollLucky`). The server sends `reward` / `daily`; the client shows a
-  celebration card with confetti. Things that don't fit in the backpack come as coins.
+  celebration card with confetti. Things that don't fit any more come as coins.
 - **Feel:** what you get flies from the figure into the top bar, whose numbers count up; experience shows as a thin
   bar under the top bar and "+3 ✨"; gathering quickly one thing after another makes a combo (sounds rise in pitch);
   ripe crops twinkle. „✨ Ready“ (top left) counts ripe crops and full animals nearby and collects the nearest on a tap.

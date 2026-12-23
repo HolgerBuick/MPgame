@@ -7,7 +7,7 @@ import { badgeName, lang, pageName, projectGood, projectName, statText, t, tr } 
 import { $, el, show, toast, toastAction } from "./ui/dom";
 import {
   account, built, game, inv, setAccount, setArmed, setGame, setGoalPending, setInv, setOrders, setSheet, setStats,
-  setStoreItems, setTileIcons, setWaiting, setWorld, sheet, stats, storeAt, world, setMarketTab,
+  setRoom, setTileIcons, setWaiting, setWorld, sheet, stats, world, setMarketTab,
 } from "./ui/state";
 import { flyGains, renderChips, renderFly, showNotice, xpFloat } from "./ui/hud";
 import { list } from "./ui/format";
@@ -95,12 +95,12 @@ export function play(code: string) {
     onWorld: (name, c) => { setWorld({ name, code: c }); if (sheet === "menu") renderSheet(); },
     onTileIcons: (icons) => setTileIcons(icons),
     onSelect: showActions,
-    onInv: (items, st) => {
+    onInv: (items, st, r) => {
+      if (r) setRoom(r);
       const first = !Object.keys(stats).length && !Object.keys(inv).length;
       if (!first) { flyGains(inv, items); xpFloat(levelOf(st).xp - levelOf(stats).xp); albumNews(stats, st); }
       setInv(items); setStats(st); renderChips(first); renderGoal(); renderSheet(); renderActions(); renderMode(); renderReady();
       renderToday();
-      show("storeBtn", (game?.myStores().length ?? 0) > 0); // the storehouse button only once there is one
     },
     onReward: (r) => {
       if (r.why === "level") celebrate({ icon: "⭐", title: t("levelTitle", r.level ?? 1), sub: t("levelSub"), gives: r.gives, sound: "levelUp" });
@@ -132,7 +132,6 @@ export function play(code: string) {
     onFollow: (following) => show("centerBtn", !following),
     onClose: (reason) => { leave(); void showLobby(reason); },
     onNotice: (n, old) => showNotice(n, old),
-    onStorage: (i, items) => { if (i === storeAt) { setStoreItems(items); if (sheet === "store") renderSheet(); renderActions(); } },
     onOpen: (kind, i) => {
       if (kind === "project") { // a finished building says what it does; the one being built opens its market tab
         const b = game?.built().find((x) => x.site === i);
@@ -166,7 +165,7 @@ export function play(code: string) {
       removedToast = toastAction(n > 1 ? t("removedN", n, list(gives)) : t("removed1", list(gives)), t("undo"), () => game?.unremove(), 8000);
     },
     onMoved: (items, into) => {
-      const where = into === "store" ? "🏚" : into === "bag" ? "🎒" : into === "gone" ? "🗑" : ITEMS[into].icon;
+      const where = into === "bag" ? "🎒" : "🗑";
       // thrown away by mistake? it can be taken back for a little while (UNDO_MS on the server)
       if (into === "gone") toastAction(`${list(items)} → ${where}`, t("undo"), () => game?.undrop());
       else toast(`${list(items)} → ${where}`);

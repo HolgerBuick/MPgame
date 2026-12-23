@@ -283,6 +283,10 @@ sichert regelmäßig.
       *Erledigt:* `shorePath` schlägt notfalls einen geraden Weg zum Wasser frei; ein Test prüft 40 Inseln.
 - [x] Browser-Fehler automatisch an den Server melden (kleiner Endpunkt, ohne persönliche Daten).
       *Erledigt:* `/api/report`, ohne Namen gespeichert, im Admin-Bereich unter „💬 Meldungen“ (`server/src/reports.ts`).
+- [x] Kein Nachdenken darüber, wohin mit den Sachen (Rückmeldung des Besitzers: Rucksack voll, zwischen Lagerhaus,
+      Markt, Traktor und Anhänger hin und her – „so macht das keinen Spaß“).
+      *Erledigt:* ein Vorrat für alles; Lagerhaus +500, Anhänger +100, Flugzeug +150 Platz, wo sie auch stehen
+      (`roomOf` in `shared/src/items.ts`, Speicherversion 4 legt Lager und Ladung zusammen).
 
 ## 17. Messen und Zuhören
 
@@ -328,4 +332,6 @@ Jede Runde ist ein Prompt groß und für sich spielbar. Am meisten Wirkung für 
 14. ✅ **Runde 14 – Erinnerungen:** Push-Benachrichtigungen, freiwillig, höchstens eine am Tag (12).
 15. ✅ **Runde 15 – Weiterbauen:** nach dem Leuchtturm eine Windmühle und ein Hafen, fertige Bauwerke helfen allen
     für immer (mehr Fische nachts, billigeres Brot, mehr für Aufträge) (8); Münzen nicht mehr bei 9999 abgeschnitten (16).
-16. **Laufend:** Feinschliff (16).
+16. ✅ **Runde 16 – Ein Vorrat:** keine Rucksack-, Lager- und Ladungs-Jonglage mehr – alles an einem Ort,
+    Lagerhaus/Anhänger/Flugzeug geben nur Platz; voll → „🏪 Zum Markt“ (16, 5).
+17. **Laufend:** Feinschliff (16).

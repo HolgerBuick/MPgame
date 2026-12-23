@@ -122,10 +122,10 @@ export const TAP_ACTIONS = new Set(["chop", "mine", "mineOre", "mineGold", "harv
 /** The game rules in one place: everything possible on a tile. Used by the server (to check) and the client (menus). */
 /**
  * `near(dx, dy)`: the tile next to this one (only needed for bridges: they must start at land or another bridge).
- * `opts.empty`: for a storehouse, whether nothing is stored in it (only an empty one can be taken down).
+ * (Taking down a storehouse also needs one's things to fit in the room left; the server checks that.)
  */
 export function actionsAt(
-  tile: number, crop: Crop | undefined, now: number, near?: (dx: number, dy: number) => number, opts: { empty?: boolean } = {},
+  tile: number, crop: Crop | undefined, now: number, near?: (dx: number, dy: number) => number,
 ): ActionOption[] {
   if (crop) {
     const def = CROPS[crop.type];
@@ -158,7 +158,7 @@ export function actionsAt(
   if (tile === TILE.WATER) out.push({ id: "fish", cost: {}, gives: { fish: 1 }, needs: "rod" });
   if (tile === TILE.FENCE) out.push({ id: "build:gate", cost: { wood: 1 }, gives: {}, tile: TILE.GATE }); // fence wood is reused
   const built = BUILD_BY_TILE.get(tile);
-  if (built && (tile !== TILE.STORE || opts.empty !== false)) out.push({ id: "remove", cost: {}, gives: built.cost, tile: built.on?.[0] ?? TILE.GRASS });
+  if (built) out.push({ id: "remove", cost: {}, gives: built.cost, tile: built.on?.[0] ?? TILE.GRASS });
   return out;
 }
 

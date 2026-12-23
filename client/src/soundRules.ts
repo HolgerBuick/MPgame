@@ -1,5 +1,5 @@
 // Which sound goes with which event: all of these decisions in one place (pure functions, the game calls play()).
-import { ITEMS, RAM_HP, TILE, TILES, isSolid, type Inventory, type ItemId, type VehicleKind } from "@mpgame/shared";
+import { ITEMS, RAM_HP, TILE, TILES, isSolid, type Inventory, type ItemId } from "@mpgame/shared";
 import type { Sfx } from "./sfx";
 
 /** A tile near me changed from `before` to `after` (`by`: someone built it; `wasBuilt`: it had been built; `damaged`: rammed). */
@@ -19,9 +19,9 @@ export function cropSound(had: boolean, has: boolean, watered = false): Sfx | nu
   return !had && has ? "sow" : null;
 }
 
-/** Things were moved for me. */
-export function movedSound(into: VehicleKind | "store" | "bag" | "gone"): Sfx {
-  return into === "store" ? "store" : into === "bag" ? "unload" : into === "gone" ? "toss" : "load";
+/** Things were moved for me: taken back ("bag") or thrown away ("gone"). */
+export function movedSound(into: "bag" | "gone"): Sfx {
+  return into === "bag" ? "unload" : "toss";
 }
 
 /** My backpack changed (not by a move: those have their own sound). */

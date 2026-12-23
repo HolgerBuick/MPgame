@@ -10,6 +10,8 @@ import { Reports } from "../server/src/reports";
 import { Bucket, MSG_PER_SEC, Window } from "../server/src/limit";
 import { CROPS, GOALS, TILE, WORLD_H, WORLD_W, dayNumber, goalKey } from "@mpgame/shared";
 import { Push, pushDue, whatToTell } from "../server/src/push";
+import { migrate } from "../server/src/manager";
+import { SAVE_VERSION, type SavedWorld } from "../server/src/store";
 
 test("backups: a copy at start and one a day, old ones removed", async () => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), "mpgame-backup-"));
@@ -157,4 +159,22 @@ test("push: a real message can be built for a browser's address (encrypted, sign
   assert.equal(req.method, "POST");
   assert.ok(String(req.headers.Authorization).startsWith("vapid t="));
   assert.ok((req.body as Buffer).length > 20);
+});
+
+test("save version 4: what lay in storehouses and vehicles joins the owner's things", () => {
+  const tiles = new Array(WORLD_W * WORLD_H).fill(TILE.GRASS);
+  tiles[0] = TILE.MARKET; tiles[5] = TILE.STORE; tiles[9] = TILE.STORE;
+  const w = {
+    id: "00000001", name: "old", code: "X", owner: "a", w: WORLD_W, h: WORLD_H, version: 3, tiles,
+    crops: {}, damage: {}, builtBy: { 5: "a", 9: "b" }, positions: {}, stats: {}, created: 0,
+    inventories: { a: { coins: 5, wood: 10 }, b: { coins: 1 } },
+    stores: { 5: { wood: 40, wheat: 3 }, 9: { stone: 7, nonsense: 4 } },
+    parked: { "a/trailer": { x: 3, y: 3, cargo: { fish: 2 } }, "b/plane": { x: 4, y: 4, cargo: { gold: 1 } } },
+  } as unknown as SavedWorld;
+  migrate(w);
+  assert.equal(w.version, SAVE_VERSION);
+  assert.deepEqual(w.inventories.a, { coins: 5, wood: 50, wheat: 3, fish: 2 });
+  assert.deepEqual(w.inventories.b, { coins: 1, stone: 7, gold: 1 });
+  assert.equal(w.stores, undefined);
+  assert.deepEqual(w.parked?.["a/trailer"], { x: 3, y: 3 });
 });

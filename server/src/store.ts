@@ -8,7 +8,7 @@ import type { Animal, Inventory, Landmark, Order, Project } from "@mpgame/shared
  * The save format's version. When a change needs old saves to be converted, raise it and add a step to `migrate`
  * in manager.ts (old saves are converted when the server loads them; a backup from before is in data/backups).
  */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 export interface SavedWorld {
   /** save format version (missing: from before versions were counted) */
@@ -33,15 +33,15 @@ export interface SavedWorld {
   positions: Record<string, { x: number; y: number }>;
   /** who built what: tile index -> player id */
   builtBy: Record<string, string>;
-  /** storehouse contents: tile index -> items (only its builder uses it) */
-  stores: Record<string, Record<string, number>>;
+  /** saves before version 4 only: storehouse contents, tile index -> items (now everything is in `inventories`) */
+  stores?: Record<string, Record<string, number>>;
   /** wooden buildings hit by a tractor: tile index -> hits */
   damage: Record<string, number>;
   /** what happened to a player's things while they were away */
   notices: Record<string, { k: "rammed" | "broken" | "hit" | "shotDown"; who: string; tile: number; x: number; y: number; at: number }[]>;
   /** hits on each player's plane */
   planeDamage?: Record<string, number>;
-  /** vehicles nobody sits in: "userId/tractor" -> where it stands */
+  /** vehicles nobody sits in: "userId/tractor" -> where it stands (cargo: saves before version 4 only) */
   parked?: Record<string, { x: number; y: number; h?: number; cargo?: Inventory }>;
   /** the market orders everyone can deliver, and the id the next one gets */
   orders?: Order[];

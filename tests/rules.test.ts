@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   ANIMALS, ANIMAL_KINDS, DAILY_GIFTS, GOALS, LUCKY_CHANCE, dailyGift, dayNumber, levelReward, rollLucky, BAG_SIZE, BUILDS, CRAFTS, RECIPES, RECIPE_IDS, WEATHER_SLOT_MS, isRaining, levelOf, xpForLevel, xpOf, EMOTES, FISHING, ITEMS, ORDER_COUNT, ORDER_ITEMS, PLANE_CARGO, TILE, TRAILER_SIZE, WORLD_W, WORLD_H,
-  actionsAt, canAfford, capacityOf, findPath, fits, loadOf, makeOrder, planRoute, rollCatch, takesRoom, type ItemId,
+  actionsAt, canAfford, roomOf, STORE_SIZE, findPath, fits, loadOf, makeOrder, planRoute, rollCatch, takesRoom, type ItemId,
   CROPS, FIRST_CROP_MS, nextStreak, plantedAt, ALBUM, TASKS, TASKS_PER_DAY, pickTasks, wantedItems, sellPrice, eventAt,
   EVENT_SLOT_MS, endlessGoal, XP, PROJECT_BY_ID, PROJECTS, nextProject, orderPay, recipeCost, HARBOR_ORDER_BONUS, MILL_WHEAT_SAVE, stackLimit, MAX_STACK, projectMissing, projectShare, giftable, lookCode, isLook, SHIRT_COUNT,
   HAT_COUNT, DECO_BUILDS, TILES, watered, thirsty, WATER_SAVE, SEASONS, SEASON_CROP, seasonAt, seasonEnds, isNight, DAY_MS,
@@ -26,14 +26,14 @@ test("every item has an icon; things for sale have prices that make sense", () =
   }
 });
 
-test("room: coins and tools take none; trailer and plane add room", () => {
+test("room: coins and tools take none; storehouses, trailer and plane add room wherever they are", () => {
   assert.equal(takesRoom("coins"), false);
   assert.equal(takesRoom("rod"), false);
   assert.equal(takesRoom("fish"), true);
   assert.equal(loadOf({ coins: 500, wood: 3, fish: 2, rod: 1 }), 5);
-  assert.equal(capacityOf({}), BAG_SIZE);
-  assert.equal(capacityOf({ trailer: true }), BAG_SIZE + TRAILER_SIZE);
-  assert.equal(capacityOf({ flying: true }), BAG_SIZE + PLANE_CARGO);
+  assert.equal(roomOf({ stores: 0, trailer: false, plane: false }), BAG_SIZE);
+  assert.equal(roomOf({ stores: 2, trailer: false, plane: false }), BAG_SIZE + 2 * STORE_SIZE);
+  assert.equal(roomOf({ stores: 1, trailer: true, plane: true }), BAG_SIZE + STORE_SIZE + TRAILER_SIZE + PLANE_CARGO);
   assert.equal(fits({ wood: 49 }, { wood: 1 }), true);
   assert.equal(fits({ wood: 50 }, { wood: 1 }), false);
   assert.equal(fits({ wood: 50 }, { stone: 2 }, { wood: 2 }), true, "what is paid makes room");

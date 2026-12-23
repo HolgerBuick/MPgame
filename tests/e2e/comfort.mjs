@@ -1,6 +1,6 @@
 // Comfort (protocol, API, then the phone browser): throwing something away can be undone, ideas/problems and
 // browser errors reach the admins, bigger text, the map marks ripe fields and hungry animals, loading tips,
-// a full backpack explains itself and offers the storehouse.
+// no room left explains itself and offers the way to the market, where everything sells at once.
 import { B, sleep, ok, start, stop, api, join, send, editSave, dayNow, setup, W, OUT, chromium, enterGame, closeCards } from "./lib.mjs";
 setup("comfort");
 await start();
@@ -17,7 +17,6 @@ editSave(w.id, (save) => {
   }
   save.tiles[50 * W + 30] = 5; save.crops[50 * W + 30] = { type: "wheat", at: Date.now() - 3_600_000 }; // ripe
   save.tiles[50 * W + 35] = 5; save.crops[50 * W + 35] = { type: "wheat", at: Date.now() - 3_600_000 }; // ripe, for the full bag
-  save.tiles[53 * W + 37] = 12; save.builtBy[53 * W + 37] = id; // my storehouse
   save.positions[id] = { x: 32.5, y: 48.5 };
   save.inventories[id] = { coins: 50, wood: 5, stone: 3, fish: 42 }; // 50: full (a harvest of 5 never fits)
   save.stats[id] = { lvlPaid: 99, dailyDay: dayNow(), chop: 1, "goal:chop": 1 };
@@ -81,7 +80,7 @@ const dot = await p.evaluate(() => {
 ok("a yellow dot on the ripe field: " + dot, dot[0] > 200 && dot[1] > 180 && dot[2] < 120);
 await p.screenshot({ path: OUT + "/comfort-map.png" });
 await p.click("#sheetClose"); await sleep(300);
-// a full backpack: harvesting fails, the message says why and offers the storehouse, which takes it all
+// no room left: harvesting fails, the message says why and offers the way to the market
 await p.evaluate(() => (window.__sfx = []));
 // tap the field once the camera stands still (it glides after the figure for a while)
 const tapField = async () => {
@@ -100,13 +99,23 @@ for (let tries = 0; tries < 3 && !(await p.textContent("#toasts")).includes("Kei
   for (let k = 0; k < 30 && !(await p.textContent("#toasts")).includes("Kein Platz"); k++) await sleep(200);
 }
 const full = await p.textContent("#toasts");
-ok("full: how full, what helps, a storehouse button: " + full, /Kein Platz mehr im Rucksack \(4\d\/50\)/.test(full) && full.includes("in dein Lagerhaus") && (await p.isVisible("#toasts button:has-text('Alles ins Lagerhaus')")));
+ok("full: how full, what helps, a market button: " + full, /Kein Platz mehr \(4\d\/50\)/.test(full) && full.includes("Lagerhaus") && (await p.isVisible("#toasts button:has-text('Zum Markt')")));
 await p.screenshot({ path: OUT + "/comfort-full.png" });
-await p.click("#toasts button:has-text('Alles ins Lagerhaus')");
+await p.click("#toasts button:has-text('Zum Markt')");
+// the figure walks to the market and its sheet is open: "sell everything" once standing there
+const sellAll = "#sheetBody button.bigBtn:has-text('Alles verkaufen')";
+for (let k = 0; k < 150 && !(await p.isEnabled(sellAll).catch(() => false)); k++) await sleep(200);
+await p.click(sellAll, { timeout: 10000 });
 let bag = {};
-for (let k = 0; k < 60; k++) { bag = await p.evaluate(() => window.__inv()); if (bag && !bag.fish) break; await sleep(200); }
-ok("everything walked into the storehouse: " + JSON.stringify(bag), bag && !bag.fish && !bag.wood);
-// (the camera may still glide after the walk to the storehouse: tap again if the first tap missed the field)
+for (let k = 0; k < 30; k++) { bag = await p.evaluate(() => window.__inv()); if (bag && !bag.fish) break; await sleep(200); }
+ok("walked to the market and sold the catch: " + JSON.stringify(bag), bag && !bag.fish && bag.coins > 50);
+// my things: a bar for the room and what makes it
+await p.click("#bagBtn"); await sleep(500);
+const roomText = await p.textContent("#sheetBody");
+ok("my things show the room: " + roomText.slice(0, 160), (await p.isVisible("#roomBar")) && roomText.includes("Platz belegt") && roomText.includes("🎒 50"));
+await p.screenshot({ path: OUT + "/comfort-things.png" });
+await p.click("#sheetClose"); await sleep(300);
+// (the camera may still glide after the walk back: tap again if the first tap missed the field)
 for (let tries = 0; tries < 3 && !bag?.wheat; tries++) {
   await tapField();
   for (let k = 0; k < 25 && !bag?.wheat; k++) { await sleep(200); bag = await p.evaluate(() => window.__inv()); }

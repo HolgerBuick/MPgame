@@ -1,13 +1,13 @@
 // The top bar (coins, wood, stone, backpack, level), things flying into it, the vehicle button, notices, emotes,
 // day/rain messages.
 import {
-  ITEMS, ITEM_IDS, TILE, EMOTES, capacityOf, loadOf, isRaining, levelOf, type Inventory, type Notice,
+  ITEMS, ITEM_IDS, TILE, EMOTES, loadOf, isRaining, levelOf, type Inventory, type Notice,
 } from "@mpgame/shared";
 import { lang, t, tileName } from "../i18n";
 import { currentSeason, darkness, dayTime } from "../daytime";
 import { play as sound } from "../sfx";
 import { $, el, show, toast } from "./dom";
-import { game, inv, selection, stats } from "./state";
+import { game, inv, room, selection, stats } from "./state";
 import { have } from "./format";
 import { renderActions } from "./actions";
 
@@ -53,7 +53,7 @@ export function renderChips(instant = false) {
   countTo("cCoins", "🪙", have("coins"), instant);
   countTo("cWood", "🪵", have("wood"), instant);
   countTo("cStone", "🪨", have("stone"), instant);
-  const load = loadOf(inv), cap = capacityOf(rideNow());
+  const load = loadOf(inv), cap = room.size;
   $("cLoad").textContent = `🎒 ${load}/${cap}`;
   $("cLoad").classList.toggle("full", load >= cap);
   renderFly();

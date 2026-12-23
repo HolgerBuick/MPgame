@@ -28,10 +28,8 @@ test("sounds: every change near me has the right one", () => {
   assert.equal(cropSound(false, true), "sow");
   assert.equal(cropSound(true, false), null, "harvest has its own sound (the backpack)");
   assert.equal(cropSound(true, true, true), "splash", "watering");
-  assert.equal(movedSound("store"), "store");
   assert.equal(movedSound("bag"), "unload");
   assert.equal(movedSound("gone"), "toss");
-  assert.equal(movedSound("plane"), "load");
   assert.equal(invSound({ coins: 1 }, { coins: 5 }), "coins");
   assert.equal(invSound({ coins: 5, seeds: 0 }, { coins: 3, seeds: 1 }), "buy");
   assert.equal(invSound({}, { fish: 1 }), "harvest");

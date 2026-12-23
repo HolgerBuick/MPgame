@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import {
   CROPS, ITEMS, flowersNear, HIVE_FLOWER_SAVE, RAM_HP, REACH, TAP_ACTIONS, hasTool, isRaining, TILE, TILES, WORLD_H, WORLD_W, actionsAt, canAfford, isSolid, steer, LAND_MS, TICK_RATE,
-  type ActionOption, type Notice, type Order, type Animal, type AnimalKind, type RecipeId, ANIMALS, type ParkedVehicle, type VehicleKind, type ClientMsg, type Crop, type Inventory, type ItemId, type PlayerState, type ServerMsg, type Stats, type Project, type Landmark, PROJECT_BY_ID,
+  type ActionOption, type Notice, type Order, type Animal, type AnimalKind, type RecipeId, ANIMALS, type ParkedVehicle, type ClientMsg, type Crop, type Inventory, type ItemId, type PlayerState, type ServerMsg, type Stats, type Project, type Landmark, PROJECT_BY_ID, type RoomParts,
 } from "@mpgame/shared";
 import { Ambient, darkness, dayTime } from "./ambient";
 import { currentSeason } from "./daytime";
@@ -26,6 +26,9 @@ const INTERP_MS = 100;
 const TICK_MS = 1000 / TICK_RATE;
 /** One position from the server, with the server time it belongs to. */
 type Snap = { t: number; p: PlayerState };
+
+/** How much room my things have, and what makes it (from the server). */
+export type Room = RoomParts & { size: number };
 
 export interface GameHandle {
   destroy(): void;
@@ -59,14 +62,10 @@ export interface GameHandle {
   ride(): { flying: boolean; tractor: boolean; trailer: boolean };
   /** My vehicles standing somewhere (not the one I sit in). */
   myVehicles(): ParkedVehicle[];
-  /** Load (n > 0) into / unload (n < 0) from my parked vehicle. */
-  cargo(kind: VehicleKind, item: ItemId, n: number): void;
-  /** Everything from the backpack into my vehicle ("in") or as much as fits out of it ("out"); walks there. */
-  cargoAll(kind: VehicleKind, dir: "in" | "out"): void;
-  /** Everything from the backpack and the vehicles beside it into my storehouse; walks there. */
-  storeAll(i: number): void;
   /** My storehouses, nearest first. */
   myStores(): number[];
+  /** Did I build what stands on tile index i? */
+  builtByMe(i: number): boolean;
   /** Distance (tiles) from me to the middle of tile (x, y). */
   dist(x: number, y: number): number;
   /** Walk (or fly) to tile (x, y). */
@@ -77,8 +76,6 @@ export interface GameHandle {
   gotoMarket(): void;
   /** Tile index of the market closest to me. */
   nearestMarket(): number;
-  /** Storehouse at tile index i: put in (n > 0), take out (n < 0), or just look (0); from: my vehicle beside it. */
-  store(i: number, item?: ItemId, n?: number, from?: VehicleKind): void;
   /** Standing next to tile index i. */
   near(i: number): boolean;
   /** Hand in a market order. */
@@ -131,10 +128,8 @@ export interface Selection {
   tile: number;
   crop?: Crop;
   options: ActionOption[];
-  /** one of my vehicles was tapped (it stands there): get in, load, unload */
+  /** one of my vehicles was tapped (it stands there): get in */
   vehicle?: ParkedVehicle;
-  /** one of my storehouses was tapped (tile index): store everything, or open it */
-  store?: number;
   /** one of my animals was tapped: feed, collect, follow, stay, sell */
   animal?: Animal;
   /** my kitchen was tapped (tile index): cook */
@@ -148,7 +143,7 @@ interface Callbacks {
   /** Small pictures of every tile type (data URLs, by tile id), for menus. */
   onTileIcons(icons: string[]): void;
   onSelect(sel: Selection | null): void;
-  onInv(items: Inventory, stats: Stats): void;
+  onInv(items: Inventory, stats: Stats, room?: Room): void;
   onToast(text: string): void;
   /** a finger held on the map: what is there (name, what it is for, whose it is) */
   onInfo(text: string): void;
@@ -161,7 +156,6 @@ interface Callbacks {
   /** Something happened to my things (`old`: while I was away). */
   onNotice(n: Notice, old: boolean): void;
   /** Contents of one of my storehouses. */
-  onStorage(i: number, items: Inventory): void;
   /** Tapped the market (tile index i): open its sheet. */
   onOpen(kind: "market" | "project", i: number): void;
   /** I got into or out of a vehicle. */
@@ -169,7 +163,7 @@ interface Callbacks {
   /** Where my vehicles stand changed (or what is loaded in them). */
   onVehicles(): void;
   /** Things were moved for me (into a vehicle, the storehouse or the backpack). */
-  onMoved(items: Inventory, into: VehicleKind | "store" | "bag" | "gone"): void;
+  onMoved(items: Inventory, into: "bag" | "gone"): void;
   /** I took something down (n since the last pause, giving these materials back): it can be undone */
   onRemoved(n: number, gives: Inventory): void;
   /** The market orders changed (done: someone just delivered one). */
@@ -498,7 +492,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         if (!this.ambient) this.ambient = new Ambient(this, T, WORLD_W, WORLD_H, (x, y) => tiles[y * WORLD_W + x], serverNow);
         cb.onWorld(m.world.name, m.world.code);
         lastInv = m.inv;
-        cb.onInv(m.inv, m.stats);
+        cb.onInv(m.inv, m.stats, m.room);
       } else if (m.t === "reward") {
         if (m.why === "lucky") this.luckyBurst(m.gives);
         else if (m.why === "prize") this.luckyBurst(m.gives, t("prize"), m.x, m.y); // bursts out of the field
@@ -525,7 +519,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       } else if (m.t === "inv") {
         if (lastInv) this.showGain(lastInv, m.items);
         lastInv = m.items;
-        cb.onInv(m.items, m.stats);
+        cb.onInv(m.items, m.stats, m.room);
       } else if (m.t === "crop") {
         if (this.nearMe(m.i)) {
           const watered = !!m.crop?.wet && crops.has(m.i) && !crops.get(m.i)!.wet && !isRaining(serverNow());
@@ -581,8 +575,6 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       } else if (m.t === "notice") {
         cb.onNotice(m.notice, false);
         play("alert");
-      } else if (m.t === "storage") {
-        cb.onStorage(m.i, m.items);
       } else if (m.t === "queue") {
         queued = new Set(m.tiles);
         cb.onQueue(queued.size);
@@ -685,7 +677,6 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
           parkedObjs.push(this.add.ellipse(x, y + 4, 30, 10, 0x000000, 0.25).setDepth(1.6));
           parkedObjs.push(this.add.image(x, y - T * 0.15, planeTexture(this, v.owner, look)).setScale(0.36).setRotation(h).setDepth(1.7));
         }
-        if (v.cargo) parkedObjs.push(this.add.text(x + T * 0.35, y - T * 0.35, "📦", { fontSize: "14px" }).setOrigin(0.5).setDepth(1.75));
         if (v.owner === you) parkedObjs.push(this.add.circle(x, y + T * 0.45, 3, 0xffd34d).setDepth(1.75)); // mine: a little dot
       }
     }
@@ -1518,12 +1509,6 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     selected = options.length ? { x, y, tile: tiles[i], crop: crops.get(i), options } : null;
     cb.onSelect(selected);
   }
-  function selectStore(x: number, y: number) {
-    const i = y * WORLD_W + x;
-    selected = { x, y, tile: tiles[i], options: [], store: i };
-    send({ t: "store", i }); // what is inside
-    cb.onSelect(selected);
-  }
   function deselect() {
     if (selected) { selected = null; cb.onSelect(null); }
   }
@@ -1560,11 +1545,10 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         && Math.hypot(e.target.x - (x + 0.5), e.target.y - 1 - (y + 0.5)) < 1.6); // the plane is drawn a tile above its position
       if (plane) { flash = { x, y, until: performance.now() + 300, ok: true }; send({ t: "shoot", at: plane[0] }); return; }
     }
-    if (me.target.flying) { // in the air: fly there and land (next to a market or my storehouse: open it)
+    if (me.target.flying) { // in the air: fly there and land (next to a market: open it)
       flash = { x, y, until: performance.now() + 300, ok: true };
       walk(x, y, null);
       if (tiles[i] === TILE.MARKET) cb.onOpen("market", i);
-      else if (tiles[i] === TILE.STORE && builtBy.get(i) === you) selectStore(x, y); // lands beside it: then "store everything"
       else deselect();
       return;
     }
@@ -1618,12 +1602,6 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       flash = { x, y, until: performance.now() + 300, ok: true };
       selected = { x, y, tile: tiles[i], options: [], vehicle: mine };
       cb.onSelect(selected);
-      return;
-    }
-    // one of my storehouses: "store everything" (walks there by itself) or open it
-    if (!armed && tiles[i] === TILE.STORE && builtBy.get(i) === you) {
-      flash = { x, y, until: performance.now() + 300, ok: true };
-      selectStore(x, y);
       return;
     }
     // the market: walk there and open it
@@ -1803,9 +1781,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       return { flying: !!p?.flying, tractor: !!p?.tractor, trailer: !!p?.trailer };
     },
     myVehicles: () => parked.filter((v) => v.owner === you),
-    cargo(kind, item, n) { send({ t: "cargo", kind, item, n }); },
-    cargoAll(kind, dir) { send({ t: "cargoAll", kind, dir }); },
-    storeAll(i) { send({ t: "storeAll", i }); },
+    builtByMe: (i) => builtBy.get(i) === you,
     myStores() {
       const me = players.get(you)?.target;
       const list: number[] = [];
@@ -1832,7 +1808,6 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       if (i >= 0) walk(i % WORLD_W, Math.floor(i / WORLD_W), null);
     },
     nearestMarket: () => nearestMarket(),
-    store(i, item, n, from) { send({ t: "store", i, item, n, from }); },
     near,
     setBottomInset(px) { bottomInset = px; },
     deliver(id) { send({ t: "deliver", id }); },

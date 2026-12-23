@@ -2,7 +2,7 @@
 // Functions of a running World (server/src/world.ts), split out by topic; `w` is the world.
 import {
   AREA_ACTIONS, DRIVE_UNDER, TILE, WORLD_H, WORLD_W, HEAL_EVERY_MS, VEHICLES, type ParkedVehicle, type VehicleKind,
-  RAM_EVERY_MS, RAM_HP, loadOf, takesRoom, type FailReason, type Inventory, type ItemId, LAND_MS, clearLine,
+  RAM_EVERY_MS, RAM_HP, loadOf, type FailReason, LAND_MS, clearLine, TRAILER_SIZE, PLANE_CARGO,
 } from "@mpgame/shared";
 import type { Conn, World } from "../world.js";
 import { round, SPAWN } from "../util.js";
@@ -51,38 +51,23 @@ export function parkedOf(w: World, c: Conn, kind: VehicleKind) { return parkedAl
 export function vehicleList(w: World): ParkedVehicle[] {
   return Object.entries(parkedAll(w)).map(([k, v]) => {
     const [owner, kind] = k.split("/") as [string, VehicleKind];
-    return { owner, kind, x: v.x, y: v.y, ...(v.h !== undefined ? { h: v.h } : {}), ...(v.cargo && Object.keys(v.cargo).length ? { cargo: { ...v.cargo } } : {}) };
+    return { owner, kind, x: v.x, y: v.y, ...(v.h !== undefined ? { h: v.h } : {}) };
   });
 }
 
 export function sendVehicles(w: World) { w.dirty = true; w.broadcast({ t: "vehicles", list: vehicleList(w) }); }
 
-/**
- * Leave vehicle `kind` standing at (x, y), pointing `h`; what no longer fits in what I carry stays in it (biggest
- * piles first).
- */
+/** Leave vehicle `kind` standing at (x, y), pointing `h` (its room stays part of my things wherever it stands). */
 export function park(w: World, c: Conn, kind: VehicleKind, x: number, y: number, h = c.heading) {
-  const inv = w.inventory(c.user.id), cargo: Inventory = {};
-  let over = loadOf(inv) - w.cap(c);
-  for (const k of (Object.keys(inv) as ItemId[]).filter(takesRoom).sort((a, b) => (inv[b] ?? 0) - (inv[a] ?? 0))) {
-    if (over <= 0) break;
-    const m = Math.min(over, inv[k] ?? 0);
-    if (m <= 0) continue;
-    inv[k] = (inv[k] ?? 0) - m;
-    cargo[k] = m;
-    over -= m;
-  }
-  parkedAll(w)[`${c.user.id}/${kind}`] = { x: round(x), y: round(y), h: round(h), ...(Object.keys(cargo).length ? { cargo } : {}) };
+  parkedAll(w)[`${c.user.id}/${kind}`] = { x: round(x), y: round(y), h: round(h) };
   sendVehicles(w);
   w.sendInv(c);
 }
 
-/** Take vehicle `kind` (it is near): its load comes with me. */
+/** Take vehicle `kind` (it is near). */
 export function unpark(w: World, c: Conn, kind: VehicleKind) {
-  const v = parkedOf(w, c, kind);
-  if (!v) return;
+  if (!parkedOf(w, c, kind)) return;
   delete parkedAll(w)[`${c.user.id}/${kind}`];
-  if (v.cargo) w.give(c, v.cargo);
   sendVehicles(w);
   w.sendInv(c);
 }
@@ -226,12 +211,12 @@ export function checkVehicles(w: World, c: Conn) {
   if (changed) sendVehicles(w);
 }
 
-/** Selling a vehicle at the market: it must be empty; if I sit in it, I get out first. */
+/** Selling a vehicle at the market: my things must still fit without its room; if I sit in it, I get out first. */
 export function sellVehicle(w: World, c: Conn, kind: VehicleKind): boolean {
+  const size = kind === "trailer" ? TRAILER_SIZE : kind === "plane" ? PLANE_CARGO : 0;
+  if (size && loadOf(w.inventory(c.user.id)) > w.cap(c) - size) { w.fail(c, "roomInUse"); return false; }
   if (kind === "tractor") leaveTractor(w, c);
   if (kind === "trailer") unhitch(w, c);
-  const v = parkedOf(w, c, kind);
-  if (v?.cargo && loadOf(v.cargo) > 0) { w.fail(c, "notEmpty"); return false; }
   delete parkedAll(w)[`${c.user.id}/${kind}`];
   sendVehicles(w);
   return true;

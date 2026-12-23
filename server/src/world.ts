@@ -2,7 +2,7 @@ import type { WebSocket } from "ws";
 import {
   AREA_ACTIONS, CROPS, INTEREST_RADIUS, MAX_PLAYERS_PER_WORLD, stackLimit, START_ITEMS, HALF, blockedAt, clearLine,
   TICK_RATE, TILE, WORLD_H, WORLD_W, actionsAt, canAfford, inReach, isBuilt, isSolid, planRoute, smoothPath, steer,
-  routeSpeed, speedOf, type Point, type Ride, capacityOf, fits, loadOf, type FailReason, type Notice, type ActionOption, EMOTES, levelOf,
+  routeSpeed, speedOf, type Point, type Ride, roomOf, type RoomParts, STORE_SIZE, fits, loadOf, type FailReason, type Notice, type ActionOption, EMOTES, levelOf,
   levelReward, type ClientMsg, type Crop, type CropState, type Inventory, type ItemId, type PlayerState,
   type ServerMsg, type Stats, type Tile, plantedAt, eventAt, ITEMS, PRIZE_CHANCE, PRIZE_EXTRA, isLook, toolBonus, hasTool, HOME,
   isRaining, thirsty, watered, flowersNear, hiveStart, countWeek,
@@ -13,7 +13,7 @@ import { round, SPAWN } from "./util.js";
 import { claimDaily, claimGoal, grant, lucky, offerDaily, payBadges } from "./features/rewards.js";
 import { craft, deliver, fish, orders, reel, stepFishing, trade } from "./features/market.js";
 import { animalCmd, animals, buyAnimal, cook, stepAnimals } from "./features/farm.js";
-import { cargo, cargoAll, drop, noteRemoved, spill, spillRoom, store, storeAll, undrop, unremove, type Removed } from "./features/storage.js";
+import { drop, noteRemoved, undrop, unremove, type Removed } from "./features/storage.js";
 import { board, checkVehicles, drive, fly, getOut, heal, leaveTractor, pushAgainst, ram, stepLanding, unhitch, vehicleList } from "./features/vehicles.js";
 import { flak, shoot } from "./features/combat.js";
 import { albumSeen, ensureTasks, taskProgress } from "./features/daily.js";
@@ -126,7 +126,7 @@ export class World {
 
     const crops: CropState[] = Object.entries(this.data.crops).map(([i, c]) => ({ i: Number(i), ...(c as Crop) }));
     this.send(ws, {
-      t: "welcome", you: user.id, now: Date.now(), inv: this.inventory(user.id), stats: this.stats(user.id), crops,
+      t: "welcome", you: user.id, now: Date.now(), inv: this.inventory(user.id), stats: this.stats(user.id), room: this.roomInfo(user.id), crops,
       builtBy: this.data.builtBy, damage: this.data.damage, notices: this.data.notices[user.id] ?? [], owners: this.owners(),
       world: { name: this.data.name, code: this.data.code, w: WORLD_W, h: WORLD_H, tiles: this.data.tiles },
     });
@@ -179,20 +179,12 @@ export class World {
       c.implement = typeof msg.action === "string" && msg.action.length < 40 ? msg.action : null;
       c.workedFrom = -1; // start working right where the tractor stands
       c.toldFail = false;
-    } else if (msg.t === "store") {
-      store(this, c, msg.i, msg.item, msg.n, msg.from);
     } else if (msg.t === "fly") {
       fly(this, c, !!msg.on);
     } else if (msg.t === "drive") {
       if (msg.on) board(this, c, "tractor"); else leaveTractor(this, c);
     } else if (msg.t === "hitch") {
       if (msg.on) board(this, c, "trailer"); else unhitch(this, c);
-    } else if (msg.t === "cargoAll") {
-      cargoAll(this, c, msg.kind, msg.dir);
-    } else if (msg.t === "storeAll") {
-      storeAll(this, c, msg.i);
-    } else if (msg.t === "cargo") {
-      cargo(this, c, msg.kind, msg.item, msg.n);
     } else if (msg.t === "drop") {
       drop(this, c, msg.item, msg.n);
     } else if (msg.t === "undrop") {
@@ -276,7 +268,7 @@ export class World {
       if (st.lvlPaid >= 3) news(this, c, "level", st.lvlPaid);
     }
     payBadges(this, c);
-    this.send(c.ws, { t: "inv", items: { ...this.inventory(c.user.id) }, stats: { ...this.stats(c.user.id) } });
+    this.send(c.ws, { t: "inv", items: { ...this.inventory(c.user.id) }, stats: { ...this.stats(c.user.id) }, room: this.roomInfo(c.user.id) });
   }
   /** Go next to tile (x, y) (onto it: `onto`), then do `then`; right away if already there. */
   /** `end`: an exact spot to finish on (where a vehicle stands), if it can be reached in a straight line. */
@@ -332,9 +324,29 @@ export class World {
   }
 
   hasTractor(c: Conn) { return c.driving; }
-  /** What I can carry right now (backpack, + trailer behind my tractor, + the plane I fly). */
-  cap(c: Conn) { return capacityOf({ trailer: c.driving && c.hitched, flying: c.flying }); }
+  /**
+   * The room a player's things have, wherever they are: the backpack, every storehouse they built, and their trailer
+   * and plane (all things are in one place, so nobody has to carry them back and forth).
+   */
+  roomParts(userId: string): RoomParts {
+    const inv = this.inventory(userId);
+    return { stores: this.storesOf(userId), trailer: (inv.trailer ?? 0) > 0, plane: (inv.plane ?? 0) > 0 };
+  }
+  room(userId: string) { return roomOf(this.roomParts(userId)); }
+  roomInfo(userId: string) { const p = this.roomParts(userId); return { ...p, size: roomOf(p) }; }
+  cap(c: Conn) { return this.room(c.user.id); }
   fits(c: Conn, gives: Inventory, cost: Inventory = {}) { return fits(this.inventory(c.user.id), gives, cost, this.cap(c)); }
+  /** How many storehouses each player built (counted again when a storehouse appears or goes). */
+  private storeCount: Map<string, number> | null = null;
+  storesOf(userId: string) {
+    if (!this.storeCount) {
+      this.storeCount = new Map();
+      for (const [i, by] of Object.entries(this.data.builtBy)) {
+        if (this.data.tiles[Number(i)] === TILE.STORE) this.storeCount.set(by, (this.storeCount.get(by) ?? 0) + 1);
+      }
+    }
+    return this.storeCount.get(userId) ?? 0;
+  }
 
   fail(c: Conn, reason: FailReason) {
     this.send(c.ws, { t: "fail", reason });
@@ -342,6 +354,7 @@ export class World {
 
   // ---- using an item (or bare hands) on a tile ----
   setTile(i: number, tile: number, by: string | null = null) {
+    if (tile === TILE.STORE || this.data.tiles[i] === TILE.STORE) this.storeCount = null; // room changes
     this.data.tiles[i] = tile;
     if (this.data.damage[i]) { delete this.data.damage[i]; this.broadcast({ t: "damage", i, hits: 0 }); }
     if (by) this.data.builtBy[i] = by; else delete this.data.builtBy[i];
@@ -380,8 +393,7 @@ export class World {
       const nx = x + dx, ny = y + dy;
       return nx < 0 || ny < 0 || nx >= WORLD_W || ny >= WORLD_H ? TILE.WATER : this.data.tiles[ny * WORLD_W + nx];
     };
-    const empty = !this.data.stores[i] || !Object.keys(this.data.stores[i]).length;
-    return actionsAt(this.data.tiles[i], this.data.crops[i] as Crop | undefined, Date.now(), near, { empty });
+    return actionsAt(this.data.tiles[i], this.data.crops[i] as Crop | undefined, Date.now(), near);
   }
 
   /**
@@ -404,7 +416,9 @@ export class World {
     if (owner && owner !== c.user.id) return "notYours"; // only the builder may change what they built
     if (!canAfford(this.inventory(c.user.id), opt.cost)) return "cantAfford";
     if (opt.needs && !hasTool(this.inventory(c.user.id), opt.needs)) return opt.needs === "can" ? "needCan" : "needRod";
-    if (!this.fits(c, opt.gives, opt.cost) && !spillRoom(this, c, loadOf(opt.gives) - loadOf(opt.cost))) return "full";
+    if (!this.fits(c, opt.gives, opt.cost)) return "full";
+    // a storehouse taken down takes its room with it: only if everything still fits without it
+    if (opt.id === "remove" && this.data.tiles[i] === TILE.STORE && loadOf(this.inventory(c.user.id)) + loadOf(opt.gives) > this.cap(c) - STORE_SIZE) return "roomInUse";
     if (opt.tile !== undefined && isSolid(opt.tile) && this.someoneOn(x, y)) return "inTheWay";
     if (opt.id === "fish") return fish(this, c, x, y);
 
@@ -424,7 +438,6 @@ export class World {
       }
     }
     this.add(c, opt.id);
-    spill(this, c, opt.gives);
     lucky(this, c, opt.id);
     if (opt.tile !== undefined) this.setTile(i, opt.tile, isBuilt(opt.tile) ? c.user.id : null);
     if (opt.water) this.setCrop(i, watered(this.data.crops[i] as Crop));

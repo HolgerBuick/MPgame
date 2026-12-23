@@ -1,6 +1,6 @@
-// The bottom sheets: backpack, market (with tabs), storehouse, map and the ☰ menu.
+// The bottom sheets: my things, market (with tabs), map and the ☰ menu.
 import {
-  CRAFTS, ITEMS, ITEM_IDS, PLANE_CARGO, TRAILER_SIZE, WORLD_H, WORLD_W, canAfford, capacityOf, loadOf, takesRoom,
+  CRAFTS, ITEMS, ITEM_IDS, PLANE_CARGO, TRAILER_SIZE, BAG_SIZE, WORLD_H, WORLD_W, canAfford, loadOf, takesRoom,
   VEHICLES, STORE_SIZE, ANIMALS, ANIMAL_KINDS, levelOf, sellPrice, wantedItems, type Inventory, type ItemId,
   PROJECT_BY_ID, nextProject, orderPay, projectMissing, projectShare, SHIRT_COUNT, lookCode, TOOLS,
   type VehicleKind,
@@ -17,8 +17,7 @@ import { bigText, feedbackParts, setBigText } from "./comfort";
 import { $, el, show, toast } from "./dom";
 import { leave, showLobby } from "../main";
 import {
-  type Sheet, account, built, game, inv, marketTab, orders, setMarketTab, setSheet, setStoreAt, setStoreItems, sheet,
-  stats, storeAt, storeItems, world,
+  type Sheet, account, built, game, inv, marketTab, orders, room, setMarketTab, setSheet, sheet, stats, world,
 } from "./state";
 import { rideNow } from "./hud";
 import { duration, have, list, missing, seedCrop } from "./format";
@@ -32,11 +31,6 @@ export function openSheet(kind: Sheet) {
   game?.deselect();
   setSheet(kind);
   $("sheetBody").scrollTop = 0; // a new sheet starts at the top
-  if (kind === "store") {
-    const mine = game?.myStores() ?? [];
-    if (!mine.includes(storeAt)) { setStoreAt(mine[0] ?? -1); setStoreItems({}); }
-    if (storeAt >= 0) game?.store(storeAt); // ask what is inside
-  }
   if (kind === "menu") game?.ranks(); // the leaderboard is asked for fresh each time
   renderSheet();
 }
@@ -59,7 +53,8 @@ export function btn(label: string, onclick: () => void, disabled = false, cls = 
 }
 export const vehicleIcon = (k: VehicleKind) => ITEMS[k].icon;
 export const myVehicle = (k: VehicleKind) => game?.myVehicles().find((v) => v.kind === k);
-export const room = () => capacityOf(rideNow()) - loadOf(inv);
+/** Free room for my things. */
+export const freeRoom = () => room.size - loadOf(inv);
 export const takesRoomHeld = () => ITEM_IDS.filter((k) => takesRoom(k) && have(k) > 0);
 
 /** "You are here" or "n tiles away" with a button to go there. */
@@ -80,16 +75,33 @@ export function moveRows(parts: HTMLElement[], items: Inventory, allLabel: strin
 }
 
 
+/**
+ * How much room my things have and what makes it: everything I own is in one place, wherever I am. Storehouses, the
+ * trailer and the plane only add room, so there is nothing to carry around. A bar shows how full it is.
+ */
+export function roomParts(): HTMLElement[] {
+  const used = loadOf(inv), share = Math.min(100, Math.round((used / Math.max(1, room.size)) * 100));
+  const parts = [`🎒 ${BAG_SIZE}`];
+  if (room.stores) parts.push(`🏚 ${room.stores > 1 ? `${room.stores} × ` : ""}${STORE_SIZE}`);
+  if (room.trailer) parts.push(`🛞 ${TRAILER_SIZE}`);
+  if (room.plane) parts.push(`✈️ ${PLANE_CARGO}`);
+  const bar = el("div", `projBar roomBar${share >= 90 ? " full" : ""}`, `<b style="width:${share}%"></b><span>${t("roomUsed", used, room.size)}</span>`);
+  bar.id = "roomBar";
+  const out = [bar, el("p", "", `${t("roomInfo")} ${t("roomFrom", parts.join(" + "))}`)];
+  if (share >= 70) out.push(el("p", "note warn", t("roomMore", STORE_SIZE, TRAILER_SIZE, PLANE_CARGO)));
+  return out;
+}
+
 export function renderSheet() {
   show("sheet", !!sheet);
-  for (const [id, k] of [["bagBtn", "bag"], ["marketBtn", "market"], ["storeBtn", "store"], ["mapBtn", "map"]] as const) $(id).classList.toggle("on", sheet === k);
+  for (const [id, k] of [["bagBtn", "bag"], ["marketBtn", "market"], ["mapBtn", "map"]] as const) $(id).classList.toggle("on", sheet === k);
   if (!sheet) { updateInset(); return; }
   const parts: HTMLElement[] = [];
   const r = rideNow();
 
   if (sheet === "bag") {
-    $("sheetTitle").textContent = `🎒 ${t("backpack")} · ${t("load", loadOf(inv), capacityOf(r))}`;
-    parts.push(el("p", "", t("bagInfo", TRAILER_SIZE, PLANE_CARGO)));
+    $("sheetTitle").textContent = `🎒 ${t("backpack")} · ${loadOf(inv)}/${room.size}`;
+    parts.push(...roomParts());
     const groups: [string, ItemId[]][] = [
       [t("materials"), ["coins", "wood", "stone", "iron", "gold"]],
       [t("seedsGroup"), ITEM_IDS.filter((k) => ITEMS[k].kind === "seed")],
@@ -137,7 +149,7 @@ export function renderSheet() {
         const v = myVehicle(k);
         if (!v) { parts.push(itemLine(k, k === "plane" ? t("youFly") : k === "tractor" ? t("youDrive") : t("behindYou"), [], 1)); continue; }
         const d = Math.round(game?.dist(Math.floor(v.x), Math.floor(v.y)) ?? 0);
-        const status = `${d <= 1 ? t("standsHere") : t("standsAway", d)}${v.cargo ? ` · 📦 ${list(v.cargo)}` : ""}`;
+        const status = d <= 1 ? t("standsHere") : t("standsAway", d);
         parts.push(itemLine(k, status, d > 1 ? [btn(t("goThere"), () => { game?.walkTo(Math.floor(v.x), Math.floor(v.y)); closeSheet(); })] : [], 1));
       }
     }
@@ -181,7 +193,7 @@ export function renderSheet() {
     const now = game?.now() ?? Date.now(), wanted = wantedItems(now);
     const worth = goods.reduce((n, k) => n + sellPrice(k, now) * have(k), 0);
     parts.push(el("p", "wanted", t("wantedLine", wanted.map((k) => `${ITEMS[k].icon} ${itemName(k)}`).join(", "))));
-    if (goods.length > 1) {
+    if (goods.length) { // also for one kind: "no room" leads here, and one tap should empty it
       const b = btn(`💰 ${t("sellAll")} +${worth} 🪙`, () => { for (const k of goods) game?.sell(k, have(k)); }, !here, "bigBtn");
       b.title = t("sellAllHint");
       parts.push(b);
@@ -254,28 +266,6 @@ export function renderSheet() {
         btn(t("build"), () => game?.craft(k), !here || !can),
       ]));
     }
-    }
-  } else if (sheet === "store") {
-    const stores = game?.myStores() ?? [];
-    if (storeAt < 0 || !stores.includes(storeAt)) {
-      $("sheetTitle").textContent = `🏚 ${t("storehouse")}`;
-      parts.push(el("p", "", t("noStore")));
-    } else {
-      const sx = storeAt % WORLD_W, sy = Math.floor(storeAt / WORLD_W);
-      const here = !!game?.near(storeAt);
-      $("sheetTitle").textContent = `🏚 ${t("storehouse")} · ${loadOf(storeItems)}/${STORE_SIZE}`;
-      placeHead(parts, here, sx, sy);
-      if (stores.length > 1) parts.push(el("p", "", t("moreStores", stores.length)));
-      parts.push(el("h4", "", `${t("putInFromBag")} · ${t("load", loadOf(inv), capacityOf(r))}`));
-      moveRows(parts, inv, t("all"), (k, n) => game?.store(storeAt, k, n), here, () => STORE_SIZE - loadOf(storeItems));
-      parts.push(el("h4", "", t("inStore")));
-      moveRows(parts, storeItems, t("takeOut"), (k, n) => game?.store(storeAt, k, -n), here, () => room());
-      // a loaded vehicle of mine standing next to the storehouse: straight from it into the storehouse
-      for (const v of game?.myVehicles() ?? []) {
-        if (!v.cargo || Math.hypot(v.x - (sx + 0.5), v.y - (sy + 0.5)) > 3) continue;
-        parts.push(el("h4", "", t("fromVehicle", `${vehicleIcon(v.kind)} ${itemName(v.kind)}`)));
-        moveRows(parts, v.cargo, t("all"), (k, n) => game?.store(storeAt, k, n, v.kind), here, () => STORE_SIZE - loadOf(storeItems));
-      }
     }
   } else if (sheet === "map") {
     $("sheetTitle").textContent = `🗺 ${t("map")} · ${world.name}`;
@@ -351,7 +341,6 @@ setInterval(() => {
   if (!sheet || !game) return;
   let sig = "";
   if (sheet === "market") { const i = game.nearestMarket(); sig = `${game.nearMarket()}|${Math.round(game.dist(i % WORLD_W, Math.floor(i / WORLD_W)))}`; }
-  else if (sheet === "store" && storeAt >= 0) sig = `${game.near(storeAt)}|${Math.round(game.dist(storeAt % WORLD_W, Math.floor(storeAt / WORLD_W)))}`;
   else if (sheet === "bag") sig = game.myVehicles().map((v) => Math.round(game!.dist(Math.floor(v.x), Math.floor(v.y)))).join(",");
   if (sig !== placeSig) { placeSig = sig; renderSheet(); }
 }, 400);
@@ -360,7 +349,6 @@ $("menuBtn").onclick = () => openSheet("menu");
 $("chips").onclick = () => openSheet("bag");
 $("bagBtn").onclick = () => openSheet("bag");
 $("marketBtn").onclick = () => openSheet("market");
-$("storeBtn").onclick = () => openSheet("store");
 $("mapBtn").onclick = () => openSheet("map");
 $("sheetClose").onclick = closeSheet;
 $("centerBtn").onclick = () => game?.recenter();

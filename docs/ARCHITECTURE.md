@@ -46,11 +46,11 @@ function of the clock (`isRaining`, `eventAt`, `dayTime`, `seasonAt`).
 | `reports.ts` | ideas/problems from players and browser errors (`/api/feedback`, `/api/report`) in `reports.json`, for admins |
 | `push.ts` | reminders on the phone (Web Push): devices that switched them on, in `push.json` with the server's key pair; every 15 min `whatToTell` (ripe crops, animals, daily gift) for players away, at most one a day in their daytime (`pushDue`) |
 | `manager.ts` | all worlds: create, start when someone joins, save every 30 s, unload when empty; `migrate` for old saves |
-| `world.ts` | **one running world**, its core: players joining/leaving, the message switch (`handle`), backpack, routes and the action queue, the tick (20/s), sending |
+| `world.ts` | **one running world**, its core: players joining/leaving, the message switch (`handle`), inventory and room (`roomParts`, `cap`), routes and the action queue, the tick (20/s), sending |
 | `features/rewards.ts` | `grant`, lucky finds, goal rewards, the daily gift |
 | `features/market.ts` | selling/buying, market orders, fishing, the workshop |
 | `features/farm.ts` | animals (buy, feed, collect, roam) and the kitchen |
-| `features/storage.ts` | storehouses, throwing away, spilling into a vehicle when the backpack is full, loading cargo |
+| `features/storage.ts` | throwing away and taking back, the list of things taken down (undo) |
 | `features/vehicles.ts` | tractor, trailer, plane: parking, getting in/out, driving, ramming, healing |
 | `features/combat.ts` | rockets and anti-aircraft guns |
 | `features/together.ts` | gifts, `contribute` to the world projects (lighthouse → windmill → harbor: site, stages, rewards, `built`), `news` for the ticker, weekly `ranks` |
@@ -79,7 +79,7 @@ its setters (`setInv(items)`), because an imported variable can't be assigned to
 | `ui/hud.ts` | top bar (count-up numbers, XP bar, flying loot), vehicle button, notices, emotes, day/rain messages |
 | `ui/rewards.ts` | celebration cards (level, goal, daily gift), confetti, goal banner, "✨ Ready" button |
 | `ui/actions.ts` | the action bar for the tapped tile/vehicle/animal/kitchen and repeat mode |
-| `ui/sheets.ts` | bottom sheets: backpack, market (tabs), storehouse, map, menu |
+| `ui/sheets.ts` | bottom sheets: my things (with the room bar), market (tabs), map, menu |
 | `ui/admin.ts` | the admin area (worlds, players, reports) |
 | `ui/comfort.ts` | bigger text, sending ideas/problems, reporting browser errors, loading tips for the next start |
 | `ui/ticker.ts` | the world ticker line under the top bar (others' news, one after another) |

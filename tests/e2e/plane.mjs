@@ -27,31 +27,19 @@ send(a, { t: "goto", x: target.x, y: target.y, action: null });
 for (let k = 0; k < 150 && a.me.flying; k++) await sleep(100);
 ok(`landed by itself at ${a.me.x},${a.me.y} (target ${target.x},${target.y})`, !a.me.flying && Math.hypot(Math.floor(a.me.x) - target.x, Math.floor(a.me.y) - target.y) <= 1.5);
 const plane = () => a.veh.find((x) => x.owner === aid && x.kind === "plane");
-// load: 60 + 60 already = 60 in bag; mine stone up to beyond 50
-const rocks = near(findAll(a, (t) => t === 2), a.me.x, a.me.y).slice(0, 15);
+// mine stone beyond the backpack's 50: the plane's room counts wherever it stands
+const rocks = near(findAll(a, (t) => t === 2), a.me.x, a.me.y).slice(0, 25);
 for (const r of rocks) send(a, { t: "goto", x: r.x, y: r.y, action: "mine" });
-await idle(a, 60000);
-// backpack full: load it into the plane, mine more
-const p0 = plane(); await go(a, Math.floor(p0.x), Math.floor(p0.y) + 1);
-send(a, { t: "cargo", kind: "plane", item: "stone", n: a.inv.stone }); await sleep(400);
-ok(`loaded the plane (${JSON.stringify(plane().cargo)})`, plane().cargo?.stone > 20);
-const rocks2 = near(findAll(a, (t) => t === 2), a.me.x, a.me.y).slice(0, 10);
-for (const r of rocks2) send(a, { t: "goto", x: r.x, y: r.y, action: "mine" });
-await idle(a, 60000);
+await idle(a, 90000);
+ok(`mined beyond 50 (${loadOf(a.inv)} of ${a.room.size}), nothing to load`, loadOf(a.inv) > 50 && a.room.plane && !a.fails.includes("full"));
 // (asked again if the walk back to the plane was cut short, e.g. by the end of the last mining walk)
 for (let tries = 0; tries < 3 && !a.me.flying; tries++) { send(a, { t: "fly", on: true }); for (let k = 0; k < 80 && !a.me.flying; k++) await sleep(100); }
-ok(`in the air the plane's load comes with me (${loadOf(a.inv)} > 50)`, a.me.flying && loadOf(a.inv) > 50);
+ok("took off again", a.me.flying);
 // fly back: tap the storehouse -> land next to it
 send(a, { t: "goto", x: 36, y: 52, action: null });
 for (let k = 0; k < 150 && a.me.flying; k++) await sleep(100);
 const d = Math.max(Math.abs(Math.floor(a.me.x) - 36), Math.abs(Math.floor(a.me.y) - 52));
-ok(`landed next to the storehouse (${a.me.x},${a.me.y}), plane at ${JSON.stringify(plane())}`, !a.me.flying && d <= 2 && plane().cargo);
-const bagStone = a.inv.stone; // how much was mined depends on the rocks the random island has near by
-send(a, { t: "store", i: 52 * W + 36, item: "stone", n: bagStone }); await sleep(400);
-const inPlane = plane().cargo.stone; console.log("  plane before", JSON.stringify(plane()), "inv", JSON.stringify(a.inv), "fails", a.fails);
-send(a, { t: "store", i: 52 * W + 36, item: "stone", n: inPlane, from: "plane" }); await sleep(400);
-ok(`unloaded backpack + plane into the storehouse (${a.storage?.stone} = ${bagStone} + ${inPlane}), plane empty: ${!plane().cargo}`,
-  a.storage?.stone === bagStone + inPlane && inPlane > 0 && !plane().cargo);
+ok(`landed next to the storehouse (${a.me.x},${a.me.y}), plane at ${JSON.stringify(plane())}`, !a.me.flying && d <= 2 && !!plane());
 // B shoots: first too far, then close
 send(a, { t: "fly", on: true }); for (let k = 0; k < 80 && !a.me.flying; k++) await sleep(100); // it rolls first, then lifts off
 send(b, { t: "shoot", at: aid }); await sleep(300);

@@ -1,6 +1,6 @@
 // World manager: knows every world, starts one when somebody joins, saves and unloads it when empty.
 import { randomBytes } from "node:crypto";
-import { CROPS, HOME, PROJECT_BY_ID, TILE, WORLD_H, WORLD_W, isItem, type Project, type WorldInfo } from "@mpgame/shared";
+import { CROPS, HOME, PROJECT_BY_ID, TILE, WORLD_H, WORLD_W, isItem, stackLimit, type Project, type WorldInfo } from "@mpgame/shared";
 import { SAVE_VERSION, type SavedWorld, type WorldStore } from "./store.js";
 import { HOME_BOX, addIslands, generateWorld } from "./worldgen.js";
 import { World } from "./world.js";
@@ -24,7 +24,6 @@ export class WorldManager {
       w.inventories ??= {};
       w.stats ??= {};
       w.builtBy ??= {};
-      w.stores ??= {};
       w.damage ??= {};
       w.notices ??= {};
       migrate(w);
@@ -47,7 +46,7 @@ export class WorldManager {
       id, code, owner: owner.id, members: [owner.id],
       name: name.trim().slice(0, 32) || `${owner.name}'s world`,
       w: WORLD_W, h: WORLD_H, tiles: generateWorld(randomBytes(4).readUInt32LE()),
-      crops: {}, inventories: {}, stats: {}, positions: {}, builtBy: {}, stores: {}, damage: {}, notices: {},
+      crops: {}, inventories: {}, stats: {}, positions: {}, builtBy: {}, damage: {}, notices: {},
       created: Date.now(), version: SAVE_VERSION,
     };
     this.worlds.set(id, w);
@@ -133,7 +132,7 @@ export class WorldManager {
 }
 
 /** Old saves had tools and crafted items in the backpack; turn them back into materials (new rules build from materials directly). */
-function migrate(w: SavedWorld) {
+export function migrate(w: SavedWorld) {
   const refund: Record<string, Record<string, number>> = {
     hoe: { wood: 2, stone: 1 }, fence: { wood: 1 }, floor: { wood: 1 }, scarecrow: { wood: 2, wheat: 2 },
   };
@@ -169,7 +168,7 @@ function migrate(w: SavedWorld) {
     w.tiles = tiles;
     w.crops = moveKeys(w.crops);
     w.builtBy = moveKeys(w.builtBy);
-    w.stores = moveKeys(w.stores);
+    if (w.stores) w.stores = moveKeys(w.stores);
     w.damage = moveKeys(w.damage);
     for (const p of Object.values(w.positions)) { p.x += HOME_BOX.x; p.y += HOME_BOX.y; }
     w.w = WORLD_W;
@@ -190,6 +189,18 @@ function migrate(w: SavedWorld) {
     p.id ??= "lighthouse";
     if (p.stage >= PROJECT_BY_ID[p.id].stages.length) { (w.built ??= []).push({ id: p.id, site: p.site }); delete w.project; }
   }
-  // Steps for later save versions go here, e.g. `if ((w.version ?? 1) < 4) { … }`.
+  // Version 4: a player's things are all in one place. What lay in their storehouses and vehicles joins the rest
+  // (storehouses, the trailer and the plane now only add room).
+  if ((w.version ?? 1) < 4) {
+    const into = (owner: string | undefined, items: Record<string, number> | undefined) => {
+      if (!owner || !items) return;
+      const inv = (w.inventories[owner] ??= {}) as Record<string, number>;
+      for (const [k, n] of Object.entries(items)) if (isItem(k) && n > 0) inv[k] = Math.min(stackLimit(k), (inv[k] ?? 0) + n);
+    };
+    for (const [i, items] of Object.entries(w.stores ?? {})) into(w.builtBy[i], items);
+    delete w.stores;
+    for (const [key, v] of Object.entries(w.parked ?? {})) { into(key.split("/")[0], v.cargo as Record<string, number>); delete v.cargo; }
+  }
+  // Steps for later save versions go here, e.g. `if ((w.version ?? 1) < 5) { … }`.
   w.version = SAVE_VERSION;
 }

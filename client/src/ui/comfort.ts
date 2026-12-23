@@ -1,12 +1,10 @@
-// Comfort: bigger text, help when the backpack is full, ideas and problems sent to whoever runs the server, browser errors reported the same way,
+// Comfort: bigger text, help when there is no room left, ideas and problems sent to whoever runs the server, browser errors reported the same way,
 // and the loading tips for the next start.
-import { capacityOf, loadOf } from "@mpgame/shared";
+import { STORE_SIZE, loadOf } from "@mpgame/shared";
 import { api } from "../api";
 import { t } from "../i18n";
 import { el, toast, toastAction } from "./dom";
-import { game, inv, world } from "./state";
-import { have } from "./format";
-import { rideNow } from "./hud";
+import { game, inv, room, setMarketTab, world } from "./state";
 import { openSheet } from "./sheets";
 
 // ---- Bigger text: the whole interface (not the island) is drawn a bit larger ----
@@ -24,14 +22,9 @@ export function fullHelp() {
   const now = performance.now();
   if (now - lastFull < 6000) return; // driving over a field: once, not for every tile
   lastFull = now;
-  const r = rideNow();
-  let text = t("fullNow", loadOf(inv), capacityOf(r));
-  if (r.tractor && !r.trailer) text += " " + t(have("trailer") ? "fullHitch" : "fullTrailer"); // the tractor has no room itself
-  const stores = game?.myStores() ?? []; // nearest first
-  if (!r.tractor && !r.flying) text += " " + t(have("trailer") || have("plane") ? "fullPark" : stores.length ? "fullToStore" : "fullMore");
-  // one tap: the figure walks to the storehouse and empties the backpack there
-  if (stores.length) toastAction(text, t("fullStore"), () => game?.storeAll(stores[0]), 9000);
-  else toastAction(text, t("fullBag"), () => openSheet("bag"), 9000);
+  // all my things are in one place: more room comes from selling, or from building a storehouse (anywhere)
+  const text = `${t("fullNow", loadOf(inv), room.size)} ${t(room.stores ? "fullMoreStore" : "fullMore", STORE_SIZE)}`;
+  toastAction(text, t("fullMarket"), () => { game?.gotoMarket(); setMarketTab("sell"); openSheet("market"); }, 9000);
 }
 
 // ---- Ideas and problems: a short text, kept on the server for the admins ----

@@ -1,6 +1,6 @@
 // Player state and the network protocol (client <-> server messages).
 
-import type { Inventory, ItemId, ParkedVehicle, VehicleKind } from "./items.ts";
+import type { Inventory, ItemId, ParkedVehicle, RoomParts } from "./items.ts";
 import type { Crop } from "./farming.ts";
 import type { Animal, AnimalKind, RecipeId } from "./animals.ts";
 
@@ -43,20 +43,11 @@ export type ClientMsg =
   | { t: "craft"; item: ItemId }
   // the chosen repeat-mode action: a tractor also does it on the tiles it drives over (null = none)
   | { t: "implement"; action: string | null }
-  // storehouse at tile index i: n > 0 puts n of item in, n < 0 takes them out; n = 0 just asks what is inside
-  // (from: instead of the backpack, my vehicle standing next to the storehouse)
-  | { t: "store"; i: number; item?: ItemId; n?: number; from?: VehicleKind }
   | { t: "fly"; on: boolean }
   /** get on (true) or off my tractor; if it stands elsewhere, the figure walks there first */
   | { t: "drive"; on: boolean }
   /** hitch (true) the trailer behind my tractor (driving there first), or leave it standing here */
   | { t: "hitch"; on: boolean }
-  /** my parked vehicle: load (n > 0) from my backpack or unload (n < 0) into it */
-  | { t: "cargo"; kind: VehicleKind; item: ItemId; n: number }
-  /** my parked vehicle: load everything from my backpack ("in") or unload as much as fits ("out"); walks there first */
-  | { t: "cargoAll"; kind: VehicleKind; dir: "in" | "out" }
-  /** my storehouse at tile index i: put in everything from my backpack and my vehicles beside it; walks there first */
-  | { t: "storeAll"; i: number }
   // throw away n of an item (a way out when the backpack is full)
   | { t: "drop"; item: ItemId; n: number }
   /** take back what was thrown away last (within UNDO_MS) */
@@ -98,8 +89,8 @@ export interface CropState extends Crop {
 
 /** Why an action could not be done. */
 export type FailReason =
-  | "inTheWay" | "cantAfford" | "notYours" | "full" | "storeFull" | "notEmpty" | "farFromMarket" | "cantLand" | "flying"
-  | "tooFar" | "noRocket" | "vehicleFull" | "nothingToMove" | "needRod" | "needCan" | "tooManyAnimals" | "needFeed" | "notReady"
+  | "inTheWay" | "cantAfford" | "notYours" | "full" | "roomInUse" | "notEmpty" | "farFromMarket" | "cantLand" | "flying"
+  | "tooFar" | "noRocket" | "needRod" | "needCan" | "tooManyAnimals" | "needFeed" | "notReady"
   | "theirBagFull" | "giftTooFar";
 
 /** Something that happened to you (also while you were away). */
@@ -108,7 +99,7 @@ export interface Notice { k: "rammed" | "broken" | "hit" | "shotDown"; who: stri
 // ---- Server -> client (WebSocket) ----
 export type ServerMsg =
   | {
-      t: "welcome"; you: string; now: number; inv: Inventory; stats: Stats; crops: CropState[];
+      t: "welcome"; you: string; now: number; inv: Inventory; stats: Stats; room: RoomParts & { size: number }; crops: CropState[];
       /** who built what (tile index -> player id); only they can walk through their gates or take it down */
       builtBy: Record<string, string>;
       /** wooden buildings hit by a tractor: tile index -> hits */
@@ -119,7 +110,8 @@ export type ServerMsg =
       notices: Notice[];
       world: { name: string; code: string; w: number; h: number; tiles: number[] };
     }
-  | { t: "inv"; items: Inventory; stats: Stats }
+  /** my things (all in one place), with how much room they have and what makes it */
+  | { t: "inv"; items: Inventory; stats: Stats; room: RoomParts & { size: number } }
   | { t: "crop"; i: number; crop: Crop | null }
   /**
    * Everybody nearby, 20 times a second. For the receiver only: ct = the client clock time whose steering this
@@ -134,11 +126,10 @@ export type ServerMsg =
   | { t: "fail"; reason: FailReason } // an action could not be done
   | { t: "damage"; i: number; hits: number } // 0 = repaired
   | { t: "notice"; notice: Notice }
-  | { t: "storage"; i: number; items: Inventory }
   /** where the vehicles stand that nobody sits in (all of them, sent whenever one moves) */
   | { t: "vehicles"; list: ParkedVehicle[] }
-  /** things moved for me: into a vehicle (the backpack was full), the storehouse, the backpack, or thrown away */
-  | { t: "moved"; items: Inventory; into: VehicleKind | "store" | "bag" | "gone" }
+  /** things thrown away ("gone") or taken back ("bag") */
+  | { t: "moved"; items: Inventory; into: "bag" | "gone" }
   /** I took something down: n things since the last pause, which gave these materials (can be undone: "unremove") */
   | { t: "removed"; n: number; gives: Inventory }
   /** a rocket (from a player or an anti-aircraft gun at x, y) flies at a plane; hit or not; down: it crashed */

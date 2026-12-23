@@ -1,7 +1,7 @@
 // Playing together: gifts, the world ticker, the weekly ranks, and the world projects (buildings everyone builds).
 // Functions of a running World (server/src/world.ts), split out by topic; `w` is the world.
 import {
-  GIFT_MAX, GIFT_REACH, HOME, ITEMS, capacityOf, fits, MAX_STACK, stackLimit, PROJECT_BY_ID, TILE, WORLD_H, WORLD_W, giftable, isItem, isSolid,
+  GIFT_MAX, GIFT_REACH, HOME, ITEMS, fits, MAX_STACK, stackLimit, PROJECT_BY_ID, TILE, WORLD_H, WORLD_W, giftable, isItem, isSolid,
   projectMissing, nextProject, type Inventory, type ItemId, type Landmark, type NewsKind, type Project, type ProjectDef, type RankRow,
   WEEK_STATS, badgeTotal, levelOf,
   seasonEnds, weekValue,
@@ -132,7 +132,7 @@ function finishStage(w: World, pr: Project) {
     } else { // away: it waits in their backpack (what does not fit comes as coins, like grant)
       const inv = (w.data.inventories[id] ??= {});
       for (const [k, v] of Object.entries(gives) as [ItemId, number][]) {
-        const [key, add] = k === "coins" || fits(inv, { [k]: v }, {}, capacityOf({})) ? [k, v] : ["coins" as ItemId, v * (ITEMS[k].sell ?? 5)];
+        const [key, add] = k === "coins" || fits(inv, { [k]: v }, {}, w.room(id)) ? [k, v] : ["coins" as ItemId, v * (ITEMS[k].sell ?? 5)];
         inv[key] = Math.min(stackLimit(key), (inv[key] ?? 0) + add);
       }
     }

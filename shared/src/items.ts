@@ -82,8 +82,8 @@ export const FLAK_RANGE = 6;
 export const FLAK_EVERY_MS = 4000;
 export const FLAK_HIT = 0.5;
 
-// ---- Carrying: the backpack is small; a trailer (behind the tractor) and a plane carry more; storehouses keep the rest.
-// Vehicles stand somewhere in the world. What is loaded stays in the vehicle when you get out. ----
+// ---- Room: everything one owns is in one place, one's store of things (shown as the backpack 🎒), wherever one is.
+// Nothing is carried back and forth: every storehouse one builds, one's trailer and one's plane just make it bigger. ----
 export const BAG_SIZE = 50;
 /** What was thrown away can be taken back this long (a mistake on a small screen is easy). */
 export const UNDO_MS = 30_000;
@@ -94,11 +94,10 @@ export const STORE_SIZE = 500;
 export const takesRoom = (item: ItemId) => ITEMS[item].kind !== "money" && ITEMS[item].kind !== "tool";
 export const loadOf = (inv: Inventory) =>
   (Object.entries(inv) as [ItemId, number][]).reduce((s, [k, n]) => s + (isItem(k) && takesRoom(k) ? n : 0), 0);
-/** What one can carry: the backpack, plus the trailer behind the tractor one drives, plus the plane one flies. */
-export const capacityOf = (ride: { trailer?: boolean; flying?: boolean }) =>
-  BAG_SIZE + (ride.trailer ? TRAILER_SIZE : 0) + (ride.flying ? PLANE_CARGO : 0);
-/** How much fits into a parked vehicle. */
-export const VEHICLE_ROOM: Record<VehicleKind, number> = { tractor: 0, trailer: TRAILER_SIZE, plane: PLANE_CARGO };
+/** What makes room: how many storehouses one built, and whether one owns a trailer and a plane. */
+export interface RoomParts { stores: number; trailer: boolean; plane: boolean }
+/** How much room one's things have. */
+export const roomOf = (p: RoomParts) => BAG_SIZE + p.stores * STORE_SIZE + (p.trailer ? TRAILER_SIZE : 0) + (p.plane ? PLANE_CARGO : 0);
 /** Does `gives` still fit, after paying `cost`, into `cap`? */
 export function fits(inv: Inventory, gives: Inventory, cost: Inventory = {}, cap = BAG_SIZE) {
   const add = loadOf(gives) - loadOf(cost);
@@ -133,6 +132,5 @@ export function canAfford(inv: Inventory, cost: Inventory): boolean {
 
 export type VehicleKind = "tractor" | "plane" | "trailer";
 export const VEHICLES: VehicleKind[] = ["tractor", "plane", "trailer"];
-/** A vehicle nobody sits in (a trailer not behind a driven tractor), with what is loaded in it. */
-/** `h`: the way it points (radians, 0 = right), so it stands as it was left. */
-export interface ParkedVehicle { owner: string; kind: VehicleKind; x: number; y: number; h?: number; cargo?: Inventory }
+/** A vehicle nobody sits in (a trailer not behind a driven tractor). `h`: the way it points (radians, 0 = right). */
+export interface ParkedVehicle { owner: string; kind: VehicleKind; x: number; y: number; h?: number }

@@ -8,7 +8,6 @@ import {
 import type { Conn, World } from "../world.js";
 import { isVehicle } from "../util.js";
 import { lucky } from "./rewards.js";
-import { spill } from "./storage.js";
 import { newVehicle, sellVehicle } from "./vehicles.js";
 import { news } from "./together.js";
 
@@ -117,7 +116,6 @@ function landCatch(w: World, c: Conn, good: boolean) {
     if (caught.fish || caught.bigFish || caught.nightFish) w.add(c, "fish");
     if (caught.bigFish) news(w, c, "rareFish", "bigFish");
     if (caught.nightFish) news(w, c, "rareFish", "nightFish");
-    spill(w, c, caught);
     lucky(w, c, "fish");
   }
   w.broadcast({ t: "splash", id: c.user.id, x, y, caught, ...(good ? { good } : {}) });
