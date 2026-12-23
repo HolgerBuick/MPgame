@@ -55,6 +55,12 @@ If a build fails, the running version stays up and the next run tries again (`.g
 was built last).
 Run an update immediately with `bash deploy/update.sh`. Disable with `crontab -r`.
 
+## Load test
+
+Starts a second server with throwaway data inside a one-off container (live worlds stay untouched), fills it with
+walking bots, 8 per world, and prints answer time, updates per second, CPU and memory. Run it when nobody plays:
+`docker compose run --rm --no-deps game npx tsx ../tests/load/load.mjs 800` (the number is the most players to try).
+
 ## Backups
 
 The server makes copies of all worlds and the accounts by itself (`server/src/backup.ts`), inside the `worlds`
