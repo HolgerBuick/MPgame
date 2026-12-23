@@ -1,6 +1,6 @@
 // Tending (protocol, then the phone browser): a watering can makes growing crops ripe a quarter sooner (once per
 // crop); the admin area shows anonymous numbers; the small effects get fewer on a slow phone.
-import { B, sleep, ok, start, stop, api, join, send, idle, editSave, dayNow, setup, W, OUT, chromium, enterGame, closeCards } from "./lib.mjs";
+import { B, sleep, ok, start, stop, api, join, send, idle, editSave, dayNow, setup, W, OUT, chromium, enterGame, closeCards, tapStill } from "./lib.mjs";
 import { CROPS, CRAFTS, WATER_SAVE, isRaining } from "../../shared/src/index.ts";
 setup("care");
 await start();
@@ -54,8 +54,12 @@ const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.pu
 await enterGame(p, name, "1234", { zoom: "1.5" });
 await closeCards(p);
 const tap = async (x, y) => { const s = await p.evaluate(([x, y]) => window.__toScreen(x, y), [(x + 0.5) * 32, (y + 0.5) * 32]); await p.touchscreen.tap(s.x, s.y); };
-await tap(31, 49); await sleep(2500);
-const sfx = await p.evaluate(() => window.__sfx);
+let sfx = [];
+for (let tries = 0; tries < 3 && !sfx.includes("splash"); tries++) { // (tapped again if the gliding camera made it miss)
+  await tapStill(p, 31, 49);
+  for (let k = 0; k < 15 && !sfx.includes("splash"); k++) { await sleep(200); sfx = await p.evaluate(() => window.__sfx); }
+  if (isRaining(Date.now())) break;
+}
 if (isRaining(Date.now())) {
   const wetNow = await p.evaluate(() => window.__crop?.(31, 49)?.wet);
   ok("raining: the rain watered the field by itself: " + wetNow, wetNow === true);

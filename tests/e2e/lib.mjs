@@ -140,6 +140,19 @@ export async function enterGame(p, name, password, { zoom = "1.5" } = {}) {
   await p.click("#worlds button"); await sleep(2500);
   await p.evaluate(() => { window.__dayTime = 0.5; window.__rain = false; window.__sfx = []; });
 }
+/** Tap tile (x, y) once the camera stands still (it glides after the figure for a while, and a tap could miss). */
+export async function tapStill(p, x, y) {
+  const at = () => p.evaluate(([x, y]) => window.__toScreen((x + 0.5) * 32, (y + 0.5) * 32), [x, y]);
+  let f = await at();
+  for (let k = 0; k < 20; k++) {
+    await sleep(250);
+    const g = await at();
+    const still = Math.hypot(g.x - f.x, g.y - f.y) < 1;
+    f = g;
+    if (still) break;
+  }
+  await p.touchscreen.tap(f.x, f.y);
+}
 export async function closeCards(p) {
   for (let q = 0; q < 3; q++) { if (await p.isVisible("#celebrate")) { await p.click("#celBtn"); await sleep(900); } }
 }
