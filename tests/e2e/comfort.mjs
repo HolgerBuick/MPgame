@@ -127,6 +127,13 @@ const sellBtn = (await p.textContent("#sheetBody button.sellGoods").catch(() => 
 ok("my things: a button to sell at the market: " + sellBtn, sellBtn.includes("Zum Markt") && /\d+ Sachen/.test(sellBtn));
 const names = await p.$$eval("#sheetBody .line .nm", (els) => els.map((e) => e.firstChild?.textContent ?? ""));
 ok("only what I have is listed: " + names.join(", "), names.includes("Weizen") && !names.includes("Eisen") && !names.includes("Gold"));
+// three tabs like the market: things, animals (none yet: a way to buy some), gear
+await p.click("#bag-animals"); await sleep(300);
+ok("animals tab: none yet, a way to the market", (await p.textContent("#sheetBody")).includes("Tiere im Markt kaufen") && !(await p.isVisible("#roomBar")));
+await p.click("#bag-gear"); await sleep(300);
+const gearText = await p.textContent("#sheetBody");
+ok("gear tab: " + gearText.slice(gearText.indexOf("Ausrüstung"), 160), (await p.$$("#sheetBody .mrow")).length + (gearText.includes("im Markt") ? 1 : 0) > 0);
+await p.click("#bag-things"); await sleep(300);
 await p.click("#sheetClose"); await sleep(300);
 // bigger text, and an idea sent from the menu
 await p.click("#menuBtn"); await sleep(400);

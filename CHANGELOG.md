@@ -11,6 +11,9 @@ Neueste Änderungen oben. Technische Einzelheiten stehen in den Commit-Nachricht
 - **Kaufen** an einem Ort, nach Gruppen: Samen (mit dem Bild dessen, was daraus wächst), Tiere, Werkzeug, Fahrzeuge,
   Sonstiges. Knöpfe sagen genau, was passiert („5 für 10 🪙“, „🔧 Bauen“).
 - Der Markt ist höher, damit man weniger scrollen muss; kürzere Beschreibungen für Werkzeug und Fahrzeuge.
+- **Der Vorrat genauso:** drei Reiter 🎒 Sachen · 🐾 Tiere · 🔧 Ausrüstung. Sachen nach Gruppen mit „×12“ und Preis je
+  Stück, oben Platz und Verkaufen; bei Tieren, wer Hunger hat oder fertig ist (Zahl am Reiter), wo es steht, und
+  „Hingehen“; bei Ausrüstung, was sie kann und wo die Fahrzeuge stehen. Keine Erklärtexte mehr.
 - **Sprache wählbar:** „🌐 English“ / „🌐 Deutsch“ auf der Anmeldeseite und im ☰-Menü – bisher kam die Sprache nur
   aus der Einstellung des Handys.
 

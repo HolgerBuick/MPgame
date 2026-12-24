@@ -39,6 +39,9 @@ export function setSelection(v: Selection | null) { selection = v; }
 export function setSheet(v: Sheet | null) { sheet = v; }
 export function setOrders(v: Order[]) { orders = v; }
 export function setMarketTab(v: "sell" | "orders" | "buy" | "project") { marketTab = v; }
+/** Which tab of my things is open. */
+export let bagTab: "things" | "animals" | "gear" = "things";
+export function setBagTab(v: "things" | "animals" | "gear") { bagTab = v; }
 export function setAccount<T extends Me | null>(v: T): T { account = v; return v; }
 export function setArmed(v: ActionOption | null) { armed = v; }
 export function setWaiting(v: number) { waiting = v; }

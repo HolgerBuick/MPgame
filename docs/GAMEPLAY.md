@@ -216,7 +216,8 @@ Everything is done by tapping, there is no tool to pick:
 - **Clarity:** the market has four tabs, one thing to do in each (sell · orders · buy · building),
   no explaining paragraphs: every row says what it is, how many I have and what it costs or brings (`marketParts` in
   `ui/sheets.ts`); "buy" is grouped (seeds with the picture of what they grow into, animals, tools, vehicles, other),
-  and the market sheet is taller than the others, the help in ☰ folds out by topic,
+  and the market sheet is taller than the others. My things work the same way: three tabs (things with the room and
+  "sell", animals with a badge for those hungry or ready, gear with where the vehicles stand) — `bagParts`, the help in ☰ folds out by topic,
   and up to three short messages stack above the bottom bar.
 - **Sell everything 💰:** one button in the market sells all produce and food at once.
 - **Map 🗺 and emotes:** the "Karte" button shows the whole world (`client/src/minimap.ts`) with players, markets,
