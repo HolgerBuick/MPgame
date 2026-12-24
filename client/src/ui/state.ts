@@ -20,7 +20,7 @@ export type Sheet = "bag" | "market" | "menu" | "map";
 /** the market orders of this world */
 export let orders: Order[] = [];
 /** the open tab of the market sheet */
-export let marketTab: "sell" | "buy" | "animals" | "vehicles" | "project" = "sell";
+export let marketTab: "sell" | "orders" | "buy" | "project" = "sell";
 export let account: Me | null = null;
 export let armed: ActionOption | null = null;
 export let waiting = 0;
@@ -38,7 +38,7 @@ export function setTileIcons(v: string[]) { tileIcons = v; }
 export function setSelection(v: Selection | null) { selection = v; }
 export function setSheet(v: Sheet | null) { sheet = v; }
 export function setOrders(v: Order[]) { orders = v; }
-export function setMarketTab(v: "sell" | "buy" | "animals" | "vehicles" | "project") { marketTab = v; }
+export function setMarketTab(v: "sell" | "orders" | "buy" | "project") { marketTab = v; }
 export function setAccount<T extends Me | null>(v: T): T { account = v; return v; }
 export function setArmed(v: ActionOption | null) { armed = v; }
 export function setWaiting(v: number) { waiting = v; }

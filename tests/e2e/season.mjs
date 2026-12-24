@@ -1,7 +1,7 @@
 // Seasons (protocol, then a look in the browser): season seeds grow the plant of this week's season, a prize crop
 // brings more and a celebration, and the island looks different in every season (winter with snow).
 import { sleep, ok, start, stop, api, join, send, idle, editSave, dayNow, setup, W, OUT, chromium, enterGame, closeCards } from "./lib.mjs";
-import { CROPS, ITEMS, PRIZE_EXTRA, SEASON_CROP, seasonAt } from "../../shared/src/index.ts";
+import { CROPS, ITEMS, PRIZE_EXTRA, SEASON_CROP, seasonAt, eventAt } from "../../shared/src/index.ts";
 setup("season");
 const env = { GROW_SCALE: "0.02", PRIZE_ODDS: "1" }; // plants ripe in seconds, every harvest a prize crop
 await start(env);
@@ -32,7 +32,8 @@ await sleep(CROPS[crop].growMs * 0.02 + 1500);
 send(a, { t: "goto", x: 30, y: 49, action: "harvest" }); await idle(a);
 const prize = a.rewards.find((r) => r.why === "prize");
 ok("a prize crop: " + JSON.stringify(prize), prize && prize.gives[crop] === PRIZE_EXTRA && prize.x === 30 && prize.y === 49);
-ok("harvested 3 + the prize + a seed back: " + JSON.stringify(a.inv), a.inv[crop] === 3 + PRIZE_EXTRA && a.inv.seasonSeeds === 2 && a.stats.prize === 1);
+const fest = eventAt(Date.now())?.kind === "harvestFest" ? 1 : 0; // during a harvest festival, one more
+ok("harvested 3 + the prize + a seed back: " + JSON.stringify(a.inv), a.inv[crop] === 3 + PRIZE_EXTRA + fest && a.inv.seasonSeeds === 2 && a.stats.prize === 1);
 a.ws.close(); await sleep(300); await stop();
 // a ripe one for the browser (the browser doesn't know the plants grow faster in this test)
 editSave(w.id, (save) => { save.crops[49 * W + 31] = { type: crop, at: Date.now() - 3_600_000 }; });

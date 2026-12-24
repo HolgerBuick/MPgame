@@ -209,6 +209,12 @@
     .act.no { background: #2b3444; color: #aab; }
     .act .miss { color: #ff9b9b; }
     #sheetBody { max-height: 52vh; overflow: auto; line-height: 1.45; }
+    #sheet.tall #sheetBody { max-height: 68vh; }
+    .mrow .nm { line-height: 1.3; }
+    .mrow .cnt { color: #9ab; font-weight: 600; font-size: 13px; }
+    .mrow button { white-space: nowrap; }
+    .line button.small { min-width: 40px; padding: 8px 8px; background: #2d4f86; }
+    .mtabs button i.go { background: #3fae5a; color: #fff; }
     #sheetBody h4 { margin: 10px 0 4px; font-size: 13px; color: #9ab; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
     #sheetBody h4:first-child { margin-top: 0; }
     #sheetBody p { margin: 4px 0 8px; color: #bcc; }
@@ -301,6 +307,7 @@
     <input id="password" type="password" placeholder="Passwort" data-i18n-ph="passwordPh" maxlength="100" autocomplete="current-password" />
     <button id="loginBtn" data-i18n="login">▶</button>
     <button id="registerBtn" class="secondary" data-i18n="register"></button>
+    <button id="langBtn" class="secondary"></button>
     <div id="loginMsg" class="err"></div>
     <button class="installBtn secondary hidden" data-i18n="install"></button>
     <div class="version"></div>

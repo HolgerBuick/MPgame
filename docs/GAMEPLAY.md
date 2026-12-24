@@ -213,7 +213,10 @@ Everything is done by tapping, there is no tool to pick:
   always have a way from the start to the water (`shorePath` in `server/src/worldgen.ts`).
 - **Look 👕:** shirt and hat colour from the ☰ menu (`look` message → stats key `look`, `lookCode`); sent with each
   player in `state`, drawn by `figureTexture(scene, id, look)` (`client/src/figure.ts`).
-- **Clarity:** the market has tabs (sell with orders · buy · animals · vehicles · building), the help in ☰ folds out by topic,
+- **Clarity:** the market has four tabs, one thing to do in each (sell · orders · buy · building),
+  no explaining paragraphs: every row says what it is, how many I have and what it costs or brings (`marketParts` in
+  `ui/sheets.ts`); "buy" is grouped (seeds with the picture of what they grow into, animals, tools, vehicles, other),
+  and the market sheet is taller than the others, the help in ☰ folds out by topic,
   and up to three short messages stack above the bottom bar.
 - **Sell everything 💰:** one button in the market sells all produce and food at once.
 - **Map 🗺 and emotes:** the "Karte" button shows the whole world (`client/src/minimap.ts`) with players, markets,

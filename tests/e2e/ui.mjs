@@ -46,6 +46,7 @@ await p.click("#emotes button >> nth=0"); await sleep(500);
 await p.screenshot({ path: O + "/ui-emote.png" });
 await p.click("#marketBtn"); await sleep(500);
 await p.screenshot({ path: O + "/ui-market.png" });
+await p.click("#tab-orders"); await sleep(400);
 const orderRows = await p.$$eval(".line.order", (r) => r.length);
 ok("3 orders shown", orderRows === 3);
 await p.click("#mapBtn"); await sleep(700);

@@ -1,13 +1,13 @@
 // The bottom sheets: my things, market (with tabs), map and the ☰ menu.
 import {
-  CRAFTS, ITEMS, ITEM_IDS, PLANE_CARGO, TRAILER_SIZE, BAG_SIZE, WORLD_H, WORLD_W, canAfford, loadOf, takesRoom,
+  CRAFTS, CROPS, SEASON_CROP, seasonAt, ITEMS, ITEM_IDS, PLANE_CARGO, TRAILER_SIZE, BAG_SIZE, WORLD_H, WORLD_W, canAfford, loadOf, takesRoom,
   VEHICLES, STORE_SIZE, ANIMALS, ANIMAL_KINDS, levelOf, sellPrice, wantedItems, type Inventory, type ItemId,
   PROJECT_BY_ID, nextProject, orderPay, projectMissing, projectShare, SHIRT_COUNT, lookCode, TOOLS,
   type VehicleKind,
 } from "@mpgame/shared";
 import { albumParts, badgeParts, rankParts } from "./today";
 import { needsHomeScreen, pushOn, pushSupported, setPush } from "./remind";
-import { animalName, itemName, lang, projectGood, projectName, stageName, t } from "../i18n";
+import { animalName, itemName, lang, otherLang, switchLang, projectGood, projectName, stageName, t } from "../i18n";
 import { drawMap } from "../minimap";
 import { HATS, SHIRTS, shirtOf } from "../figure";
 import { isMuted, setMuted } from "../sfx";
@@ -94,6 +94,7 @@ export function roomParts(): HTMLElement[] {
 
 export function renderSheet() {
   show("sheet", !!sheet);
+  $("sheet").classList.toggle("tall", sheet === "market"); // shopping needs room more than the view of the island
   for (const [id, k] of [["bagBtn", "bag"], ["marketBtn", "market"], ["mapBtn", "map"]] as const) $(id).classList.toggle("on", sheet === k);
   if (!sheet) { updateInset(); return; }
   const parts: HTMLElement[] = [];
@@ -165,121 +166,7 @@ export function renderSheet() {
       }
     }
   } else if (sheet === "market") {
-    $("sheetTitle").textContent = `🏪 ${t("market")} · 🪙 ${have("coins")}`;
-    const here = !!game?.nearMarket();
-    const mi = game?.nearestMarket() ?? -1;
-    placeHead(parts, here, mi % WORLD_W, Math.floor(mi / WORLD_W));
-    // tabs, so the market isn't one long list; a badge says where something can be done right now
-    const deliverable = orders.filter((o) => have(o.item) >= o.n).length;
-    const sellCount = ITEM_IDS.filter((k) => ITEMS[k].sell && takesRoom(k) && have(k) > 0).length;
-    const tabs = el("div", "mtabs");
-    // the world project: the one being built, or the next one (not started yet), or null when all are done
-    const built = game?.built() ?? [], proj = game?.project() ?? null;
-    const pdef = proj ? PROJECT_BY_ID[proj.id] : nextProject(built);
-    const need = projectMissing(proj ?? (pdef && { id: pdef.id, stage: 0, have: {} }));
-    const canBring = (Object.keys(need) as ItemId[]).some((k) => have(k) > 0);
-    for (const [id, icon, label, badge] of [["sell", "🪙", t("tabSell"), deliverable ? "📜" : sellCount ? String(sellCount) : ""], ["buy", "🌱", t("tabBuy"), ""],
-      ["animals", "🐾", t("tabAnimals"), ""], ["vehicles", "🚜", t("tabVehicles"), ""], ["project", pdef?.icon ?? "🏛️", t("tabProject"), canBring ? "!" : ""]] as const) {
-      const b = el("button", marketTab === id ? "on" : "", `${icon}<small>${label}</small>${badge ? `<i>${badge}</i>` : ""}`);
-      b.id = `tab-${id}`;
-      b.onclick = () => { setMarketTab(id); renderSheet(); };
-      tabs.append(b);
-    }
-    parts.push(tabs);
-    // the orders everyone in this world can deliver (they pay more than selling)
-    if (marketTab === "sell" && orders.length) {
-      parts.push(el("h4", "", `📜 ${t("orders")}`), el("p", "", t("ordersHint")));
-      // the ones I can deliver right now first, marked: what to do here is seen at a glance
-      for (const o of [...orders].sort((a, b) => Number(have(b.item) >= b.n) - Number(have(a.item) >= a.n))) {
-        const ready = have(o.item) >= o.n;
-        const row = itemLine(o.item, t("orderLine", orderPay(o.reward, game?.built()), have(o.item), o.n), [btn(t("deliver"), () => game?.deliver(o.id), !here || !ready, "deliver")], o.n);
-        row.classList.add("order");
-        if (ready) row.classList.add("ready");
-        row.querySelector(".n")!.textContent = `×${o.n}`;
-        parts.push(row);
-      }
-    }
-    if (marketTab === "sell") {
-    parts.push(el("h4", "", t("sellFromBag")));
-    const sellable = ITEM_IDS.filter((k) => ITEMS[k].sell && takesRoom(k) && have(k) > 0);
-    if (!sellable.length) parts.push(el("p", "", t("nothingToSell")));
-    const now = game?.now() ?? Date.now(), wanted = wantedItems(now), sale = goodsToSell();
-    parts.push(el("p", "wanted", t("wantedLine", wanted.map((k) => `${ITEMS[k].icon} ${itemName(k)}`).join(", "))));
-    if (sale.n) { // also for one kind: "no room" leads here, and one tap should empty it
-      const b = btn(`💰 ${t("sellAll")} +${sale.worth} 🪙`, sellGoods, !here, "bigBtn");
-      b.title = t("sellAllHint");
-      parts.push(b);
-    }
-    for (const k of sellable) {
-      const price = sellPrice(k, now);
-      parts.push(itemLine(k, `${price} 🪙 ${t("each")}${wanted.includes(k) ? ` · <b class="hot">${t("wanted")}</b>` : ""}`, [
-        btn("1", () => game?.sell(k, 1), !here),
-        btn(`${t("all")} +${price * have(k)} 🪙`, () => game?.sell(k, have(k)), !here),
-      ]));
-    }
-    }
-    if (marketTab === "buy") {
-    parts.push(el("h4", "", t("buy")));
-    for (const k of ITEM_IDS.filter((x) => ITEMS[x].buy && ITEMS[x].kind !== "tool")) {
-      const price = ITEMS[k].buy!;
-      const crop = seedCrop(k);
-      const extra = `${price} 🪙${crop ? ` · ${duration(crop.growMs)} → ${list(crop.yields ?? {})}` : k === "rocket" ? ` · ${t("rocketInfo")}` : ""}`;
-      parts.push(itemLine(k, extra, [
-        btn("+1", () => game?.buy(k, 1), !here || have("coins") < price),
-        btn("+5", () => game?.buy(k, 5), !here || have("coins") < price * 5),
-      ]));
-    }
-    }
-    // animals: they follow me home
-    if (marketTab === "animals") {
-    parts.push(el("h4", "", `🐾 ${t("animalsTitle")}`), el("p", "", t("animalsHint")));
-    for (const k of ANIMAL_KINDS) {
-      const d = ANIMALS[k], mine = game?.myAnimals().filter((a) => a.kind === k).length ?? 0;
-      const row = el("div", "line");
-      const woods = k === "pig" ? ` · ${t("woodsFaster")}` : "";
-      row.append(el("span", "ic", d.icon), el("span", "nm", `${animalName(k)}<small>${t("everyTime", ITEMS[d.product].icon, duration(d.everyMs))} · ${t("eats")} ${list(d.feed)}${woods}</small>`),
-        el("span", "n", mine ? `×${mine}` : ""), btn(`${d.buy} 🪙`, () => game?.buyAnimal(k), !here || have("coins") < d.buy));
-      parts.push(row);
-    }
-    }
-    // the building everybody builds: what the current stage still needs, and a button to bring it; what is built
-    if (marketTab === "project") {
-      const stage = proj?.stage ?? 0, def = pdef?.stages[stage];
-      if (!pdef || !def) parts.push(el("h4", "", t("projectsTitle")), el("p", "", t("projectsAllDone")));
-      else {
-        parts.push(el("h4", "", `${pdef.icon} ${t("projectTitle", projectName(pdef.id))}`), el("p", "", t("projectHint")));
-        parts.push(el("p", "projGood", `✨ ${t("projectGood", projectGood(pdef.id))}`));
-        const share = Math.round(projectShare(proj) * 100);
-        const bar = el("div", "projBar", `<b style="width:${share}%"></b><span>${t("projectStage", stage + 1, pdef.stages.length, stageName(pdef.id, stage))} · ${share} %</span>`);
-        bar.id = "projBar";
-        parts.push(bar, el("p", "", t("stageRewardLine", list(def.reward), def.perItem)));
-        for (const [k, n] of Object.entries(def.need) as [ItemId, number][]) {
-          const got = Math.min(n, proj?.have[k] ?? 0), left = n - got, bring = Math.min(left, have(k));
-          parts.push(itemLine(k, `${got} / ${n}`, left ? [btn(t("bringAll", bring), () => game?.contribute(k, bring), !here || bring <= 0, "bring")] : [btn("✓", () => {}, true)], n));
-        }
-      }
-      // what already stands, and what it does for everybody
-      if (built.length) {
-        parts.push(el("h4", "", t("projectsBuilt")));
-        for (const b of built) parts.push(el("p", "projGood", `${PROJECT_BY_ID[b.id].icon} <b>${projectName(b.id)}</b> – ${projectGood(b.id)}`));
-      }
-    }
-    // vehicles: buy with coins, or build them in the workshop from materials; sell them back
-    if (marketTab === "vehicles") {
-    parts.push(el("h4", "", `${t("vehicles")} · 🔧 ${t("workshop")}`), el("p", "", t("vehiclesHint")));
-    for (const k of [...VEHICLES, ...TOOLS]) {
-      const price = ITEMS[k].buy!, cost = CRAFTS[k] ?? {};
-      if (have(k)) {
-        parts.push(itemLine(k, `${t("owned")} · ${vehicleInfo(k)}`, [btn(t("sellFor", ITEMS[k].sell!), () => game?.sell(k, 1), !here)]));
-        continue;
-      }
-      const can = canAfford(inv, cost);
-      parts.push(itemLine(k, `${vehicleInfo(k)}<br>🔧 ${list(cost)}${can ? "" : ` · ${t("missing")}: ${list(missing(cost))}`}`, [
-        btn(`${price} 🪙`, () => game?.buy(k, 1), !here || have("coins") < price),
-        btn(t("build"), () => game?.craft(k), !here || !can),
-      ]));
-    }
-    }
+    marketParts(parts);
   } else if (sheet === "map") {
     $("sheetTitle").textContent = `🗺 ${t("map")} · ${world.name}`;
     parts.push(el("p", "", t(r.flying ? "mapFly" : "mapHint")));
@@ -308,6 +195,7 @@ export function renderSheet() {
     parts.push(btn(`🎵 ${t("music")}: ${musicOn() ? t("on") : t("off")}`, () => { setMusic(!musicOn()); renderSheet(); }, false, "bigBtn"));
     parts.push(btn(`🍃 ${t("calm")}: ${calm() ? t("on") : t("off")}`, () => { setCalm(!calm()); renderSheet(); }, false, "bigBtn"));
     parts.push(btn(`${t("textSize")}: ${bigText() ? t("textBig") : t("textNormal")}`, () => { setBigText(!bigText()); renderSheet(); }, false, "bigBtn"));
+    parts.push(btn(otherLang(), switchLang, false, "bigBtn"));
     if (pushSupported()) {
       const b = btn(`🔔 ${t("remind")}: ${pushOn() ? t("on") : t("off")}`, async () => {
         b.disabled = true;
@@ -338,6 +226,156 @@ export function redrawMap() {
   if (c && game) drawMap(c, game.mapInfo(), account?.id ?? null);
 }
 setInterval(() => { if (sheet === "map") redrawMap(); }, 500); // players move
+
+// ---- The market: four tabs, each one thing to do (sell, deliver orders, buy, build together) ----
+/**
+ * One row of the market: the picture, the name with how many I have, one short line, the buttons. Everything a row
+ * says is about that row, so nothing needs explaining.
+ */
+function mrow(icon: string, name: string, n: number, sub: string, buttons: HTMLButtonElement[]) {
+  const row = el("div", "line mrow");
+  row.append(el("span", "ic", icon), el("span", "nm", `${name}${n ? ` <span class="cnt">×${n}</span>` : ""}${sub ? `<small>${sub}</small>` : ""}`), ...buttons);
+  return row;
+}
+/** What a seed grows into (season seeds: this week's plant), for its picture and its line. */
+function seedInfo(k: ItemId, now: number) {
+  const crop = k === "seasonSeeds" ? CROPS[SEASON_CROP[seasonAt(now)]] : seedCrop(k);
+  const main = crop?.yields ? (Object.keys(crop.yields) as ItemId[]).find((i) => ITEMS[i].kind === "produce") : undefined;
+  return { icon: main ? ITEMS[main].icon : ITEMS[k].icon, line: crop ? `${duration(crop.growMs)} → ${list(crop.yields ?? {})}` : "" };
+}
+
+function marketParts(parts: HTMLElement[]) {
+  $("sheetTitle").textContent = `🏪 ${t("market")} · 🪙 ${have("coins")}`;
+  const here = !!game?.nearMarket();
+  if (!here) { const mi = game?.nearestMarket() ?? -1; placeHead(parts, false, mi % WORLD_W, Math.floor(mi / WORLD_W)); }
+  const now = game?.now() ?? Date.now();
+  const sellable = ITEM_IDS.filter((k) => ITEMS[k].sell && takesRoom(k) && have(k) > 0);
+  const deliverable = orders.filter((o) => have(o.item) >= o.n).length;
+  // the world project: the one being built, or the next one (not started yet), or null when all are done
+  const built = game?.built() ?? [], proj = game?.project() ?? null;
+  const pdef = proj ? PROJECT_BY_ID[proj.id] : nextProject(built);
+  const need = projectMissing(proj ?? (pdef && { id: pdef.id, stage: 0, have: {} }));
+  const canBring = (Object.keys(need) as ItemId[]).some((k) => have(k) > 0);
+  // the tabs, with a badge where something can be done right now
+  const tabs = el("div", "mtabs");
+  for (const [id, icon, label, badge] of [
+    ["sell", "🪙", t("tabSell"), sellable.length ? String(sellable.length) : ""],
+    ["orders", "📜", t("tabOrders"), deliverable ? `✓${deliverable}` : ""],
+    ["buy", "🛒", t("tabBuy"), ""],
+    ["project", pdef?.icon ?? "🏛️", t("tabProject"), canBring ? "!" : ""],
+  ] as const) {
+    const b = el("button", marketTab === id ? "on" : "", `${icon}<small>${label}</small>${badge ? `<i${id === "orders" ? ' class="go"' : ""}>${badge}</i>` : ""}`);
+    b.id = `tab-${id}`;
+    b.onclick = () => { setMarketTab(id); $("sheetBody").scrollTop = 0; renderSheet(); };
+    tabs.append(b);
+  }
+  parts.push(tabs);
+
+  if (marketTab === "sell") {
+    const wanted = wantedItems(now), sale = goodsToSell();
+    parts.push(el("p", "wanted", t("wantedLine", wanted.map((k) => `${ITEMS[k].icon} ${itemName(k)}`).join(", "))));
+    if (!sellable.length) parts.push(el("p", "", t("nothingToSell")));
+    if (sale.n) { // harvest, catch and food in one tap (materials and seeds stay: they are for building and sowing)
+      const b = btn("", sellGoods, !here, "bigBtn");
+      b.innerHTML = `💰 ${t("sellAll")} +${sale.worth} 🪙<small>${sale.goods.map((k) => `${ITEMS[k].icon}${have(k)}`).join(" ")}</small>`;
+      parts.push(b);
+    }
+    const groups: [string, ItemId[]][] = [
+      [t("grpGoods"), sellable.filter((k) => ITEMS[k].kind === "produce" || ITEMS[k].kind === "food")],
+      [t("grpMaterial"), sellable.filter((k) => ITEMS[k].kind === "material")],
+      [t("grpOther"), sellable.filter((k) => !["produce", "food", "material"].includes(ITEMS[k].kind))],
+    ];
+    for (const [title, ks] of groups) {
+      if (!ks.length) continue;
+      parts.push(el("h4", "", title));
+      for (const k of ks) {
+        const price = sellPrice(k, now), hot = wanted.includes(k);
+        parts.push(mrow(ITEMS[k].icon, itemName(k), have(k), `${hot ? "🔥 " : ""}${t("priceEach", price)}`, [
+          btn("1", () => game?.sell(k, 1), !here, "small"),
+          btn(t("allFor", price * have(k)), () => game?.sell(k, have(k)), !here),
+        ]));
+      }
+    }
+  }
+
+  if (marketTab === "orders") {
+    if (!orders.length) parts.push(el("p", "", t("noOrders")));
+    // the ones I can deliver right now first, marked: what to do here is seen at a glance
+    for (const o of [...orders].sort((a, b) => Number(have(b.item) >= b.n) - Number(have(a.item) >= a.n))) {
+      const ready = have(o.item) >= o.n;
+      const row = mrow(ITEMS[o.item].icon, `${o.n} × ${itemName(o.item)}`, 0, t("orderLine", orderPay(o.reward, game?.built()), have(o.item), o.n),
+        [btn(t("deliver"), () => game?.deliver(o.id), !here || !ready, "deliver")]);
+      row.classList.add("order");
+      if (ready) row.classList.add("ready");
+      parts.push(row);
+    }
+  }
+
+  if (marketTab === "buy") {
+    const coins = have("coins");
+    const buyBtns = (k: ItemId, price: number) => [
+      btn(t("buyN", 1, price), () => game?.buy(k, 1), !here || coins < price),
+      btn(t("buyN", 5, price * 5), () => game?.buy(k, 5), !here || coins < price * 5),
+    ];
+    parts.push(el("h4", "", t("grpSeeds")));
+    for (const k of ITEM_IDS.filter((x) => ITEMS[x].buy && ITEMS[x].kind === "seed")) {
+      const s = seedInfo(k, now);
+      parts.push(mrow(s.icon, itemName(k), have(k), s.line, buyBtns(k, ITEMS[k].buy!)));
+    }
+    parts.push(el("h4", "", t("grpAnimals")));
+    for (const k of ANIMAL_KINDS) {
+      const d = ANIMALS[k], mine = game?.myAnimals().filter((a) => a.kind === k).length ?? 0;
+      const woods = k === "pig" ? ` · ${t("woodsFaster")}` : "";
+      parts.push(mrow(d.icon, animalName(k), mine, `${t("everyTime", ITEMS[d.product].icon, duration(d.everyMs))} · ${t("eats")} ${list(d.feed)}${woods}`,
+        [btn(`${d.buy} 🪙`, () => game?.buyAnimal(k), !here || coins < d.buy)]));
+    }
+    // tools and vehicles: with coins, or built from materials (the workshop); one of each is enough
+    for (const [title, ks] of [[t("grpTools"), TOOLS], [t("grpVehicles"), VEHICLES]] as const) {
+      parts.push(el("h4", "", title));
+      for (const k of ks) {
+        const price = ITEMS[k].buy!, cost = CRAFTS[k] ?? {};
+        if (have(k)) {
+          parts.push(mrow(ITEMS[k].icon, itemName(k), 0, `✓ ${t("owned")} · ${vehicleInfo(k)}`,
+            VEHICLES.includes(k as VehicleKind) ? [btn(t("sellFor", ITEMS[k].sell!), () => game?.sell(k, 1), !here, "small")] : []));
+          continue;
+        }
+        const can = canAfford(inv, cost);
+        parts.push(mrow(ITEMS[k].icon, itemName(k), 0, `${vehicleInfo(k)}<br>${t("orBuild", list(cost))}`, [
+          btn(`${price} 🪙`, () => game?.buy(k, 1), !here || coins < price),
+          btn(`🔧 ${t("build")}`, () => game?.craft(k), !here || !can),
+        ]));
+      }
+    }
+    parts.push(el("h4", "", t("grpOther")));
+    for (const k of ITEM_IDS.filter((x) => ITEMS[x].buy && ITEMS[x].kind === "weapon")) {
+      parts.push(mrow(ITEMS[k].icon, itemName(k), have(k), t("rocketInfo"), buyBtns(k, ITEMS[k].buy!)));
+    }
+  }
+
+  // the building everybody builds: what the current stage still needs, and a button to bring it; what is built
+  if (marketTab === "project") {
+    const stage = proj?.stage ?? 0, def = pdef?.stages[stage];
+    if (!pdef || !def) parts.push(el("h4", "", t("projectsTitle")), el("p", "", t("projectsAllDone")));
+    else {
+      parts.push(el("h4", "", `${pdef.icon} ${t("projectTitle", projectName(pdef.id))}`));
+      parts.push(el("p", "projGood", `✨ ${t("projectGood", projectGood(pdef.id))}`));
+      const share = Math.round(projectShare(proj) * 100);
+      const bar = el("div", "projBar", `<b style="width:${share}%"></b><span>${t("projectStage", stage + 1, pdef.stages.length, stageName(pdef.id, stage))} · ${share} %</span>`);
+      bar.id = "projBar";
+      parts.push(bar, el("p", "", t("stageRewardLine", list(def.reward), def.perItem)));
+      for (const [k, n] of Object.entries(def.need) as [ItemId, number][]) {
+        const got = Math.min(n, proj?.have[k] ?? 0), left = n - got, bring = Math.min(left, have(k));
+        parts.push(mrow(ITEMS[k].icon, itemName(k), 0, `${got} / ${n}`,
+          left ? [btn(t("bringAll", bring), () => game?.contribute(k, bring), !here || bring <= 0, "bring")] : [btn("✓", () => {}, true)]));
+      }
+    }
+    // what already stands, and what it does for everybody
+    if (built.length) {
+      parts.push(el("h4", "", t("projectsBuilt")));
+      for (const b of built) parts.push(el("p", "projGood", `${PROJECT_BY_ID[b.id].icon} <b>${projectName(b.id)}</b> – ${projectGood(b.id)}`));
+    }
+  }
+}
 
 export function vehicleInfo(k: ItemId) {
   if (k === "rod") return t("rodInfo");

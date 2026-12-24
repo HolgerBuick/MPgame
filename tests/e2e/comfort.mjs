@@ -157,5 +157,13 @@ if (await q.isVisible("#adminBtn")) {
   ok("admin area: reports tab", txt.includes("Mehr Tiere bitte! <b>") && txt.includes("comfort test boom"));
   await q.screenshot({ path: OUT + "/comfort-admin.png" });
 } else ok("admin button visible in the lobby", false);
+// the language can be chosen, whatever the phone is set to (German here)
+const lq = await (await br.newContext({ viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true, locale: "de-DE" })).newPage();
+await lq.goto(B + "/"); await sleep(800);
+ok("login offers English: " + (await lq.textContent("#langBtn")), (await lq.textContent("#langBtn")) === "🌐 English" && (await lq.textContent("#registerBtn")).includes("Konto"));
+await lq.click("#langBtn"); await lq.waitForLoadState(); await sleep(1200);
+ok("now in English: " + (await lq.textContent("#registerBtn")), (await lq.textContent("#registerBtn")).includes("account") && (await lq.textContent("#langBtn")) === "🌐 Deutsch");
+await lq.click("#langBtn"); await lq.waitForLoadState(); await sleep(1200);
+ok("and back in German", (await lq.textContent("#registerBtn")).includes("Konto"));
 ok("no errors in the page except the test's own" + (errs.length ? ": " + errs.join(" | ") : ""), errs.every((e) => e.includes("comfort test boom")));
 await br.close(); await stop();

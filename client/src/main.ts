@@ -3,7 +3,7 @@
 import { BADGE_BY_ID, ITEMS, PROJECT_BY_ID, TASKS, TIER_ICONS, levelOf } from "@mpgame/shared";
 import { ApiError, api } from "./api";
 import { startGame } from "./game";
-import { badgeName, lang, pageName, projectGood, projectName, statText, t, tr } from "./i18n";
+import { badgeName, lang, otherLang, switchLang, pageName, projectGood, projectName, statText, t, tr } from "./i18n";
 import { $, el, show, toast, toastAction } from "./ui/dom";
 import {
   account, built, game, inv, setAccount, setArmed, setGame, setGoalPending, setInv, setOrders, setSheet, setStats,
@@ -221,6 +221,8 @@ async function enter(kind: "login" | "register") {
 }
 $("loginBtn").onclick = () => enter("login");
 $("registerBtn").onclick = () => enter("register");
+$("langBtn").textContent = otherLang();
+$("langBtn").onclick = switchLang;
 $("password").onkeydown = (e) => { if (e.key === "Enter") void enter("login"); };
 $("logoutBtn").onclick = async () => { await pushLogout(); api.logout(); setAccount(null); $("loginMsg").textContent = ""; setScreen("login"); };
 

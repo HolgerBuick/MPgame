@@ -67,6 +67,7 @@ await p.click("#actionList button:has-text('Käse')"); await sleep(3000);
 await p.screenshot({ path: O + "/f-cooked.png" });
 await p.click("#actionsClose").catch(() => {});
 await p.click("#marketBtn"); await sleep(500);
+await p.click("#tab-buy"); await sleep(300);
 await p.evaluate(() => { const b = document.getElementById("sheetBody"); const h = [...b.querySelectorAll("h4")].find((x) => x.textContent.includes("Tiere")); h?.scrollIntoView(); });
 await sleep(300); await p.screenshot({ path: O + "/f-market.png" });
 await p.click("#marketBtn"); await sleep(300);

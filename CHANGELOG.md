@@ -2,6 +2,18 @@
 
 Neueste Änderungen oben. Technische Einzelheiten stehen in den Commit-Nachrichten.
 
+## 2026-12-24 (20) – Ein Markt, den man versteht 🏪
+- Der Markt hat jetzt **vier Reiter mit je einer Aufgabe:** 🪙 Verkaufen · 📜 Aufträge · 🛒 Kaufen · 🗼 Bauwerk.
+- **Keine Erklärtexte mehr:** Jede Zeile sagt selbst, was es ist, wie viele du hast (×12) und was es kostet oder bringt.
+- **Verkaufen:** oben „Alles verkaufen“ mit den Sachen, die dabei weggehen; darunter getrennt Ernte & Essen und Material,
+  mit Preis je Stück und „alle +36 🪙“. 🔥 zeigt, was heute gefragt ist.
+- **Aufträge** haben einen eigenen Reiter; ein grünes ✓ am Reiter zeigt, wenn du einen liefern kannst.
+- **Kaufen** an einem Ort, nach Gruppen: Samen (mit dem Bild dessen, was daraus wächst), Tiere, Werkzeug, Fahrzeuge,
+  Sonstiges. Knöpfe sagen genau, was passiert („5 für 10 🪙“, „🔧 Bauen“).
+- Der Markt ist höher, damit man weniger scrollen muss; kürzere Beschreibungen für Werkzeug und Fahrzeuge.
+- **Sprache wählbar:** „🌐 English“ / „🌐 Deutsch“ auf der Anmeldeseite und im ☰-Menü – bisher kam die Sprache nur
+  aus der Einstellung des Handys.
+
 ## 2026-12-24 (19) – Strand und Schatz 🌊🧭
 - **Strandgut:** Ab und zu spült das Meer etwas an den Strand – Treibholz, eine Muschel, eine Flasche im Sand, es
   funkelt. Einmal antippen: Holz, 🐚 Muscheln, eine seltene 🪸 Koralle, Samen …

@@ -344,7 +344,9 @@ Jede Runde ist ein Prompt groß und für sich spielbar. Am meisten Wirkung für 
     lassen lohnt sich), Trüffelbrot, Albumseite „Im Wald“ (7, 10, 11).
 19. ✅ **Runde 19 – Strand und Schatz:** Strandgut, Flaschenpost mit Schatzkarte, Truhe ausgraben, Albumseite
     „Am Strand“, Tagesaufgabe; ein neuer Spieler sieht beim Start seine Insel statt eines vollen Menüs (4, 7).
-20. **Laufend:** Feinschliff (16).
+20. ✅ **Runde 20 – Ein Markt, den man versteht:** vier Reiter mit je einer Aufgabe, keine Erklärtexte, jede Zeile
+    erklärt sich selbst, Kaufen nach Gruppen (5, 16).
+21. **Laufend:** Feinschliff (16).
 
 ### Ehrliche Einschätzung (Runde 19): Macht das Spiel Spaß?
 
