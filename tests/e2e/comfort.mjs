@@ -121,6 +121,13 @@ for (let tries = 0; tries < 3 && !bag?.wheat; tries++) {
   for (let k = 0; k < 25 && !bag?.wheat; k++) { await sleep(200); bag = await p.evaluate(() => window.__inv()); }
 }
 ok("then the harvest works: " + JSON.stringify(bag), bag?.wheat > 0);
+// away from the market, my things offer the way there to sell the harvest, and list only what I have
+await p.click("#bagBtn"); await sleep(500);
+const sellBtn = (await p.textContent("#sheetBody button.sellGoods").catch(() => "")) ?? "";
+ok("my things: a button to sell at the market: " + sellBtn, sellBtn.includes("Zum Markt") && /\d+ Sachen/.test(sellBtn));
+const names = await p.$$eval("#sheetBody .line .nm", (els) => els.map((e) => e.firstChild?.textContent ?? ""));
+ok("only what I have is listed: " + names.join(", "), names.includes("Weizen") && !names.includes("Eisen") && !names.includes("Gold"));
+await p.click("#sheetClose"); await sleep(300);
 // bigger text, and an idea sent from the menu
 await p.click("#menuBtn"); await sleep(400);
 const h0 = await p.evaluate(() => document.getElementById("nav").getBoundingClientRect().height);

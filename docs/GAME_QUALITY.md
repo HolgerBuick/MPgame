@@ -334,4 +334,6 @@ Jede Runde ist ein Prompt groß und für sich spielbar. Am meisten Wirkung für 
     für immer (mehr Fische nachts, billigeres Brot, mehr für Aufträge) (8); Münzen nicht mehr bei 9999 abgeschnitten (16).
 16. ✅ **Runde 16 – Ein Vorrat:** keine Rucksack-, Lager- und Ladungs-Jonglage mehr – alles an einem Ort,
     Lagerhaus/Anhänger/Flugzeug geben nur Platz; voll → „🏪 Zum Markt“ (16, 5).
-17. **Laufend:** Feinschliff (16).
+17. ✅ **Runde 17 – Mehr Überblick:** Vorrat nur mit dem, was man hat, Verkaufen-Knopf darin, Ansage bei mehr Platz,
+    Warnfarbe kurz vor voll, lieferbare Aufträge oben und markiert, Markt aus der Ferne kompakter (5, 16).
+18. **Laufend:** Feinschliff (16).

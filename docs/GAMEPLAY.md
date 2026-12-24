@@ -18,8 +18,10 @@ Everything is done by tapping, there is no tool to pick:
   wherever they are – nothing is carried, stored, loaded or unloaded. Only the room is limited:
   `roomOf` = 50 (`BAG_SIZE`) + 500 per own storehouse 🏚 (`STORE_SIZE`; 12 wood + 6 stone) + 100 with a trailer
   (`TRAILER_SIZE`) + 150 with a plane (`PLANE_CARGO`), wherever they stand. Coins, tools and vehicles take no room.
-  The server sends the room with every `inv` (`room: { stores, trailer, plane, size }`); the 🎒 sheet shows a bar and
-  what makes the room. A storehouse or vehicle whose room is in use can't be taken down or sold (`roomInUse`).
+  The server sends the room with every `inv` (`room: { stores, trailer, plane, size }`, also to a storehouse's owner
+  when it appears or goes); the 🎒 sheet shows a bar and what makes the room, lists only what the player has, and
+  offers "🏪 To the market: sell n things (+coins)" (at the market: "Sell everything", `goodsToSell` in
+  `client/src/ui/sheets.ts`). More room is announced in a toast; the 🎒 count in the top bar turns yellow at 90 %. A storehouse or vehicle whose room is in use can't be taken down or sold (`roomInUse`).
   🗑 throws things away at once, and the toast offers "↩ Undo" for `UNDO_MS` = 30 s (`undrop`). Save version 4 moved
   what lay in storehouses and vehicles (`stores`, `parked[*].cargo`) into the owners' inventories.
 - **Moving (`shared/src/movement.ts`):** tapped routes are straightened (`smoothPath`: straight to the furthest point
@@ -87,7 +89,7 @@ Everything is done by tapping, there is no tool to pick:
   stays quiet for `FISH_REST_MS`. Everyone nearby sees the line, the rings on the water and what came out.
 - **Market orders 📜:** three orders per world (`makeOrder`, saved with the world), shown at the top of the market.
   Whoever delivers first gets the reward (about twice the selling price); a new order takes its place and everybody
-  is told who delivered.
+  is told who delivered. Orders the player can deliver now are listed first, with a green edge.
 - **Animals 🐔🐑🐄:** bought at the market (`ANIMALS` in shared: price, product, how often, what they eat). A new
   animal follows its owner; "stay here" makes it graze within `ANIMAL_ROAM` tiles of that spot (fences keep it in).
   Fed with wheat it gives eggs, wool or milk after a while; collecting feeds it again if there is wheat in the

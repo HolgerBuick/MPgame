@@ -132,7 +132,9 @@
     #centerBtn { margin-left: auto; }
     #flyBtn { margin-left: auto; font-size: 15px; white-space: nowrap; }
     #flyBtn + #centerBtn { margin-left: 0; }
+    #cLoad.warn { color: #ffd34d; }
     #cLoad.full { color: #ff8a80; font-weight: bold; }
+    .roomBar.full b { background: linear-gradient(90deg, #d9534f, #ff8a80); }
     #cLevel { color: #ffd34d; font-weight: 700; }
     .xpBar { position: relative; height: 22px; background: #1f2631; border-radius: 11px; overflow: hidden; margin: 4px 0 10px; }
     .xpBar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #f2b632, #ffd34d); }
@@ -184,6 +186,7 @@
     #emotes button:active { background: #fff3; }
     #mapCanvas { width: 100%; border-radius: 8px; display: block; cursor: crosshair; image-rendering: pixelated; }
     .line.order { background: #2a3a24; border-radius: 8px; padding: 6px; border-bottom: 0; margin-bottom: 4px; }
+    .line.order.ready { box-shadow: inset 0 0 0 2px #7bd17b; }
     .line button.deliver { background: #3fae5a; }
     .line button.deliver:disabled { background: #2b3444; }
 
@@ -224,6 +227,7 @@
     #top button::after { content: ""; position: absolute; inset: -2px -3px; }
     .bigBtn { width: 100%; margin-top: 10px; padding: 11px; font-size: 15px; }
     .bigBtn.red { background: #8a3a3a; }
+    .bigBtn small { display: block; font-size: 12px; opacity: .85; margin-top: 2px; }
     @media (max-height: 520px) {
       #nav button { height: 38px; font-size: 15px; }
       #nav button span { display: inline; font-size: 13px; }
@@ -339,7 +343,7 @@
   <div id="hud" class="hidden">
     <div id="top">
       <button id="menuBtn" data-i18n-title="menu">☰</button>
-      <button id="chips" data-i18n-title="backpack"><span id="cLevel">⭐1</span><span id="cCoins">🪙 0</span><span id="cWood">🪵 0</span><span id="cStone">🪨 0</span><span id="cLoad">🎒 0/40</span><i id="xpFill"></i></button>
+      <button id="chips" data-i18n-title="backpack"><span id="cLevel">⭐1</span><span id="cCoins">🪙 0</span><span id="cWood">🪵 0</span><span id="cStone">🪨 0</span><span id="cLoad">🎒 0/50</span><i id="xpFill"></i></button>
       <button id="flyBtn" class="hidden"></button>
       <button id="centerBtn" class="hidden" data-i18n-title="centerTitle">📍</button>
     </div>

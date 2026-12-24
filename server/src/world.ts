@@ -354,12 +354,16 @@ export class World {
 
   // ---- using an item (or bare hands) on a tile ----
   setTile(i: number, tile: number, by: string | null = null) {
-    if (tile === TILE.STORE || this.data.tiles[i] === TILE.STORE) this.storeCount = null; // room changes
+    // a storehouse appears or goes: its owner's room changes (they are told, whoever changed the tile)
+    const storeOwner = tile === TILE.STORE ? by : this.data.tiles[i] === TILE.STORE ? this.data.builtBy[i] : undefined;
+    if (storeOwner !== undefined) this.storeCount = null;
     this.data.tiles[i] = tile;
     if (this.data.damage[i]) { delete this.data.damage[i]; this.broadcast({ t: "damage", i, hits: 0 }); }
     if (by) this.data.builtBy[i] = by; else delete this.data.builtBy[i];
     this.dirty = true;
     this.broadcast({ t: "tile", x: i % WORLD_W, y: Math.floor(i / WORLD_W), tile, by });
+    const owner = storeOwner ? this.conns.get(storeOwner) : undefined;
+    if (owner) this.sendInv(owner);
   }
   /** A beehive's honey starting now, with a head start for every flower bed around it. */
   private honeyStart(i: number): Crop {

@@ -147,7 +147,7 @@ interface Callbacks {
   onToast(text: string): void;
   /** a finger held on the map: what is there (name, what it is for, whose it is) */
   onInfo(text: string): void;
-  /** the backpack is full: explain what helps (depends on what I ride and own) */
+  /** no room left for my things: explain what helps */
   onFull(): void;
   /** In repeat mode: how many actions are still waiting. */
   onQueue(count: number): void;
@@ -155,14 +155,13 @@ interface Callbacks {
   onClose(reason: string): void;
   /** Something happened to my things (`old`: while I was away). */
   onNotice(n: Notice, old: boolean): void;
-  /** Contents of one of my storehouses. */
   /** Tapped the market (tile index i): open its sheet. */
   onOpen(kind: "market" | "project", i: number): void;
   /** I got into or out of a vehicle. */
   onRide(): void;
-  /** Where my vehicles stand changed (or what is loaded in them). */
+  /** Where my vehicles stand changed. */
   onVehicles(): void;
-  /** Things were moved for me (into a vehicle, the storehouse or the backpack). */
+  /** Things were thrown away ("gone") or taken back ("bag"). */
   onMoved(items: Inventory, into: "bag" | "gone"): void;
   /** I took something down (n since the last pause, giving these materials back): it can be undone */
   onRemoved(n: number, gives: Inventory): void;

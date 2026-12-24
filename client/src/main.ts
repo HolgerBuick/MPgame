@@ -7,7 +7,7 @@ import { badgeName, lang, pageName, projectGood, projectName, statText, t, tr } 
 import { $, el, show, toast, toastAction } from "./ui/dom";
 import {
   account, built, game, inv, setAccount, setArmed, setGame, setGoalPending, setInv, setOrders, setSheet, setStats,
-  setRoom, setTileIcons, setWaiting, setWorld, sheet, stats, world, setMarketTab,
+  room, setRoom, setTileIcons, setWaiting, setWorld, sheet, stats, world, setMarketTab,
 } from "./ui/state";
 import { flyGains, renderChips, renderFly, showNotice, xpFloat } from "./ui/hud";
 import { list } from "./ui/format";
@@ -96,8 +96,16 @@ export function play(code: string) {
     onTileIcons: (icons) => setTileIcons(icons),
     onSelect: showActions,
     onInv: (items, st, r) => {
-      if (r) setRoom(r);
       const first = !Object.keys(stats).length && !Object.keys(inv).length;
+      if (r) {
+        // more room (a storehouse built, a trailer or plane got): say so, with what gave it
+        const grew = r.size - room.size;
+        if (!first && grew > 0) {
+          const why = r.stores > room.stores ? "🏚" : r.plane && !room.plane ? "✈️" : r.trailer && !room.trailer ? "🛞" : "🎒";
+          toast(t("roomGrew", why, grew, r.size));
+        }
+        setRoom(r);
+      }
       if (!first) { flyGains(inv, items); xpFloat(levelOf(st).xp - levelOf(stats).xp); albumNews(stats, st); }
       setInv(items); setStats(st); renderChips(first); renderGoal(); renderSheet(); renderActions(); renderMode(); renderReady();
       renderToday();

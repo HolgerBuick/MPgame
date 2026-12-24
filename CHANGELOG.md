@@ -2,6 +2,19 @@
 
 Neueste Änderungen oben. Technische Einzelheiten stehen in den Commit-Nachrichten.
 
+## 2026-12-24 (17) – Mehr Überblick 👀
+- **Der Vorrat zeigt nur noch, was du hast** – keine langen Listen mit lauter Nullen mehr. Alles, was es gibt,
+  steht weiter im Album.
+- Oben im Vorrat ein Knopf **„🏪 Zum Markt: 12 Sachen verkaufen (+86 🪙)“** – am Markt wird daraus „💰 Alles
+  verkaufen“. So ist es von „voll“ bis „wieder Platz“ nur ein, zwei Tipps.
+- Mehr Platz bekommen (Lagerhaus gebaut, Anhänger oder Flugzeug geholt)? Eine kurze Meldung sagt, wie viel und wie
+  viel jetzt insgesamt.
+- Die Anzeige 🎒 oben wird **gelb, kurz bevor** der Platz ausgeht, und rot, wenn er voll ist; der Balken im Vorrat
+  ebenso.
+- **Aufträge:** Was du schon liefern kannst, steht oben und ist grün umrandet; die Menge steht als „×22“ da statt
+  doppelt.
+- Markt aus der Ferne: Hinweis und „Hingehen“ sind jetzt **ein** Knopf – man sieht mehr vom Markt.
+
 ## 2026-12-23 (16) – Ein Vorrat für alles 🎒
 - **Kein Hin- und Hertragen mehr:** Alles, was du hast, ist an einem Ort – in deinem **Vorrat** (unten „🎒 Vorrat“).
   Du kannst alles überall benutzen und am Markt verkaufen, egal wo es „liegt“.

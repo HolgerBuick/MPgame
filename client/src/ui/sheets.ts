@@ -51,27 +51,27 @@ export function btn(label: string, onclick: () => void, disabled = false, cls = 
   b.onclick = onclick;
   return b;
 }
-export const vehicleIcon = (k: VehicleKind) => ITEMS[k].icon;
 export const myVehicle = (k: VehicleKind) => game?.myVehicles().find((v) => v.kind === k);
-/** Free room for my things. */
-export const freeRoom = () => room.size - loadOf(inv);
-export const takesRoomHeld = () => ITEM_IDS.filter((k) => takesRoom(k) && have(k) > 0);
+/**
+ * What sells in one go at the market ("Sell everything": harvest, catch and food; materials and seeds stay, they
+ * are needed for building and sowing) and what it brings now.
+ */
+export function goodsToSell() {
+  const now = game?.now() ?? Date.now();
+  const goods = ITEM_IDS.filter((k) => ITEMS[k].sell && takesRoom(k) && have(k) > 0 && (ITEMS[k].kind === "produce" || ITEMS[k].kind === "food"));
+  return { goods, n: goods.reduce((n, k) => n + have(k), 0), worth: goods.reduce((n, k) => n + sellPrice(k, now) * have(k), 0) };
+}
+/** Sells everything `goodsToSell` lists (only standing at the market; the server checks). */
+export const sellGoods = () => { for (const k of goodsToSell().goods) game?.sell(k, have(k)); };
 
 /** "You are here" or "n tiles away" with a button to go there. */
 export function placeHead(parts: HTMLElement[], here: boolean, x: number, y: number) {
   if (here) { parts.push(el("p", "note", t("here"))); return; }
+  // away: one button that says how far and why (the sheet's own buttons work once there)
   const d = Math.max(1, Math.round(game?.dist(x, y) ?? 0));
-  parts.push(el("p", "note warn", t("away", d)));
-  parts.push(btn(rideNow().flying ? t("flyThere") : t("goThere"), () => game?.walkTo(x, y), false, "bigBtn"));
-}
-/** Rows of things with "1" and "all" buttons. */
-export function moveRows(parts: HTMLElement[], items: Inventory, allLabel: string, move: (k: ItemId, n: number) => void, can: boolean, max: (k: ItemId) => number = () => Infinity) {
-  const ids = (Object.keys(items) as ItemId[]).filter((k) => takesRoom(k) && (items[k] ?? 0) > 0);
-  if (!ids.length) { parts.push(el("p", "", t("empty"))); return; }
-  for (const k of ids) {
-    const n = items[k] ?? 0, m = Math.min(n, max(k));
-    parts.push(itemLine(k, "", [btn("1", () => move(k, 1), !can || m < 1), btn(`${allLabel} ${Math.max(0, m)}`, () => move(k, m), !can || m < 1)], n));
-  }
+  const b = btn("", () => game?.walkTo(x, y), false, "bigBtn goBtn");
+  b.innerHTML = `${rideNow().flying ? t("flyThere") : t("goThere")}<small>${t("away", d)}</small>`;
+  parts.push(b);
 }
 
 
@@ -102,6 +102,15 @@ export function renderSheet() {
   if (sheet === "bag") {
     $("sheetTitle").textContent = `🎒 ${t("backpack")} · ${loadOf(inv)}/${room.size}`;
     parts.push(...roomParts());
+    // what sells in one go, and the way there: one tap from "full" to "room again"
+    const sale = goodsToSell(), atMarket = !!game?.nearMarket();
+    if (sale.n) {
+      parts.push(btn(atMarket ? `💰 ${t("sellAll")} +${sale.worth} 🪙` : `🏪 ${t("sellAtMarket", sale.n, sale.worth)}`, () => {
+        if (atMarket) sellGoods();
+        else { game?.gotoMarket(); setMarketTab("sell"); openSheet("market"); }
+      }, false, "bigBtn sellGoods"));
+    }
+    // only what I have: a short list is an overview (the album shows everything there is)
     const groups: [string, ItemId[]][] = [
       [t("materials"), ["coins", "wood", "stone", "iron", "gold"]],
       [t("seedsGroup"), ITEM_IDS.filter((k) => ITEMS[k].kind === "seed")],
@@ -109,7 +118,9 @@ export function renderSheet() {
       [t("foodGroup"), ITEM_IDS.filter((k) => ITEMS[k].kind === "food")],
       [t("weapons"), ["rod", ...ITEM_IDS.filter((k) => ITEMS[k].kind === "weapon")]],
     ];
-    for (const [title, ids] of groups) {
+    for (const [title, all] of groups) {
+      const ids = all.filter((k) => have(k) > 0);
+      if (!ids.length) continue;
       parts.push(el("h4", "", title));
       for (const k of ids) {
         const crop = seedCrop(k);
@@ -178,9 +189,13 @@ export function renderSheet() {
     // the orders everyone in this world can deliver (they pay more than selling)
     if (marketTab === "sell" && orders.length) {
       parts.push(el("h4", "", `📜 ${t("orders")}`), el("p", "", t("ordersHint")));
-      for (const o of orders) {
-        const row = itemLine(o.item, t("orderLine", orderPay(o.reward, game?.built()), have(o.item), o.n), [btn(t("deliver"), () => game?.deliver(o.id), !here || have(o.item) < o.n, "deliver")], o.n);
+      // the ones I can deliver right now first, marked: what to do here is seen at a glance
+      for (const o of [...orders].sort((a, b) => Number(have(b.item) >= b.n) - Number(have(a.item) >= a.n))) {
+        const ready = have(o.item) >= o.n;
+        const row = itemLine(o.item, t("orderLine", orderPay(o.reward, game?.built()), have(o.item), o.n), [btn(t("deliver"), () => game?.deliver(o.id), !here || !ready, "deliver")], o.n);
         row.classList.add("order");
+        if (ready) row.classList.add("ready");
+        row.querySelector(".n")!.textContent = `×${o.n}`;
         parts.push(row);
       }
     }
@@ -188,13 +203,10 @@ export function renderSheet() {
     parts.push(el("h4", "", t("sellFromBag")));
     const sellable = ITEM_IDS.filter((k) => ITEMS[k].sell && takesRoom(k) && have(k) > 0);
     if (!sellable.length) parts.push(el("p", "", t("nothingToSell")));
-    // harvest, catch and food in one go (materials and seeds stay: they are needed for building and sowing)
-    const goods = sellable.filter((k) => ITEMS[k].kind === "produce" || ITEMS[k].kind === "food");
-    const now = game?.now() ?? Date.now(), wanted = wantedItems(now);
-    const worth = goods.reduce((n, k) => n + sellPrice(k, now) * have(k), 0);
+    const now = game?.now() ?? Date.now(), wanted = wantedItems(now), sale = goodsToSell();
     parts.push(el("p", "wanted", t("wantedLine", wanted.map((k) => `${ITEMS[k].icon} ${itemName(k)}`).join(", "))));
-    if (goods.length) { // also for one kind: "no room" leads here, and one tap should empty it
-      const b = btn(`💰 ${t("sellAll")} +${worth} 🪙`, () => { for (const k of goods) game?.sell(k, have(k)); }, !here, "bigBtn");
+    if (sale.n) { // also for one kind: "no room" leads here, and one tap should empty it
+      const b = btn(`💰 ${t("sellAll")} +${sale.worth} 🪙`, sellGoods, !here, "bigBtn");
       b.title = t("sellAllHint");
       parts.push(b);
     }
@@ -341,7 +353,7 @@ setInterval(() => {
   if (!sheet || !game) return;
   let sig = "";
   if (sheet === "market") { const i = game.nearestMarket(); sig = `${game.nearMarket()}|${Math.round(game.dist(i % WORLD_W, Math.floor(i / WORLD_W)))}`; }
-  else if (sheet === "bag") sig = game.myVehicles().map((v) => Math.round(game!.dist(Math.floor(v.x), Math.floor(v.y)))).join(",");
+  else if (sheet === "bag") sig = `${game.nearMarket()}|${game.myVehicles().map((v) => Math.round(game!.dist(Math.floor(v.x), Math.floor(v.y)))).join(",")}`;
   if (sig !== placeSig) { placeSig = sig; renderSheet(); }
 }, 400);
 

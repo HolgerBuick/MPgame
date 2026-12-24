@@ -56,6 +56,7 @@ export function renderChips(instant = false) {
   const load = loadOf(inv), cap = room.size;
   $("cLoad").textContent = `🎒 ${load}/${cap}`;
   $("cLoad").classList.toggle("full", load >= cap);
+  $("cLoad").classList.toggle("warn", load < cap && load >= cap * 0.9); // nearly full: a warning before it stops
   renderFly();
 }
 
