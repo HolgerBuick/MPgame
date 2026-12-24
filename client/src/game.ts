@@ -64,6 +64,8 @@ export interface GameHandle {
   myVehicles(): ParkedVehicle[];
   /** My storehouses, nearest first. */
   myStores(): number[];
+  /** The tile at (x, y) (water outside the world). */
+  tileAt(x: number, y: number): number;
   /** Did I build what stands on tile index i? */
   builtByMe(i: number): boolean;
   /** Distance (tiles) from me to the middle of tile (x, y). */
@@ -773,7 +775,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         let e = animals.get(a.id);
         if (!e) {
           const sprite = this.add.sprite(a.x * T, a.y * T, animalTexture(this, a.kind), "0")
-            .setOrigin(0.5, 0.9).setScale(a.kind === "chicken" ? 0.55 : 0.75).setDepth(1.95);
+            .setOrigin(0.5, 0.9).setScale(a.kind === "chicken" ? 0.55 : a.kind === "pig" ? 0.65 : 0.75).setDepth(1.95);
           const badge = this.add.text(a.x * T, a.y * T - T, "", { fontSize: "16px" }).setOrigin(0.5).setDepth(3);
           e = { a, sprite, badge, badgeText: "", walkT: 0, left: true };
           animals.set(a.id, e);
@@ -797,13 +799,15 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         e.sprite.y += dy * Math.min(1, dt * 6);
         e.walkT = moving ? e.walkT + dt : 0;
         e.sprite.setFrame(moving && Math.floor(e.walkT * 6) % 2 ? "1" : "0").setFlipX(!e.left);
+        // over my animals: its food when hungry (small, pale), its product when ready (bobbing)
         let text = "";
+        const food = ITEMS[Object.keys(ANIMALS[e.a.kind].feed)[0] as ItemId].icon;
         if (e.a.owner === you) {
-          if (e.a.readyAt === null) text = "🌾";
+          if (e.a.readyAt === null) text = food;
           else if (now >= e.a.readyAt) text = ITEMS[ANIMALS[e.a.kind].product].icon;
         }
-        if (text !== e.badgeText) { e.badgeText = text; e.badge.setText(text).setAlpha(text === "🌾" ? 0.6 : 1).setFontSize(text === "🌾" ? 12 : 18); }
-        const bob = text && text !== "🌾" ? Math.sin(performance.now() / 250) * 2 : 0;
+        if (text !== e.badgeText) { e.badgeText = text; e.badge.setText(text).setAlpha(text === food ? 0.6 : 1).setFontSize(text === food ? 12 : 18); }
+        const bob = text && text !== food ? Math.sin(performance.now() / 250) * 2 : 0;
         e.badge.setPosition(e.sprite.x, e.sprite.y - T * (e.a.kind === "cow" ? 1.15 : 0.95) + bob);
       }
     }
@@ -818,7 +822,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     }
     /** Petting an animal: little hearts and its voice. */
     pet(e: { a: Animal; sprite: Phaser.GameObjects.Sprite }) {
-      play(e.a.kind === "chicken" ? "cluck" : e.a.kind === "sheep" ? "baa" : "moo");
+      play(e.a.kind === "chicken" ? "cluck" : e.a.kind === "sheep" ? "baa" : e.a.kind === "pig" ? "oink" : "moo");
       for (let k = 0; k < 3; k++) {
         const h = this.add.text(e.sprite.x + (k - 1) * 8, e.sprite.y - T * 0.6, "❤️", { fontSize: "12px" }).setOrigin(0.5).setDepth(6);
         this.tweens.add({ targets: h, y: h.y - T, alpha: 0, delay: k * 120, duration: 900, onComplete: () => h.destroy() });
@@ -1781,6 +1785,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     },
     myVehicles: () => parked.filter((v) => v.owner === you),
     builtByMe: (i) => builtBy.get(i) === you,
+    tileAt: (x, y) => (x >= 0 && y >= 0 && x < WORLD_W && y < WORLD_H ? tiles[y * WORLD_W + x] : TILE.WATER),
     myStores() {
       const me = players.get(you)?.target;
       const list: number[] = [];

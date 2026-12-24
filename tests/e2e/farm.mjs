@@ -79,3 +79,25 @@ ok("others can't sell my animal", a.animals.length === 1);
 send(a, { t: "animal", id, do: "sell" }); await sleep(400);
 ok("sold", a.animals.length === 0 && b.animals.length === 0);
 a.ws.close(); b.ws.close(); await sleep(300); await stop();
+
+// ---- a pig: eats carrots, finds truffles twice as fast near the woods ----
+save = JSON.parse(fs.readFileSync(f));
+save.inventories[me] = { ...save.inventories[me], coins: 600, carrot: 6 };
+// a ring of trees around (23, 40), open to the east so the figure and the pig can walk in
+for (let y = 38; y <= 42; y++) for (let x = 21; x <= 25; x++) {
+  const ring = x === 21 || x === 25 || y === 38 || y === 42;
+  save.tiles[y * W + x] = ring && !(x === 25 && y >= 39 && y <= 41) ? 4 : 0; // trees
+}
+fs.writeFileSync(f, JSON.stringify(save)); await start();
+a = await join(ta, w.code);
+send(a, { t: "goto", x: 34, y: 46, action: null }); for (let k = 0; k < 150; k++) { await sleep(100); if (a.me && Math.max(Math.abs(Math.floor(a.me.x) - 34), Math.abs(Math.floor(a.me.y) - 46)) <= 1) break; } await sleep(400);
+send(a, { t: "buyAnimal", kind: "pig" }); for (let k = 0; k < 20 && !a.animals?.length; k++) await sleep(100);
+const pig = () => a.animals.find((x) => x.kind === "pig");
+ok(`bought a pig: ${JSON.stringify(pig())}, coins ${a.inv.coins}`, !!pig() && a.inv.coins === 380);
+await go(a, 23, 40); await sleep(1500); // the pig trots after me into the woods
+send(a, { t: "animal", id: pig().id, do: "stay" }); await sleep(300);
+const t0 = Date.now();
+send(a, { t: "animal", id: pig().id, do: "feed" }); for (let k = 0; k < 50 && pig().readyAt === null; k++) await sleep(100);
+const wait = pig().readyAt - t0;
+ok(`fed 2 carrots in the woods (pig at ${pig().x},${pig().y}): truffle in ${Math.round(wait / 1000)} s (half of 6 min)`, a.inv.carrot === 4 && wait > 170_000 && wait < 190_000);
+a.ws.close(); await sleep(300); await stop();

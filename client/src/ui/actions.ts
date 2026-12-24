@@ -1,6 +1,6 @@
 // The action bar (what can be done on the tapped tile, or with my vehicle/animal/kitchen) and repeat mode.
 import {
-  CROPS, ITEMS, SEASON_CROP, seasonAt, canAfford, loadOf, TRAILER_SIZE, PLANE_CARGO, STORE_SIZE, TILE, WORLD_W, ANIMALS, RECIPES, RECIPE_IDS, recipeCost, GIFT_REACH, giftable, DECO_BUILDS, hasTool, toolBonus, type ActionOption,
+  CROPS, ITEMS, SEASON_CROP, seasonAt, canAfford, loadOf, TRAILER_SIZE, PLANE_CARGO, STORE_SIZE, TILE, WORLD_W, ANIMALS, animalEveryMs, treesNear, RECIPES, RECIPE_IDS, recipeCost, GIFT_REACH, giftable, DECO_BUILDS, hasTool, toolBonus, type ActionOption,
   type ItemId,
 } from "@mpgame/shared";
 import { type Selection } from "../game";
@@ -132,8 +132,13 @@ export function renderPlaceButtons(sel: Selection) {
     const product = `${ITEMS[def.product].icon} ${itemName(def.product)}`;
     const state = a.readyAt === null ? t("hungry") : now >= a.readyAt ? `${product}: ${t("readyNow")}` : `${product}: ${t("readyIn", duration(a.readyAt - now))}`;
     $("actionsTitle").textContent = `${def.icon} ${animalName(a.kind)} · ${state}`;
-    const canFeed = canAfford(inv, def.feed);
-    if (a.readyAt === null) buttons.push(actButton("🌾", t("feed"), [canFeed ? list(def.feed) : `<span class="miss">${t("missing")}: ${list(missing(def.feed))}</span>`, t("everyTime", ITEMS[def.product].icon, duration(def.everyMs))], canFeed, () => game?.animal(a.id, "feed")));
+    const canFeed = canAfford(inv, def.feed), food = Object.keys(def.feed)[0] as ItemId;
+    // a pig near the woods is quicker: say so where it stands now
+    const trees = treesNear((x, y) => game?.tileAt(x, y) ?? 0, Math.floor(a.x), Math.floor(a.y));
+    const every = animalEveryMs(a.kind, trees);
+    const lines = [canFeed ? list(def.feed) : `<span class="miss">${t("missing")}: ${list(missing(def.feed))}</span>`, t("everyTime", ITEMS[def.product].icon, duration(every))];
+    if (every < def.everyMs) lines.push(t("inWoods"));
+    if (a.readyAt === null) buttons.push(actButton(ITEMS[food].icon, t("feed"), lines, canFeed, () => game?.animal(a.id, "feed")));
     else buttons.push(actButton(ITEMS[def.product].icon, t("collect"), [now >= a.readyAt ? `+1 ${product}` : t("readyIn", duration(a.readyAt - now))], now >= a.readyAt, () => game?.animal(a.id, "collect")));
     if (a.follow) buttons.push(actButton("📍", t("stay"), [t("followsYou")], true, () => { game?.animal(a.id, "stay"); }));
     else buttons.push(actButton("🐾", t("follow"), [t("staysHere")], true, () => { game?.animal(a.id, "follow"); }));

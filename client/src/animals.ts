@@ -66,6 +66,21 @@ function draw(g: CanvasRenderingContext2D, kind: AnimalKind, step: boolean) {
     ellipse(g, 9, 19, 1.2, 1.2, "#fff");
     return;
   }
+  if (kind === "pig") {
+    legs([14, 19, 29, 34], 28, 8, "#e79aa6");
+    g.fillStyle = "#f4b3bd"; g.beginPath(); g.roundRect(11, 14, 28, 16, 8); g.fill(); outline(g); // body
+    ellipse(g, 24, 18, 9, 3, "#f8c8cf"); // light on its back
+    ellipse(g, 32, 25, 4, 2.5, "#c98a63"); // mud
+    g.strokeStyle = "#e08a98"; g.lineWidth = 1.6; g.beginPath(); // curly tail
+    g.arc(41, 18, 2.5, Math.PI, Math.PI * 2.6); g.stroke();
+    ellipse(g, 10, 19, 7, 6.5, "#f4b3bd"); // head
+    g.beginPath(); g.ellipse(10, 19, 7, 6.5, 0, 0, Math.PI * 2); outline(g);
+    ellipse(g, 4, 21, 3.5, 3, "#ee9aa8"); // snout
+    ellipse(g, 3, 20.5, 0.8, 1, "#9a4a58"); ellipse(g, 5.2, 20.5, 0.8, 1, "#9a4a58");
+    ellipse(g, 8, 17, 1.2, 1.2, "#222");
+    g.fillStyle = "#e58e9c"; g.beginPath(); g.moveTo(11, 13); g.lineTo(16, 9); g.lineTo(16, 15); g.fill(); // ear
+    return;
+  }
   // cow
   legs([12, 17, 31, 36], 26, 10, "#f3efe8");
   rect(g, 12, 34, 3, 2, "#4a3a2a"); rect(g, 36, 34, 3, 2, "#4a3a2a");

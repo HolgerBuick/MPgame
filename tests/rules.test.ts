@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  ANIMALS, ANIMAL_KINDS, DAILY_GIFTS, GOALS, LUCKY_CHANCE, dailyGift, dayNumber, levelReward, rollLucky, BAG_SIZE, BUILDS, CRAFTS, RECIPES, RECIPE_IDS, WEATHER_SLOT_MS, isRaining, levelOf, xpForLevel, xpOf, EMOTES, FISHING, ITEMS, ORDER_COUNT, ORDER_ITEMS, PLANE_CARGO, TILE, TRAILER_SIZE, WORLD_W, WORLD_H,
+  ANIMALS, ANIMAL_KINDS, animalEveryMs, treesNear, WOODS_TREES, DAILY_GIFTS, GOALS, LUCKY_CHANCE, dailyGift, dayNumber, levelReward, rollLucky, BAG_SIZE, BUILDS, CRAFTS, RECIPES, RECIPE_IDS, WEATHER_SLOT_MS, isRaining, levelOf, xpForLevel, xpOf, EMOTES, FISHING, ITEMS, ORDER_COUNT, ORDER_ITEMS, PLANE_CARGO, TILE, TRAILER_SIZE, WORLD_W, WORLD_H,
   actionsAt, canAfford, roomOf, STORE_SIZE, findPath, fits, loadOf, makeOrder, planRoute, rollCatch, takesRoom, type ItemId,
   CROPS, FIRST_CROP_MS, nextStreak, plantedAt, ALBUM, TASKS, TASKS_PER_DAY, pickTasks, wantedItems, sellPrice, eventAt,
   EVENT_SLOT_MS, endlessGoal, XP, PROJECT_BY_ID, PROJECTS, nextProject, orderPay, recipeCost, HARBOR_ORDER_BONUS, MILL_WHEAT_SAVE, stackLimit, MAX_STACK, projectMissing, projectShare, giftable, lookCode, isLook, SHIRT_COUNT,
@@ -126,6 +126,19 @@ test("animals: pay for themselves, eat what the island grows", () => {
     assert.ok(ITEMS[d.product].sell! > feedValue, `${k}: the product is worth more than its feed`);
     assert.ok(d.buy / (ITEMS[d.product].sell! - feedValue) < 25, `${k} pays for itself within 25 rounds`);
   }
+});
+
+test("pig: carrots in, truffles out – twice as fast near the woods", () => {
+  assert.deepEqual(Object.keys(ANIMALS.pig.feed), ["carrot"]);
+  assert.equal(ANIMALS.pig.product, "truffle");
+  // trees in a 5×5 square around (10, 10); one just outside does not count
+  const trees = new Set(["9,9", "11,10", "12,12", "13,10"]);
+  const at = (x: number, y: number) => (trees.has(`${x},${y}`) ? TILE.TREE : TILE.GRASS);
+  assert.equal(treesNear(at, 10, 10), 3);
+  assert.ok(3 >= WOODS_TREES);
+  assert.equal(animalEveryMs("pig", 3), ANIMALS.pig.everyMs / 2);
+  assert.equal(animalEveryMs("pig", WOODS_TREES - 1), ANIMALS.pig.everyMs);
+  assert.equal(animalEveryMs("cow", 10), ANIMALS.cow.everyMs, "only pigs like the woods");
 });
 
 test("kitchen: cooking is worth more than selling the ingredients", () => {

@@ -13,7 +13,8 @@ oder hier ergänzen. Grob sortiert: oben, was viel bringt und wenig kostet.
   Bauwerke (Brücke zur Felseninsel, Gewächshaus), wechselnde Wochenziele für die ganze Welt.
 - **Haus und Deko**: ein eigenes Haus, Blumen, Bänke, Laternen, Wege – Belohnung fürs Gestalten.
 - **Jahreszeiten**: Frühling bis Winter mit anderen Pflanzen, Schnee, Festtagen.
-- **Mehr Tiere und Produkte**: Schweine (Trüffel), Pferd zum Reiten. (Bienen mit Honig gibt es seit Runde 12.)
+- **Mehr Tiere und Produkte**: Pferd zum Reiten, Enten am Teich. (Bienen gibt es seit Runde 12, Schweine mit
+  Trüffeln seit Runde 18.)
 - **Werkzeug-Stufen**: bessere Axt/Spitzhacke/Angel, die schneller sind oder mehr bringen.
 - **Erfolge**: gibt es seit Runde 13 (zwölf Abzeichen, Wochen-Rangliste). Später vielleicht: seltene Abzeichen
   (z. B. „alle Albumseiten“), ein Abzeichen neben dem Namen zeigen.

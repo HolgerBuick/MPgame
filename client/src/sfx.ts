@@ -5,7 +5,7 @@ export type Sfx =
   | "chop" | "mine" | "harvest" | "coins" | "build" | "remove" | "fail" | "ram" | "crash" | "alert" | "plane" | "pickup"
   | "takeoff" | "landing" | "launch" | "boom"
   | "unload" | "toss" | "sow" | "till" | "getOn" | "getOff" | "hitch" | "buy"
-  | "splash" | "pop" | "tug" | "fanfare" | "cluck" | "baa" | "moo" | "cook" | "levelUp" | "lucky" | "gift" | "claim" | "tap"
+  | "splash" | "pop" | "tug" | "fanfare" | "cluck" | "baa" | "moo" | "oink" | "cook" | "levelUp" | "lucky" | "gift" | "claim" | "tap"
   | "fall" | "crumble";
 
 let ctx: AudioContext | null = null;
@@ -138,6 +138,8 @@ function playAt(s: Sfx) {
     case "cluck": for (let k = 0; k < 3; k++) tone(a, now + k * 0.09, 900 + k * 80, 600, 0.06, "square", 0.06); break;
     case "baa": for (let k = 0; k < 6; k++) tone(a, now + k * 0.07, 520 + (k % 2) * 40, 480 + (k % 2) * 40, 0.08, "sawtooth", 0.05); break;
     case "moo": tone(a, now, 260, 200, 0.7, "sawtooth", 0.07); tone(a, now, 262, 198, 0.7, "triangle", 0.08); break;
+    // a pig grunts twice: short, low and nasal
+    case "oink": for (let k = 0; k < 2; k++) { tone(a, now + k * 0.17, 330, 210, 0.12, "sawtooth", 0.07); noise(a, now + k * 0.17, 0.1, 500, 3, 0.4); } break;
     // sizzling in the pan, then a little "ding"
     case "cook": noise(a, now, 0.5, 4000, 0.5, 0.4); tone(a, now + 0.5, 1568, 1568, 0.35, "sine", 0.15); break;
     // a rising run of notes

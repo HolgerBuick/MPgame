@@ -236,7 +236,8 @@ export function renderSheet() {
     for (const k of ANIMAL_KINDS) {
       const d = ANIMALS[k], mine = game?.myAnimals().filter((a) => a.kind === k).length ?? 0;
       const row = el("div", "line");
-      row.append(el("span", "ic", d.icon), el("span", "nm", `${animalName(k)}<small>${t("everyTime", ITEMS[d.product].icon, duration(d.everyMs))} · 🌾 ${list(d.feed)}</small>`),
+      const woods = k === "pig" ? ` · ${t("woodsFaster")}` : "";
+      row.append(el("span", "ic", d.icon), el("span", "nm", `${animalName(k)}<small>${t("everyTime", ITEMS[d.product].icon, duration(d.everyMs))} · ${t("eats")} ${list(d.feed)}${woods}</small>`),
         el("span", "n", mine ? `×${mine}` : ""), btn(`${d.buy} 🪙`, () => game?.buyAnimal(k), !here || have("coins") < d.buy));
       parts.push(row);
     }

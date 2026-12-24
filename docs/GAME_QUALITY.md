@@ -336,4 +336,6 @@ Jede Runde ist ein Prompt groß und für sich spielbar. Am meisten Wirkung für 
     Lagerhaus/Anhänger/Flugzeug geben nur Platz; voll → „🏪 Zum Markt“ (16, 5).
 17. ✅ **Runde 17 – Mehr Überblick:** Vorrat nur mit dem, was man hat, Verkaufen-Knopf darin, Ansage bei mehr Platz,
     Warnfarbe kurz vor voll, lieferbare Aufträge oben und markiert, Markt aus der Ferne kompakter (5, 16).
-18. **Laufend:** Feinschliff (16).
+18. ✅ **Runde 18 – Schweine und Trüffel:** ein Tier, das Karotten frisst und am Wald schneller ist (Bäume stehen
+    lassen lohnt sich), Trüffelbrot, Albumseite „Im Wald“ (7, 10, 11).
+19. **Laufend:** Feinschliff (16).

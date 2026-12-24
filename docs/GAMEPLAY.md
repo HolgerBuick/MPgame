@@ -90,14 +90,17 @@ Everything is done by tapping, there is no tool to pick:
 - **Market orders 📜:** three orders per world (`makeOrder`, saved with the world), shown at the top of the market.
   Whoever delivers first gets the reward (about twice the selling price); a new order takes its place and everybody
   is told who delivered. Orders the player can deliver now are listed first, with a green edge.
-- **Animals 🐔🐑🐄:** bought at the market (`ANIMALS` in shared: price, product, how often, what they eat). A new
+- **Animals 🐔🐑🐄🐖:** bought at the market (`ANIMALS` in shared: price, product, how often, what they eat). A new
   animal follows its owner; "stay here" makes it graze within `ANIMAL_ROAM` tiles of that spot (fences keep it in).
-  Fed with wheat it gives eggs, wool or milk after a while; collecting feeds it again if there is wheat in the
-  backpack. Tapping an animal pets it (hearts and a sound) and, if it's mine, opens its bar; a badge shows when it is
+  Fed with wheat it gives eggs, wool or milk after a while; collecting feeds it again if the player has its food.
+  The pig eats 2 carrots and digs up a truffle 🍄 (sells for 32) in 6 minutes – half that where it stands with
+  `WOODS_TREES` (3) trees within `WOODS_REACH` (2) tiles (`treesNear`, `animalEveryMs`; counted when it is fed). Its
+  bar says so ("🌳 near the woods: twice as fast"). Truffle + bread make truffle bread 🥖; both are on the album
+  page "In the woods". Tapping an animal pets it (hearts and a sound) and, if it's mine, opens its bar; a badge shows when it is
   hungry or ready. Animals are saved with the world and move on the server (`stepAnimals`); others can't use them.
   Drawn in code in `client/src/animals.ts`.
 - **Kitchen 🍳:** a building (`BUILDS.kitchen`); tapping my own kitchen shows the recipes (`RECIPES`): bread, fish
-  soup, cheese and pumpkin pie, each worth clearly more than its ingredients. Smoke rises when someone cooks.
+  soup, cheese, pumpkin pie, honey cake, sandwich, feast and truffle bread, each worth clearly more than its ingredients. Smoke rises when someone cooks.
 - **Watering 🪣:** a growing field crop can be watered once (`thirsty`, action `water`, needs the `can` from the
   market or workshop): `watered` moves its planting time back by `WATER_SAVE` (a quarter) and marks it `wet` (drawn as
   damp soil). A tap on a growing field waters it when I carry a can. While it rains the server waters every growing

@@ -2,6 +2,15 @@
 
 Neueste Änderungen oben. Technische Einzelheiten stehen in den Commit-Nachrichten.
 
+## 2026-12-24 (18) – Schweine und Trüffel 🐖🍄
+- Neues Tier im Markt: das **Schwein** (220 🪙). Es frisst 2 🥕 Karotten und findet dann einen **🍄 Trüffel**
+  (bringt 32 🪙) – alle 6 Minuten.
+- **Am Wald doppelt so schnell:** Steht das Schwein mit mindestens 3 Bäumen um sich herum, findet es seinen Trüffel
+  in 3 Minuten. Tippst du es an, steht dabei „🌳 am Wald: doppelt so schnell“. Bäume stehen lassen lohnt sich also.
+- Neues Gericht in der Küche: **🥖 Trüffelbrot** (1 🍞 + 1 🍄, bringt 60 🪙).
+- Neue Albumseite **„Im Wald“** (Trüffel und Trüffelbrot, Belohnung 120 🪙).
+- Über einem hungrigen Tier steht jetzt sein eigenes Futter (beim Schwein 🥕 statt 🌾), auch auf dem Füttern-Knopf.
+
 ## 2026-12-24 (17) – Mehr Überblick 👀
 - **Der Vorrat zeigt nur noch, was du hast** – keine langen Listen mit lauter Nullen mehr. Alles, was es gibt,
   steht weiter im Album.

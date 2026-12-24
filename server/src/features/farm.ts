@@ -2,7 +2,7 @@
 // Functions of a running World (server/src/world.ts), split out by topic; `w` is the world.
 import {
   TILE, WORLD_H, WORLD_W, canAfford, inReach, isSolid, loadOf, ANIMALS, ANIMAL_KINDS, ANIMAL_ROAM, MAX_ANIMALS,
-  RECIPES, type Animal, type AnimalKind, type RecipeId, type Inventory, recipeCost,
+  RECIPES, animalEveryMs, treesNear, type Animal, type AnimalKind, type RecipeId, type Inventory, recipeCost,
 } from "@mpgame/shared";
 import type { Conn, World } from "../world.js";
 import { round } from "../util.js";
@@ -33,6 +33,10 @@ export function buyAnimal(w: World, c: Conn, kind: unknown) {
 }
 
 
+/** How long the animal takes where it is now (a pig is quicker near the woods). */
+const everyMs = (w: World, a: Animal) =>
+  animalEveryMs(a.kind, treesNear((x, y) => (x >= 0 && y >= 0 && x < WORLD_W && y < WORLD_H ? w.data.tiles[y * WORLD_W + x] : TILE.WATER), Math.floor(a.x), Math.floor(a.y)));
+
 /** My animal: feed, collect, follow me, stay here, or sell. Feeding and collecting walk there first. */
 export function animalCmd(w: World, c: Conn, id: number, what: unknown, retry = true) {
   const a = animals(w).find((x) => x.id === id && x.owner === c.user.id);
@@ -60,7 +64,7 @@ export function animalCmd(w: World, c: Conn, id: number, what: unknown, retry = 
     if (a.readyAt !== null) return; // already fed
     if (!canAfford(w.inventory(c.user.id), def.feed)) return w.fail(c, "needFeed");
     w.take(c, def.feed);
-    a.readyAt = now + def.everyMs;
+    a.readyAt = now + everyMs(w, a);
     w.add(c, "feed");
   } else {
     if (a.readyAt === null || now < a.readyAt) return w.fail(c, "notReady");
@@ -73,7 +77,7 @@ export function animalCmd(w: World, c: Conn, id: number, what: unknown, retry = 
     a.readyAt = null;
     if (canAfford(w.inventory(c.user.id), def.feed)) { // feed it again straight away
       w.take(c, def.feed);
-      a.readyAt = now + def.everyMs;
+      a.readyAt = now + everyMs(w, a);
       w.add(c, "feed");
     }
   }
