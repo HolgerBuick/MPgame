@@ -23,6 +23,8 @@ export function actionIcon(o: ActionOption): string {
   if (o.id === "sow:season") return ITEMS[SEASON_CROP[seasonAt(game?.now() ?? Date.now())]].icon; // what it grows into
   if (o.id === "plantTree") return "🌳";
   if (o.id === "fish") return "🎣";
+  if (o.id === "beach") return "🐚";
+  if (o.id === "dig") return "⛏";
   if (o.id === "remove") return "🔨";
   if (o.id === "ram") return "💥";
   return o.tile !== undefined && tileIcons[o.tile] ? `<img src="${tileIcons[o.tile]}" alt="" />` : "❓";

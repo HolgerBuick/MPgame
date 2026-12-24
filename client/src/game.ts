@@ -215,6 +215,8 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   let ripe: number[] = [];
   /** beehives with their bees (tile indices; bees are drawn every frame around those on screen) */
   let hives: number[] = [];
+  /** where my treasure map says a chest is buried (a tile index), or null */
+  let myTreasure: number | null = null;
   let engineLoad = 0;
   /** vehicles nobody sits in, and what draws them */
   let parked: ParkedVehicle[] = [];
@@ -331,6 +333,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       (window as unknown as { __me: unknown }).__me = () => { const e = players.get(you); return e && { x: e.target.x, y: e.target.y, facing: e.facing, frame: e.sprite.frame.name, heading: e.heading, alt: e.alt }; };
       // the crop on a tile, as this client knows it (test hook)
       (window as unknown as { __crop: unknown }).__crop = (x: number, y: number) => crops.get(y * WORLD_W + x);
+      (window as unknown as { __tile: unknown }).__tile = (x: number, y: number) => tiles[y * WORLD_W + x];
       // where my figure is drawn (tiles), and whether that is my own prediction (test hook)
       (window as unknown as { __drawn: unknown }).__drawn = () => { const e = players.get(you); return e && { x: e.dx, y: e.dy, predicting, heading: e.heading }; };
       (window as unknown as { __toScreen: unknown }).__toScreen = (wx: number, wy: number) => { const c = this.cameras.main; return { x: (wx - c.worldView.x) * c.zoom, y: (wy - c.worldView.y) * c.zoom }; };
@@ -493,10 +496,13 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         if (!this.ambient) this.ambient = new Ambient(this, T, WORLD_W, WORLD_H, (x, y) => tiles[y * WORLD_W + x], serverNow);
         cb.onWorld(m.world.name, m.world.code);
         lastInv = m.inv;
+        myTreasure = m.stats.treasureAt ?? null;
         cb.onInv(m.inv, m.stats, m.room);
       } else if (m.t === "reward") {
         if (m.why === "lucky") this.luckyBurst(m.gives);
         else if (m.why === "prize") this.luckyBurst(m.gives, t("prize"), m.x, m.y); // bursts out of the field
+        else if (m.why === "beach") this.luckyBurst(m.gives, t("beachFind"), m.x, m.y);
+        else if (m.why === "treasure") { this.luckyBurst(m.gives, "🧭", m.x, m.y); this.cameras.main.shake(180, 0.004); }
         cb.onReward(m);
       } else if (m.t === "daily") {
         cb.onDaily(m);
@@ -520,6 +526,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       } else if (m.t === "inv") {
         if (lastInv) this.showGain(lastInv, m.items);
         lastInv = m.items;
+        myTreasure = m.stats.treasureAt ?? null;
         cb.onInv(m.items, m.stats, m.room);
       } else if (m.t === "crop") {
         if (this.nearMe(m.i)) {
@@ -835,7 +842,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     dust(x: number, y: number, big: boolean) {
       const tx = Math.floor(x / T), ty = Math.floor(y / T), tile = tiles[ty * WORLD_W + tx];
       if (calm() || tile === TILE.WATER || tile === TILE.BRIDGE || !this.cameras.main.worldView.contains(x, y)) return;
-      const color = tile === TILE.SAND ? 0xf3e6bd : tile === TILE.PATH || tile === TILE.FLOOR ? 0xd8d2c4 : 0xc9b48a;
+      const color = tile === TILE.SAND || tile === TILE.FLOTSAM ? 0xf3e6bd : tile === TILE.PATH || tile === TILE.FLOOR ? 0xd8d2c4 : 0xc9b48a;
       const d = this.add.circle(x + (Math.random() - 0.5) * 8, y - 1, big ? 3.5 : 2.2, color, 0.7).setDepth(1.9);
       this.tweens.add({ targets: d, y: d.y - 4, scale: big ? 2.6 : 1.9, alpha: 0, duration: big ? 650 : 420, onComplete: () => d.destroy() });
     }
@@ -1008,6 +1015,10 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       if (now >= nextHint) {
         nextHint = now + 500;
         hintAt = hint ? hintTarget(hint) : null;
+        if (!hintAt && myTreasure !== null && !selected) { // no goal to show: point at my treasure when it is close
+          const me = players.get(you)?.target, tx = myTreasure % WORLD_W, ty = Math.floor(myTreasure / WORLD_W);
+          if (me && !me.flying && Math.hypot(tx + 0.5 - me.x, ty + 0.5 - me.y) < 14) hintAt = { x: tx, y: ty };
+        }
         (window as unknown as { __hint: unknown }).__hint = hintAt; // for automated UI tests
       }
       if (!hintAt) { hintArrow?.setVisible(false); return; }
@@ -1029,6 +1040,24 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         g.fillTriangle(cx - r, cy, cx + r, cy, cx, cy - r * 0.28).fillTriangle(cx - r, cy, cx + r, cy, cx, cy + r * 0.28);
         g.fillTriangle(cx, cy - r, cx, cy + r, cx - r * 0.28, cy).fillTriangle(cx, cy - r, cx, cy + r, cx + r * 0.28, cy);
         g.fillStyle(0xfff3a0, 0.9).fillCircle(cx, cy, 1.4);
+      }
+      // my treasure: a red ✖ painted on the ground, gently pulsing
+      if (myTreasure !== null) {
+        const px = (myTreasure % WORLD_W) * T, py = Math.floor(myTreasure / WORLD_W) * T, k = calm() ? 1 : 0.5 + 0.5 * Math.sin(now / 300);
+        g.lineStyle(7, 0x5a1a10, 0.35).lineBetween(px + 7, py + 9, px + 25, py + 27).lineBetween(px + 25, py + 9, px + 7, py + 27);
+        g.lineStyle(4, 0xd8342a, 0.7 + 0.3 * k).lineBetween(px + 7, py + 7, px + 25, py + 25).lineBetween(px + 25, py + 7, px + 7, py + 25);
+      }
+      // flotsam on the beach glints now and then, so it catches the eye
+      const tx0 = Math.max(0, Math.floor(v.x / T)), tx1 = Math.min(WORLD_W - 1, Math.ceil(v.right / T));
+      const ty0 = Math.max(0, Math.floor(v.y / T)), ty1 = Math.min(WORLD_H - 1, Math.ceil(v.bottom / T));
+      for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+        const i = ty * WORLD_W + tx;
+        if (tiles[i] !== TILE.FLOTSAM) continue;
+        const k = Math.max(0, Math.sin(now / 450 + i * 1.7)) ** 3, cx = tx * T + 23, cy = ty * T + 11, r = 1 + 5 * k;
+        if (k < 0.05) continue;
+        g.fillStyle(0xffffff, 0.9 * k);
+        g.fillTriangle(cx - r, cy, cx + r, cy, cx, cy - r * 0.28).fillTriangle(cx - r, cy, cx + r, cy, cx, cy + r * 0.28);
+        g.fillTriangle(cx, cy - r, cx, cy + r, cx - r * 0.28, cy).fillTriangle(cx, cy - r, cx, cy + r, cx + r * 0.28, cy);
       }
       // bees buzzing around each beehive on screen (not with "less motion")
       if (calm()) return;
@@ -1455,6 +1484,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     return x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H ? TILE.WATER : tiles[y * WORLD_W + x];
   };
   const optionsAt = (i: number, now = serverNow()): ActionOption[] => {
+    if (i === myTreasure) return [{ id: "dig", cost: {}, gives: {} }]; // my map's ✖: dig first, whatever is on it
     const owner = builtBy.get(i);
     if (owner && owner !== you) { // someone else's: only a tractor can do something about it
       return RAM_HP[tiles[i]] && players.get(you)?.target.tractor ? [{ id: "ram", cost: {}, gives: {} }] : [];
@@ -1883,6 +1913,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       // ripe crops (as the last drawing found them), so the map shows where to harvest
       return {
         tiles, me: me ? { x: me.x, y: me.y } : null, stores, vehicles: parked.filter((v) => v.owner === you), ripe: [...ripe], now: serverNow(),
+        ...(myTreasure !== null ? { treasure: myTreasure } : {}),
         animals: [...animals.values()].map((e) => e.a).filter((a) => a.owner === you),
         players: [...players.entries()].map(([id, p]) => ({ id, name: p.target.name, x: p.target.x, y: p.target.y, flying: !!p.target.flying })),
       };

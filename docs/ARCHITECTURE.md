@@ -54,6 +54,7 @@ function of the clock (`isRaining`, `eventAt`, `dayTime`, `seasonAt`).
 | `features/vehicles.ts` | tractor, trailer, plane: parking, getting in/out, driving, ramming, healing |
 | `features/combat.ts` | rockets and anti-aircraft guns |
 | `features/together.ts` | gifts, `contribute` to the world projects (lighthouse → windmill → harbor: site, stages, rewards, `built`), `news` for the ticker, weekly `ranks` |
+| `features/beach.ts` | things washing up on the beach (`washUp`), picking them up, the treasure map and digging the chest |
 | `features/daily.ts` | daily tasks (picked on a new day, counted in `World.add`), the album (in `World.give`) |
 | `util.ts` | small helpers used by several of the above |
 | `worldgen.ts` | generating a new island (seeded) |

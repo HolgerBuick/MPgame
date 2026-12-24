@@ -99,6 +99,15 @@ Everything is done by tapping, there is no tool to pick:
   page "In the woods". Tapping an animal pets it (hearts and a sound) and, if it's mine, opens its bar; a badge shows when it is
   hungry or ready. Animals are saved with the world and move on the server (`stepAnimals`); others can't use them.
   Drawn in code in `client/src/animals.ts`.
+- **Beach 🌊 and treasure 🧭:** while someone is on the island, something washes up now and then (`BEACH_EVERY_MS`,
+  at most `BEACH_MAX` at once; `washUp` in `server/src/features/beach.ts`) on a free sand tile at the water: the tile
+  `FLOTSAM` (driftwood, a shell, a bottle; it glints). One tap ("beach") picks it up and leaves sand; the server rolls
+  what it was (`rollBeach`): wood, 🐚 shells, a rare 🪸 coral, seeds – or a 🍾 message in a bottle. That one sets
+  `stats.treasureAt` (a tile index on open ground at least `TREASURE_MIN_DIST` away that the player can walk to) and
+  shows a card with the direction; there is never a second map while one is waiting. Only the map's owner sees the
+  red ✖ (on the island, on the map, and the 👇 arrow when close); tapping it ("dig", a player-only action checked in
+  `World.act`) digs up the chest (`rollChest`: 120 coins, a gold nugget and one more thing), counts `treasure` and is
+  news for the world. Album page "On the beach" (shell, coral), a daily task (pick up 2 finds).
 - **Kitchen 🍳:** a building (`BUILDS.kitchen`); tapping my own kitchen shows the recipes (`RECIPES`): bread, fish
   soup, cheese, pumpkin pie, honey cake, sandwich, feast and truffle bread, each worth clearly more than its ingredients. Smoke rises when someone cooks.
 - **Watering 🪣:** a growing field crop can be watered once (`thirsty`, action `water`, needs the `can` from the

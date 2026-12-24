@@ -135,6 +135,10 @@ Jahreszeiten. Das Spiel sollte sich jede Woche ein bisschen anders anfühlen.
 - [x] **Jahreszeiten** (eine pro Woche): andere Farben, eine Saison-Pflanze, Schnee im Winter.
       *Erledigt:* `shared/src/seasons.ts`; Farben in `tiles.ts`, Schnee und Herbstlaub in `ambient.ts`.
 - [x] Nachts Glühwürmchen und ein seltener Nachtfisch – ein Grund, auch abends zu spielen.
+- [x] **Entdecken:** Die Insel selbst hatte keine Geheimnisse – alles war planbar. *Erledigt (Runde 19):* Strandgut
+      wird angespült (`shared/src/beach.ts`, `server/src/features/beach.ts`), manchmal eine Flaschenpost mit Schatzkarte:
+      ein ✖ irgendwo auf der Insel, dort gräbt man eine Truhe aus.
+- [ ] Wandernder Händler oder ein Besucher mit einem Wunsch (kommt ab und zu, bleibt eine Stunde).
 
 ## 8. Gemeinsam spielen
 
@@ -338,4 +342,20 @@ Jede Runde ist ein Prompt groß und für sich spielbar. Am meisten Wirkung für 
     Warnfarbe kurz vor voll, lieferbare Aufträge oben und markiert, Markt aus der Ferne kompakter (5, 16).
 18. ✅ **Runde 18 – Schweine und Trüffel:** ein Tier, das Karotten frisst und am Wald schneller ist (Bäume stehen
     lassen lohnt sich), Trüffelbrot, Albumseite „Im Wald“ (7, 10, 11).
-19. **Laufend:** Feinschliff (16).
+19. ✅ **Runde 19 – Strand und Schatz:** Strandgut, Flaschenpost mit Schatzkarte, Truhe ausgraben, Albumseite
+    „Am Strand“, Tagesaufgabe; ein neuer Spieler sieht beim Start seine Insel statt eines vollen Menüs (4, 7).
+20. **Laufend:** Feinschliff (16).
+
+### Ehrliche Einschätzung (Runde 19): Macht das Spiel Spaß?
+
+*Stark:* Die ersten Minuten führen gut (Ziel oben, 👇 zeigt den Baum, schnelle erste Ernte). Es gibt sehr viel zu tun
+und für fast alles eine kleine Belohnung; die Welt sieht gemütlich aus und klingt nach Insel. Ziele gibt es auf allen
+Zeitskalen (jetzt, heute, Woche, gemeinsame Bauwerke).
+
+*Schwach:* Vieles ist „Zahl wird größer“ – man sammelt, verkauft, kauft, und die Insel selbst hielt keine
+Überraschungen bereit (dafür jetzt Strand und Schatz). Mitspieler begegnen sich wenig: Es gibt Geschenke, den Ticker
+und das Bauwerk, aber nichts, wofür man *einander braucht*. Und Münzen haben nach den ersten Stunden wenig Ziel.
+
+*Als Nächstes am wirkungsvollsten:* (1) etwas, das man nur zusammen schafft (z. B. ein Besucher, der Dinge wünscht, die
+einer allein nicht hat; Tausch zwischen Spielern), (2) Münzen mit Freude ausgeben (seltene Deko, Haustiere, die Insel
+erweitern), (3) ein wandernder Händler mit wechselnder seltener Ware.

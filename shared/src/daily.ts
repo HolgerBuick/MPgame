@@ -29,6 +29,7 @@ export const TASKS: TaskDef[] = [
   { stat: "collect", n: 3, reward: { coins: 35, wheat: 3 }, level: 5 },
   { stat: "cook", n: 2, reward: { coins: 50 }, level: 6 },
   { stat: "sow:pumpkin", n: 3, reward: { coins: 45 }, level: 6 },
+  { stat: "beach", n: 2, reward: { coins: 25 }, level: 2 }, // (new tasks go at the end: players keep today's by index)
 ];
 export const TASKS_PER_DAY = 3;
 /** Doing all three tasks of a day brings this on top. */
@@ -88,6 +89,7 @@ export const ALBUM: AlbumPage[] = [
   // a page for the whole year: each season plant only grows in its week, the night fish only bites at night
   { id: "year", icon: "🍂", items: ["strawberry", "sunflower", "corn", "cabbage", "nightFish"], reward: { coins: 250, gold: 2 } },
   { id: "woods", icon: "🐖", items: ["truffle", "truffleBread"], reward: { coins: 120 } },
+  { id: "beach", icon: "🐚", items: ["shell", "coral"], reward: { coins: 80 } },
 ];
 export const seenKey = (item: ItemId) => `seen:${item}`;
 export const pageKey = (page: string) => `page:${page}`;

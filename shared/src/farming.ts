@@ -117,7 +117,7 @@ export interface ActionOption {
   water?: true;
 }
 /** Actions a plain tap does straight away (no menu). */
-export const TAP_ACTIONS = new Set(["chop", "mine", "mineOre", "mineGold", "harvest"]);
+export const TAP_ACTIONS = new Set(["chop", "mine", "mineOre", "mineGold", "harvest", "beach", "dig"]);
 
 /** The game rules in one place: everything possible on a tile. Used by the server (to check) and the client (menus). */
 /**
@@ -140,6 +140,8 @@ export function actionsAt(
   if (tile === TILE.STONE) out.push({ id: "mine", cost: {}, gives: { stone: 2 }, tile: TILE.GRASS });
   if (tile === TILE.ORE) out.push({ id: "mineOre", cost: {}, gives: { iron: 1, stone: 1 }, tile: TILE.GRASS });
   if (tile === TILE.GOLD) out.push({ id: "mineGold", cost: {}, gives: { gold: 1, stone: 1 }, tile: TILE.GRASS });
+  // something washed up: what it holds is decided by the server (see rollBeach); "gives" is only a guess for the room
+  if (tile === TILE.FLOTSAM) out.push({ id: "beach", cost: {}, gives: { wood: 3 }, tile: TILE.SAND });
   if (tile === TILE.GRASS) {
     out.push({ id: "till", cost: {}, gives: {}, tile: TILE.SOIL });
     out.push({ id: "plantTree", cost: { sapling: 1 }, gives: {}, crop: "tree" });

@@ -146,7 +146,8 @@ export type ServerMsg =
   | { t: "cooked"; i: number; recipe: RecipeId }
   /** something nice for me: a level reached, a goal or the daily gift collected, a lucky find */
   | {
-    t: "reward"; why: "level" | "goal" | "daily" | "lucky" | "prize" | "task" | "tasks" | "album" | "project" | "badge"; gives: Inventory; level?: number;
+    t: "reward"; why: "level" | "goal" | "daily" | "lucky" | "prize" | "task" | "tasks" | "album" | "project" | "badge"
+      | "beach" | "bottle" | "treasure"; gives: Inventory; level?: number;
     streak?: number;
     /** why "task": which of today's tasks (index into TASKS) · why "album": the page that is full */
     task?: number; page?: string;
@@ -154,7 +155,7 @@ export type ServerMsg =
     badges?: { id: BadgeId; tier: number }[];
     /** why "project": which building, the stage just finished (1 = the first) and the extra coins for what I brought */
     project?: ProjectId; stage?: number; share?: number;
-    /** why "prize": the tile of the prize crop */
+    /** why "prize", "beach", "treasure": the tile it came from · why "bottle": where the chest is buried */
     x?: number; y?: number;
   }
   /** a gift was handed over (for the hearts; the receiver also gets a toast) */

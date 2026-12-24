@@ -2,6 +2,17 @@
 
 Neueste Änderungen oben. Technische Einzelheiten stehen in den Commit-Nachrichten.
 
+## 2026-12-24 (19) – Strand und Schatz 🌊🧭
+- **Strandgut:** Ab und zu spült das Meer etwas an den Strand – Treibholz, eine Muschel, eine Flasche im Sand, es
+  funkelt. Einmal antippen: Holz, 🐚 Muscheln, eine seltene 🪸 Koralle, Samen …
+- … oder eine **🍾 Flaschenpost mit Schatzkarte**: Ein rotes ✖ zeigt, wo irgendwo auf der Insel eine Truhe vergraben
+  ist (auf der Insel und auf der 🗺 Karte, die Karte sagt auch die Richtung). Hingehen, ✖ antippen, ausgraben:
+  120 🪙, ein 🥇 Goldnugget und noch etwas. Alle in der Welt erfahren davon.
+- Neue Albumseite **„Am Strand“**, neue Tagesaufgabe „Sammle 2-mal Strandgut“.
+- **Ruhigerer Start:** Ein neuer Spieler sieht jetzt gleich seine Insel und den 👇 Pfeil zum ersten Baum, statt dass
+  das Menü mit lauter leeren Abzeichen darüber aufgeht. Die Hilfe steht weiter im ☰-Menü.
+- Fehler behoben: Beim Angeln kam der Ruck an der Angel (❗) auf langsamen Handys manchmal zu spät.
+
 ## 2026-12-24 (18) – Schweine und Trüffel 🐖🍄
 - Neues Tier im Markt: das **Schwein** (220 🪙). Es frisst 2 🥕 Karotten und findet dann einen **🍄 Trüffel**
   (bringt 32 🪙) – alle 6 Minuten.

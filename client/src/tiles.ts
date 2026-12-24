@@ -46,6 +46,7 @@ const F = {
   hedge: take(16), // by which sides join another hedge
   house: take(3), // hut, cottage, manor
   hive: take(1),
+  flotsam: take(1), // washed up on the beach
 };
 const FRAMES = next;
 /** How many pictures the "tiles" texture holds. */
@@ -67,6 +68,7 @@ export const tileHash = (x: number, y: number) => {
 const at = (tiles: ArrayLike<number>, x: number, y: number) =>
   x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H ? TILE.WATER : tiles[y * WORLD_W + x];
 const isWet = (t: number) => t === TILE.WATER || t === TILE.BRIDGE;
+const isSand = (t: number) => t === TILE.SAND || t === TILE.FLOTSAM; // flotsam lies on sand
 const mask = (tiles: ArrayLike<number>, x: number, y: number, f: (t: number) => boolean) =>
   (f(at(tiles, x, y - 1)) ? 1 : 0) | (f(at(tiles, x + 1, y)) ? 2 : 0) | (f(at(tiles, x, y + 1)) ? 4 : 0) | (f(at(tiles, x - 1, y)) ? 8 : 0);
 
@@ -83,7 +85,8 @@ export function groundFrame(tiles: ArrayLike<number>, x: number, y: number): num
     case TILE.BRIDGE:
       return F.water + mask(tiles, x, y, (n) => !isWet(n));
     case TILE.SAND:
-      return F.sand + mask(tiles, x, y, (n) => !isWet(n) && n !== TILE.SAND);
+    case TILE.FLOTSAM:
+      return F.sand + mask(tiles, x, y, (n) => !isWet(n) && !isSand(n));
     case TILE.SOIL: return F.soil;
     case TILE.FLOOR: return F.floor;
     case TILE.PATH: return F.path;
@@ -118,6 +121,7 @@ export function objectFrame(tiles: ArrayLike<number>, x: number, y: number): num
     case TILE.HOUSE2: return F.house + 1;
     case TILE.HOUSE3: return F.house + 2;
     case TILE.HIVE: return F.hive;
+    case TILE.FLOTSAM: return F.flotsam;
     case TILE.BRIDGE: { const m = mask(tiles, x, y, (n) => !isWet(n) || n === TILE.BRIDGE); return F.bridge + ((m & 10) && !(m & 5) ? 1 : 0); }
     default: return -1;
   }
@@ -416,6 +420,18 @@ function drawObject(g: G, f: number, x: number, y: number, s: number) {
       g.fillStyle(0xd9c79a).fillRect(x + 15, y + 9, 2, 7); // the rope and bucket
       g.fillStyle(0x7a5228).fillRect(x + 13, y + 15, 6, 3);
       break;
+    case F.flotsam: // a bleached piece of driftwood, a pink shell and a green bottle glinting in the sand
+      shadow(g, x + 16, y + 24, 26, 6);
+      g.fillStyle(0x9c8466).fillRoundedRect(x + 4, y + 17, 20, 6, 3); // the driftwood
+      g.fillStyle(0xc2ab8a).fillRoundedRect(x + 5, y + 17, 18, 3, 2);
+      g.fillStyle(0x7d6850).fillCircle(x + 9, y + 20, 1).fillCircle(x + 17, y + 21, 1); // knots
+      g.fillStyle(0x7d6850).fillRect(x + 20, y + 14, 2, 4); // a broken twig
+      g.fillStyle(0x3f9a6b, 0.9).fillRoundedRect(x + 18, y + 10, 10, 5, 2); // the bottle, lying down
+      g.fillStyle(0x3f9a6b, 0.9).fillRect(x + 27, y + 11, 3, 3);
+      g.fillStyle(0xffffff, 0.8).fillRect(x + 19, y + 10, 6, 1); // glint
+      g.fillStyle(0xf29bb0).fillTriangle(x + 8, y + 15, x + 14, y + 15, x + 11, y + 9); // a scallop shell
+      g.fillStyle(0xf7c1cd).fillTriangle(x + 9.5, y + 14, x + 12.5, y + 14, x + 11, y + 10.5);
+      break;
     case F.hive: { // a straw skep on a little wooden stand: rings of straw, a dark doorway at the bottom
       shadow(g, x + 17, y + 29, 24, 6);
       g.fillStyle(0x6d4320).fillRect(x + 6, y + 25, 20, 3).fillRect(x + 8, y + 27, 2, 3).fillRect(x + 22, y + 27, 2, 3);
@@ -511,7 +527,7 @@ function drawGround(g: G, f: number, x: number, y: number, s: number) {
 
 /** Each tile type as a whole (for the menu icons): its ground, plus the object standing alone. */
 function drawWhole(g: G, id: number, x: number, y: number, s: number) {
-  const ground = id === TILE.WATER || id === TILE.BRIDGE ? F.water : id === TILE.SAND ? F.sand : id === TILE.SOIL ? F.soil
+  const ground = id === TILE.WATER || id === TILE.BRIDGE ? F.water : isSand(id) ? F.sand : id === TILE.SOIL ? F.soil
     : id === TILE.FLOOR ? F.floor : id === TILE.PATH ? F.path : F.grass;
   drawGround(g, ground, x, y, s);
   const obj: Partial<Record<number, number>> = {
@@ -520,7 +536,7 @@ function drawWhole(g: G, id: number, x: number, y: number, s: number) {
     [TILE.MARKET]: F.market, [TILE.FLAK]: F.flak, [TILE.BRIDGE]: F.bridge, [TILE.KITCHEN]: F.kitchen,
     [TILE.LANDMARK]: F.landmark, [TILE.FLOWERS]: F.flowers, [TILE.BENCH]: F.bench, [TILE.LANTERN]: F.lantern,
     [TILE.WELL]: F.well, [TILE.HEDGE]: F.hedge + 10, [TILE.HOUSE1]: F.house, [TILE.HOUSE2]: F.house + 1,
-    [TILE.HOUSE3]: F.house + 2, [TILE.HIVE]: F.hive,
+    [TILE.HOUSE3]: F.house + 2, [TILE.HIVE]: F.hive, [TILE.FLOTSAM]: F.flotsam,
   };
   if (obj[id] !== undefined) drawObject(g, obj[id]!, x, y, s);
 }

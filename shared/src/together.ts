@@ -107,7 +107,7 @@ export function projectShare(p: Pick<Project, "id" | "stage" | "have"> | null | 
  * The world ticker: short lines about what the others did, so one notices them.
  * v: a level, an item, a page or a project stage, depending on k.
  */
-export type NewsKind = "level" | "vehicle" | "rareFish" | "lucky" | "page" | "tasks" | "gift" | "project" | "projectDone" | "badge";
+export type NewsKind = "level" | "vehicle" | "rareFish" | "lucky" | "page" | "tasks" | "gift" | "project" | "projectDone" | "badge" | "treasure";
 
 /**
  * How a player looks: 0 = picked from their id (as always); else 1 + shirt + SHIRT_COUNT × hat. Kept per world in

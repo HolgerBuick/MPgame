@@ -11,7 +11,7 @@ import {
 } from "./ui/state";
 import { flyGains, renderChips, renderFly, showNotice, xpFloat } from "./ui/hud";
 import { list } from "./ui/format";
-import { celebrate, dailyOpened, offerDaily, releaseDaily, renderGoal, renderReady, welcomeBack } from "./ui/rewards";
+import { celebrate, parties, showParty, dailyOpened, offerDaily, releaseDaily, renderGoal, renderReady, welcomeBack } from "./ui/rewards";
 import { applyCalm } from "./motion";
 import { startMusic, stopMusic } from "./music";
 import { albumNews, renderToday, setRanks } from "./ui/today";
@@ -126,6 +126,14 @@ export function play(code: string) {
       else if (r.why === "project") {
         const def = PROJECT_BY_ID[r.project ?? "lighthouse"], name = projectName(def.id), done = (r.stage ?? 0) >= def.stages.length;
         celebrate({ icon: def.icon, title: done ? t("projectDone", name) : t("projectStageDone", name, r.stage ?? 1), sub: r.share ? t("projectShare", r.share) : t("projectThanks"), gives: r.gives, sound: "levelUp" });
+      } else if (r.why === "bottle") {
+        // where the chest is from here: "23 tiles to the east"
+        const me = game?.mapInfo().me, dx = (r.x ?? 0) + 0.5 - (me?.x ?? 0), dy = (r.y ?? 0) + 0.5 - (me?.y ?? 0);
+        const dir = t("dirs").split("|")[Math.round(((Math.atan2(dy, dx) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI / 4)) % 8];
+        celebrate({ icon: "🍾", title: t("bottleTitle"), sub: `${t("bottleSub")} ${me ? t("treasureHint", Math.round(Math.hypot(dx, dy)), dir) : ""}`,
+          sound: "gift", button: t("showMap"), onButton: () => { parties.shift(); showParty(); openSheet("map"); } });
+      } else if (r.why === "treasure") {
+        celebrate({ icon: "🧭", title: t("treasureTitle"), sub: t("treasureSub"), gives: r.gives, sound: "fanfare" });
       } else if (r.why === "badge") {
         const got = r.badges ?? [], one = got.length === 1 ? got[0] : null;
         const line = got.map((b) => `${TIER_ICONS[b.tier - 1]} ${BADGE_BY_ID[b.id]?.icon ?? ""} ${badgeName(b.id)}`).join(" · ");
@@ -182,7 +190,8 @@ export function play(code: string) {
   renderFly();
   setTimeout(() => { if (game && world.code === code) welcomeBack(lastSeen); }, 2500); // once the crops are known
   startMusic();
-  if (!localStorage.getItem("helpSeen2")) { openSheet("menu"); localStorage.setItem("helpSeen2", "1"); }
+  // (no menu over a new player's island: the goal at the top and the 👇 arrow show the first steps; help is in ☰)
+  localStorage.setItem("helpSeen2", "1");
 }
 
 export function leave() {

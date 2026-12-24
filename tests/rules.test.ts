@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  ANIMALS, ANIMAL_KINDS, animalEveryMs, treesNear, WOODS_TREES, DAILY_GIFTS, GOALS, LUCKY_CHANCE, dailyGift, dayNumber, levelReward, rollLucky, BAG_SIZE, BUILDS, CRAFTS, RECIPES, RECIPE_IDS, WEATHER_SLOT_MS, isRaining, levelOf, xpForLevel, xpOf, EMOTES, FISHING, ITEMS, ORDER_COUNT, ORDER_ITEMS, PLANE_CARGO, TILE, TRAILER_SIZE, WORLD_W, WORLD_H,
+  ANIMALS, ANIMAL_KINDS, animalEveryMs, treesNear, WOODS_TREES, BEACH_FINDS, rollBeach, rollChest, actionsAt, TAP_ACTIONS, DAILY_GIFTS, GOALS, LUCKY_CHANCE, dailyGift, dayNumber, levelReward, rollLucky, BAG_SIZE, BUILDS, CRAFTS, RECIPES, RECIPE_IDS, WEATHER_SLOT_MS, isRaining, levelOf, xpForLevel, xpOf, EMOTES, FISHING, ITEMS, ORDER_COUNT, ORDER_ITEMS, PLANE_CARGO, TILE, TRAILER_SIZE, WORLD_W, WORLD_H,
   actionsAt, canAfford, roomOf, STORE_SIZE, findPath, fits, loadOf, makeOrder, planRoute, rollCatch, takesRoom, type ItemId,
   CROPS, FIRST_CROP_MS, nextStreak, plantedAt, ALBUM, TASKS, TASKS_PER_DAY, pickTasks, wantedItems, sellPrice, eventAt,
   EVENT_SLOT_MS, endlessGoal, XP, PROJECT_BY_ID, PROJECTS, nextProject, orderPay, recipeCost, HARBOR_ORDER_BONUS, MILL_WHEAT_SAVE, stackLimit, MAX_STACK, projectMissing, projectShare, giftable, lookCode, isLook, SHIRT_COUNT,
@@ -139,6 +139,23 @@ test("pig: carrots in, truffles out – twice as fast near the woods", () => {
   assert.equal(animalEveryMs("pig", 3), ANIMALS.pig.everyMs / 2);
   assert.equal(animalEveryMs("pig", WOODS_TREES - 1), ANIMALS.pig.everyMs);
   assert.equal(animalEveryMs("cow", 10), ANIMALS.cow.everyMs, "only pigs like the woods");
+});
+
+test("beach: finds are mostly small, a map now and then, never two at once; the chest is worth the walk", () => {
+  const n = 1000, rolls = Array.from({ length: n }, (_, k) => rollBeach((k + 0.5) / n, false));
+  const maps = rolls.filter((r) => r === "map").length / n;
+  assert.ok(maps > 0.1 && maps < 0.3, `a map in ${maps * 100} % of finds`);
+  assert.ok(Array.from({ length: n }, (_, k) => rollBeach((k + 0.5) / n, true)).every((r) => r !== "map"), "no second map");
+  for (const f of BEACH_FINDS) if (f.gives !== "map") for (const k of Object.keys(f.gives)) assert.ok(ITEMS[k as ItemId], k);
+  for (let k = 0; k < 10; k++) {
+    const c = rollChest(k / 10);
+    assert.ok(c.coins! >= 120 && c.gold! >= 1 && (Object.keys(c).length >= 3 || c.gold! >= 2), `a chest: ${JSON.stringify(c)}`);
+  }
+  // flotsam: one tap picks it up, and the beach is sand again
+  const opts = actionsAt(TILE.FLOTSAM, undefined, 0);
+  assert.equal(opts[0].id, "beach");
+  assert.equal(opts[0].tile, TILE.SAND);
+  assert.ok(TAP_ACTIONS.has("beach") && TAP_ACTIONS.has("dig"));
 });
 
 test("kitchen: cooking is worth more than selling the ingredients", () => {

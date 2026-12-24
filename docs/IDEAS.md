@@ -20,6 +20,8 @@ oder hier ergänzen. Grob sortiert: oben, was viel bringt und wenig kostet.
   (z. B. „alle Albumseiten“), ein Abzeichen neben dem Namen zeigen.
 - **Besuche**: die Insel eines Freundes anschauen, Geschenke dalassen.
 - **Musik**: ruhige Melodie, die sich mit Tageszeit und Wetter ändert (auch im Code erzeugt).
+- **Wandernder Händler / Besucher**: kommt ab und zu an den Strand, bringt seltene Ware oder wünscht sich etwas,
+  das man am besten gemeinsam besorgt. (Strandgut und Schatzsuche gibt es seit Runde 19.)
 - **Chat** mit kurzen Nachrichten (mit Schutz vor Missbrauch).
 - **Mini-Spiel beim Angeln** (im richtigen Moment tippen).
 

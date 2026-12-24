@@ -9,7 +9,7 @@ const COLORS: Record<number, string> = {
   [TILE.GATE]: "#6b4a2b", [TILE.ORE]: "#a0613d", [TILE.STORE]: "#c0392b", [TILE.MARKET]: "#ffffff", [TILE.WALL]: "#6f7680",
   [TILE.GOLD]: "#f2c230", [TILE.BRIDGE]: "#a87a48", [TILE.FLAK]: "#4b5563", [TILE.KITCHEN]: "#d9cdb8", [TILE.LANDMARK]: "#f4f1ea",
   [TILE.FLOWERS]: "#e87ab0", [TILE.BENCH]: "#b07a40", [TILE.LANTERN]: "#ffd970", [TILE.WELL]: "#a8a8a8", [TILE.HEDGE]: "#2f7a34",
-  [TILE.HOUSE1]: "#a8743d", [TILE.HOUSE2]: "#b3523a", [TILE.HOUSE3]: "#46627d", [TILE.HIVE]: "#d9a53a",
+  [TILE.HOUSE1]: "#a8743d", [TILE.HOUSE2]: "#b3523a", [TILE.HOUSE3]: "#46627d", [TILE.HIVE]: "#d9a53a", [TILE.FLOTSAM]: "#ffffff",
 };
 
 export interface MapInfo {
@@ -21,6 +21,8 @@ export interface MapInfo {
   animals?: Animal[];
   /** tile indexes of ripe crops */
   ripe?: number[];
+  /** where my treasure map's ✖ is (a tile index) */
+  treasure?: number;
   /** the server's clock (for the animals' readiness) */
   now?: number;
 }
@@ -52,6 +54,14 @@ export function drawMap(canvas: HTMLCanvasElement, info: MapInfo, you: string | 
   info.tiles.forEach((tl, i) => { if (tl === TILE.MARKET) label("🏪", (i % WORLD_W + 0.5) * s, (Math.floor(i / WORLD_W) + 0.5) * s, 14); });
   for (const i of info.stores) label("🏚", (i % WORLD_W + 0.5) * s, (Math.floor(i / WORLD_W) + 0.5) * s, 13);
   for (const v of info.vehicles) label(ITEMS[v.kind].icon, v.x * s, v.y * s, 13);
+  if (info.treasure !== undefined) { // my treasure: a big red ✖
+    const tx = (info.treasure % WORLD_W + 0.5) * s, ty = (Math.floor(info.treasure / WORLD_W) + 0.5) * s, r = Math.max(5, s * 2);
+    g.lineCap = "round";
+    for (const [w, c] of [[5, "#fff"], [3, "#d8342a"]] as const) {
+      g.lineWidth = w; g.strokeStyle = c;
+      g.beginPath(); g.moveTo(tx - r, ty - r); g.lineTo(tx + r, ty + r); g.moveTo(tx + r, ty - r); g.lineTo(tx - r, ty + r); g.stroke();
+    }
+  }
   // ripe crops: small yellow dots with a dark edge, so they stand out on the brown fields
   for (const i of info.ripe ?? []) {
     g.beginPath(); g.arc((i % WORLD_W + 0.5) * s, (Math.floor(i / WORLD_W) + 0.5) * s, Math.max(3, s * 0.6), 0, Math.PI * 2);

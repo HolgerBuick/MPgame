@@ -13,7 +13,7 @@ import { list } from "./format";
 /** A picture for each counter, for the short line. */
 const STAT_ICON: Record<string, string> = {
   chop: "🪓", mine: "⛏", mineOre: "🔩", harvest: "🌾", till: "🟫", "sow:wheat": "🌱", "sow:carrot": "🥕",
-  "sow:pumpkin": "🎃", "sow:season": "🌰", water: "💧", plantTree: "🌳", sell: "🪙", fish: "🎣", order: "📜", collect: "🥚", cook: "🍳",
+  "sow:pumpkin": "🎃", "sow:season": "🌰", water: "💧", plantTree: "🌳", sell: "🪙", fish: "🎣", order: "📜", collect: "🥚", cook: "🍳", beach: "🐚", treasure: "🧭",
 };
 
 /** Today's tasks of the player (empty until the server has picked them). */

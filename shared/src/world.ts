@@ -49,12 +49,13 @@ export const TILES = [
   { id: 26, name: "Cottage", solid: true },
   { id: 27, name: "Manor", solid: true },
   { id: 28, name: "Beehive", solid: true }, // its bees make honey (a "honey" crop on it that starts again)
+  { id: 29, name: "Flotsam", solid: false }, // washed up on the sand: one tap picks it up (see beach.ts)
 ] as const;
 
 export const TILE = {
   GRASS: 0, WATER: 1, STONE: 2, SAND: 3, TREE: 4, SOIL: 5, FENCE: 6, FLOOR: 7, SCARECROW: 8, PATH: 9, GATE: 10, ORE: 11,
   STORE: 12, MARKET: 13, WALL: 14, GOLD: 15, BRIDGE: 16, FLAK: 17, KITCHEN: 18, LANDMARK: 19,
-  FLOWERS: 20, BENCH: 21, LANTERN: 22, WELL: 23, HEDGE: 24, HOUSE1: 25, HOUSE2: 26, HOUSE3: 27, HIVE: 28,
+  FLOWERS: 20, BENCH: 21, LANTERN: 22, WELL: 23, HEDGE: 24, HOUSE1: 25, HOUSE2: 26, HOUSE3: 27, HIVE: 28, FLOTSAM: 29,
 } as const;
 
 export function isSolid(tile: number): boolean {

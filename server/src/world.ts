@@ -13,6 +13,7 @@ import { round, SPAWN } from "./util.js";
 import { claimDaily, claimGoal, grant, lucky, offerDaily, payBadges } from "./features/rewards.js";
 import { craft, deliver, fish, orders, reel, stepFishing, trade } from "./features/market.js";
 import { animalCmd, animals, buyAnimal, cook, stepAnimals } from "./features/farm.js";
+import { dig, pickUp, washUp } from "./features/beach.js";
 import { drop, noteRemoved, undrop, unremove, type Removed } from "./features/storage.js";
 import { board, checkVehicles, drive, fly, getOut, heal, leaveTractor, pushAgainst, ram, stepLanding, unhitch, vehicleList } from "./features/vehicles.js";
 import { flak, shoot } from "./features/combat.js";
@@ -414,6 +415,7 @@ export class World {
       ram(this, c, i);
       return null;
     }
+    if (actionId === "dig") return dig(this, c, x, y); // my treasure map: only I know the spot
     const opt = this.options(i).find((o) => o.id === actionId);
     if (!opt) return "gone"; // someone else was quicker, or it changed meanwhile
     const owner = this.data.builtBy[i];
@@ -425,6 +427,7 @@ export class World {
     if (opt.id === "remove" && this.data.tiles[i] === TILE.STORE && loadOf(this.inventory(c.user.id)) + loadOf(opt.gives) > this.cap(c) - STORE_SIZE) return "roomInUse";
     if (opt.tile !== undefined && isSolid(opt.tile) && this.someoneOn(x, y)) return "inTheWay";
     if (opt.id === "fish") return fish(this, c, x, y);
+    if (opt.id === "beach") return pickUp(this, c, x, y);
 
     if (opt.id === "remove") noteRemoved(this, c, i, opt);
     this.take(c, opt.cost);
@@ -607,7 +610,7 @@ export class World {
   private step(dt: number) {
     this.tick++;
     if (this.tick % TICK_RATE === 0) { this.growTrees(); heal(this); }
-    if (this.tick % (TICK_RATE * 5) === 0) this.rainWaters();
+    if (this.tick % (TICK_RATE * 5) === 0) { this.rainWaters(); washUp(this); }
     if (this.tick % 5 === 0) flak(this);
     stepAnimals(this, dt);
     for (const c of this.conns.values()) {
