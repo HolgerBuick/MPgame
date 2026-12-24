@@ -733,15 +733,17 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       this.tweens.add({ targets: float, y: cy + 1.5, yoyo: true, repeat: -1, duration: 700, ease: "Sine.easeInOut" });
       bobber = c;
       if (!localStorage.getItem("fishTip")) { localStorage.setItem("fishTip", "1"); cb.onToast(t("fishTip")); }
-      this.time.delayedCall(inMs, () => {
-        if (bobber !== c) return;
+      // by the real clock, not the game's: on a slow phone the game's timer lags, and the server would reel in before
+      // the player ever saw the tug
+      window.setTimeout(() => {
+        if (bobber !== c || !c.active) return;
         play("tug");
         mark.setVisible(true).setScale(0.3);
         this.tweens.add({ targets: mark, scale: 1, duration: 160, ease: "Back.easeOut" });
         this.tweens.add({ targets: float, y: cy + 6, duration: 90, yoyo: true, repeat: 3 }); // it dips under
         biteAt = performance.now();
         (window as unknown as { __bite?: number }).__bite = biteAt; // test hook
-      });
+      }, inMs);
     }
 
     splash(id: string, x: number, y: number, caught: Inventory | null, good = false) {
