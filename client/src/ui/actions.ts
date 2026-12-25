@@ -68,7 +68,9 @@ export function renderActions() {
     $("actionsTitle").textContent = `🏚 ${tileName(sel.tile)} · ${t("storeRoom", STORE_SIZE)}`;
   }
   // decoration is folded into one "🌸 Decorate" button, so the list of useful things stays short
-  const deco = sel.options.filter((o) => DECO_BUILDS.has(o.id)), open = decoFor === sel && deco.length > 0;
+  // (the boat's rare decorations only show when one has them)
+  const rare = (o: ActionOption) => (Object.keys(o.cost) as ItemId[]).some((k) => ITEMS[k].kind === "deco" && !have(k));
+  const deco = sel.options.filter((o) => DECO_BUILDS.has(o.id) && !rare(o)), open = decoFor === sel && deco.length > 0;
   const shown = open ? deco : sel.options.filter((o) => !DECO_BUILDS.has(o.id));
   const extra: HTMLButtonElement[] = [];
   if (sel.tile === TILE.STORE && game?.builtByMe(sel.y * WORLD_W + sel.x)) {

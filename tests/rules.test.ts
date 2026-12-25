@@ -8,7 +8,7 @@ import {
   EVENT_SLOT_MS, endlessGoal, XP, PROJECT_BY_ID, PROJECTS, nextProject, orderPay, recipeCost, HARBOR_ORDER_BONUS, MILL_WHEAT_SAVE, stackLimit, MAX_STACK, projectMissing, projectShare, giftable, lookCode, isLook, SHIRT_COUNT,
   HAT_COUNT, DECO_BUILDS, TILES, watered, thirsty, WATER_SAVE, SEASONS, SEASON_CROP, seasonAt, seasonEnds, isNight, DAY_MS,
   flowersNear, hiveStart, HIVE_FLOWER_SAVE, HIVE_FLOWERS, BADGES, BADGE_BY_ID, TIER_REWARD, badgeCount, badgeTier, badgeTotal,
-  countWeek, weekValue,
+  countWeek, weekValue, wishOn, WISH_SIZE, stockOn, DECO_IDS, visitMissing,
 } from "@mpgame/shared";
 import { generateWorld } from "../server/src/worldgen.ts";
 
@@ -407,4 +407,20 @@ test("weekly counters: experience and categories, a new week starts from zero, o
   countWeek(st, "fish", 1, nextMonday);
   assert.equal(st["wk:harvest"], undefined, "a new week clears the old counters");
   assert.equal(st["wk:xp"], XP.fish);
+});
+
+test("the visiting boat: a wish that fits the level, two different wares, rare decoration needs no room", () => {
+  for (let day = 20000; day < 20200; day++) {
+    assert.deepEqual(wishOn(day, 1), { wood: 20, stone: 20, wheat: 12 });
+    assert.equal(Object.keys(wishOn(day, 9)).length, WISH_SIZE);
+    assert.deepEqual(wishOn(day, 5), wishOn(day, 5));
+    assert.equal(wishOn(day, 3).honey, undefined);
+    const [a, b] = stockOn(day);
+    assert.notEqual(a, b);
+  }
+  for (const k of DECO_IDS) {
+    assert.equal(takesRoom(k), false);
+    assert.ok(TILES[BUILDS[k].tile].solid);
+  }
+  assert.deepEqual(visitMissing({ need: { wood: 5, egg: 2 }, have: { wood: 5, egg: 1 } }), { egg: 1 });
 });

@@ -7,9 +7,10 @@ export type ItemId =
   | "gold" | "tractor" | "plane" | "trailer" | "rocket" | "rod" | "fish" | "bigFish"
   | "egg" | "wool" | "milk" | "bread" | "soup" | "cheese" | "cake"
   | "axe" | "pickaxe" | "fineRod" | "sandwich" | "feast"
-  | "seasonSeeds" | "strawberry" | "sunflower" | "corn" | "cabbage" | "nightFish" | "can" | "honey" | "honeyCake" | "truffle" | "truffleBread" | "shell" | "coral";
-/** material: for building · seed: to sow/plant · produce: harvest, to sell · food: cooked · weapon: to shoot at planes */
-export type ItemKind = "money" | "material" | "seed" | "produce" | "food" | "tool" | "weapon";
+  | "seasonSeeds" | "strawberry" | "sunflower" | "corn" | "cabbage" | "nightFish" | "can" | "honey" | "honeyCake" | "truffle" | "truffleBread" | "shell" | "coral"
+  | "gnome" | "parasol" | "campfire" | "fountain";
+/** material: for building · seed: to sow/plant · produce: harvest, to sell · food: cooked · weapon: to shoot at planes · deco: rare decoration from the visiting boat */
+export type ItemKind = "money" | "material" | "seed" | "produce" | "food" | "tool" | "weapon" | "deco";
 export interface ItemDef { icon: string; kind: ItemKind; sell?: number; buy?: number }
 
 export const ITEMS: Record<ItemId, ItemDef> = {
@@ -59,6 +60,11 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   honeyCake: { icon: "🍰", kind: "food", sell: 55 }, // honey + egg + wheat
   truffle: { icon: "🍄", kind: "produce", sell: 32 }, // a pig digs it up
   truffleBread: { icon: "🥖", kind: "food", sell: 60 }, // bread + truffle
+  // rare decoration (shared/src/visitor.ts): no market price, only the visiting boat has it
+  gnome: { icon: "🧙", kind: "deco" },
+  parasol: { icon: "⛱️", kind: "deco" },
+  campfire: { icon: "🔥", kind: "deco" },
+  fountain: { icon: "⛲", kind: "deco" },
 };
 export const ITEM_IDS = Object.keys(ITEMS) as ItemId[];
 export const isItem = (v: unknown): v is ItemId => typeof v === "string" && Object.hasOwn(ITEMS, v);
@@ -94,8 +100,8 @@ export const UNDO_MS = 30_000;
 export const TRAILER_SIZE = 100;
 export const PLANE_CARGO = 150;
 export const STORE_SIZE = 500;
-/** Coins and tools don't take room. */
-export const takesRoom = (item: ItemId) => ITEMS[item].kind !== "money" && ITEMS[item].kind !== "tool";
+/** Coins, tools and rare decorations don't take room. */
+export const takesRoom = (item: ItemId) => !["money", "tool", "deco"].includes(ITEMS[item].kind);
 export const loadOf = (inv: Inventory) =>
   (Object.entries(inv) as [ItemId, number][]).reduce((s, [k, n]) => s + (isItem(k) && takesRoom(k) ? n : 0), 0);
 /** What makes room: how many storehouses one built, and whether one owns a trailer and a plane. */

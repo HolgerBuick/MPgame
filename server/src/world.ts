@@ -19,6 +19,7 @@ import { board, checkVehicles, drive, fly, getOut, heal, leaveTractor, pushAgain
 import { flak, shoot } from "./features/combat.js";
 import { albumSeen, ensureTasks, taskProgress } from "./features/daily.js";
 import { contribute, gift, news, ranks, sendProject } from "./features/together.js";
+import { bringWish, buyDeco, sendVisit, visitDay } from "./features/visitor.js";
 
 /** For automated tests only: PRIZE_ODDS=1 makes every harvest a prize crop. */
 const PRIZE_ODDS = Number(process.env.PRIZE_ODDS) || PRIZE_CHANCE;
@@ -112,8 +113,11 @@ export class World {
 
   join(user: User, ws: WebSocket): boolean {
     const existing = this.conns.get(user.id);
-    if (existing) existing.ws.close(4000, "Logged in elsewhere"); // one connection per user
-    else if (this.isFull) return false;
+    if (existing) { // one connection per user
+      existing.ws.close(4000, "Logged in elsewhere");
+      // Often the same phone back after a dead spot, before the old line was noticed gone: keep where it stands now.
+      this.settle(existing);
+    } else if (this.isFull) return false;
     this.growTrees(); // before adding the newcomer, so they get the result in the welcome message
 
     const saved = this.data.positions[user.id];
@@ -138,6 +142,7 @@ export class World {
     this.send(ws, { t: "animals", list: animals(this) });
     const st = this.stats(user.id), c = this.conns.get(user.id)!;
     sendProject(this, c);
+    sendVisit(this, c);
     c.level = levelOf(st).level;
     st.lvlPaid ??= c.level; // level rewards count from now on (no flood for old saves)
     offerDaily(this, c);
@@ -149,15 +154,20 @@ export class World {
   leave(user: User, ws: WebSocket) {
     const c = this.conns.get(user.id);
     if (!c || c.ws !== ws) return; // stale socket replaced by a newer one
-    getOut(this, c); // vehicles stay where one left them (a plane lands first)
-    this.data.positions[user.id] = { x: c.x, y: c.y };
-    this.dirty = true;
-    this.conns.delete(user.id);
+    this.settle(c);
     if (this.conns.size === 0) {
       if (this.timer) clearInterval(this.timer);
       this.timer = null;
       this.onEmpty(this);
     }
+  }
+
+  /** A connection goes: vehicles stay where one left them (a plane lands first), and the spot is remembered. */
+  private settle(c: Conn) {
+    getOut(this, c);
+    this.data.positions[c.user.id] = { x: c.x, y: c.y };
+    this.dirty = true;
+    this.conns.delete(c.user.id);
   }
 
   handle(user: User, msg: ClientMsg) {
@@ -218,6 +228,10 @@ export class World {
       gift(this, c, msg.to, msg.item, msg.n);
     } else if (msg.t === "contribute") {
       contribute(this, c, msg.item, msg.n);
+    } else if (msg.t === "bringWish") {
+      bringWish(this, c, msg.item, msg.n);
+    } else if (msg.t === "buyDeco") {
+      buyDeco(this, c, msg.item);
     } else if (msg.t === "home") {
       this.home(c);
     } else if (msg.t === "reel") {
@@ -610,7 +624,7 @@ export class World {
   private step(dt: number) {
     this.tick++;
     if (this.tick % TICK_RATE === 0) { this.growTrees(); heal(this); }
-    if (this.tick % (TICK_RATE * 5) === 0) { this.rainWaters(); washUp(this); }
+    if (this.tick % (TICK_RATE * 5) === 0) { this.rainWaters(); washUp(this); visitDay(this); }
     if (this.tick % 5 === 0) flak(this);
     stepAnimals(this, dt);
     for (const c of this.conns.values()) {

@@ -10,6 +10,7 @@ const COLORS: Record<number, string> = {
   [TILE.GOLD]: "#f2c230", [TILE.BRIDGE]: "#a87a48", [TILE.FLAK]: "#4b5563", [TILE.KITCHEN]: "#d9cdb8", [TILE.LANDMARK]: "#f4f1ea",
   [TILE.FLOWERS]: "#e87ab0", [TILE.BENCH]: "#b07a40", [TILE.LANTERN]: "#ffd970", [TILE.WELL]: "#a8a8a8", [TILE.HEDGE]: "#2f7a34",
   [TILE.HOUSE1]: "#a8743d", [TILE.HOUSE2]: "#b3523a", [TILE.HOUSE3]: "#46627d", [TILE.HIVE]: "#d9a53a", [TILE.FLOTSAM]: "#ffffff",
+  [TILE.GNOME]: "#e2453c", [TILE.PARASOL]: "#e2453c", [TILE.CAMPFIRE]: "#f2741e", [TILE.FOUNTAIN]: "#9fd3f0",
 };
 
 export interface MapInfo {

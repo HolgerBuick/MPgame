@@ -15,6 +15,12 @@ import { list } from "./format";
 // ---- The celebration card (a level, a goal reward, the daily gift); more than one wait their turn ----
 export type Party = { icon: string; title: string; sub: string; gives?: Inventory; sound?: Parameters<typeof sound>[0]; days?: number; button?: string; onButton?: () => void };
 export const parties: Party[] = [];
+/** Leaving a world: cards that waited for their turn belong to it. */
+export function clearParties() {
+  parties.length = 0;
+  heldDaily = 0;
+  show("celebrate", false);
+}
 export function celebrate(p: Party) {
   parties.push(p);
   if (parties.length === 1) showParty();

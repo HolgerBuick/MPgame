@@ -138,7 +138,8 @@ Jahreszeiten. Das Spiel sollte sich jede Woche ein bisschen anders anfühlen.
 - [x] **Entdecken:** Die Insel selbst hatte keine Geheimnisse – alles war planbar. *Erledigt (Runde 19):* Strandgut
       wird angespült (`shared/src/beach.ts`, `server/src/features/beach.ts`), manchmal eine Flaschenpost mit Schatzkarte:
       ein ✖ irgendwo auf der Insel, dort gräbt man eine Truhe aus.
-- [ ] Wandernder Händler oder ein Besucher mit einem Wunsch (kommt ab und zu, bleibt eine Stunde).
+- [x] Besuchsboot am Markt: jeden Tag ein gemeinsamer Wunsch (doppelt bezahlt, Geschenk für alle Helfenden) und
+  zwei seltene Dekostücke. Es bleibt bewusst den ganzen Tag, statt nach einer Stunde zu verschwinden (kein Druck).
 
 ## 8. Gemeinsam spielen
 
@@ -206,7 +207,8 @@ schön und zeigt ihn her.
 - [x] Einen Balance-Test schreiben: simulierte Stunden Spiel → wie viele Münzen, wann welches Ziel (unit test mit den
       Tabellen aus `shared/`), damit Änderungen an Preisen nicht aus Versehen alles kippen.
       *Erledigt:* `tests/balance.test.ts` (Ernte pro Stunde, Kochen, Aufträge, Werkstatt, Leuchtturm, erste Stunde).
-- [ ] Neue Senken mit Freude statt Pflicht: Deko, Hausausbau, Saison-Saatgut, Inselerweiterung.
+- [ ] Neue Senken mit Freude statt Pflicht: ✅ seltene Deko vom Boot, Hausausbau; offen: Saison-Saatgut,
+  Inselerweiterung.
       *Teilweise:* Deko (Blumen kosten Münzen) und Hausausbau gibt es seit Runde 5, Saison-Saat seit Runde 8.
       Seit Runde 12 haben Blumenbeete einen Nutzen: Sie machen den Honig eines Bienenstocks schneller.
 
@@ -346,7 +348,11 @@ Jede Runde ist ein Prompt groß und für sich spielbar. Am meisten Wirkung für 
     „Am Strand“, Tagesaufgabe; ein neuer Spieler sieht beim Start seine Insel statt eines vollen Menüs (4, 7).
 20. ✅ **Runde 20 – Ein Markt, den man versteht:** vier Reiter mit je einer Aufgabe, keine Erklärtexte, jede Zeile
     erklärt sich selbst, Kaufen nach Gruppen; der Vorrat genauso mit drei Reitern (Sachen · Tiere · Ausrüstung) (5, 16).
-21. **Laufend:** Feinschliff (16).
+21. ✅ **Runde 21 – Besuchsboot und Ordnung:** Tageswunsch und seltene Deko (Zwerg, Sonnenschirm, Lagerfeuer,
+    Springbrunnen) als neue Münzsenke; ☰-Menü in vier Reiter (Insel · Sammlung · Figur · Mehr); „Heute“-Zeile in zwei
+    lesbaren Zeilen; Fehlerkorrekturen aus einem Code-Review (Verbindungsabbrüche, Fahrzeugverkauf, Bienenstöcke
+    anderer beim Alles-Ernten) (5, 7, 11, 16).
+22. **Laufend:** Feinschliff (16). Offen: Bauen und wieder Abreißen lässt sich für XP wiederholen.
 
 ### Ehrliche Einschätzung (Runde 19): Macht das Spiel Spaß?
 

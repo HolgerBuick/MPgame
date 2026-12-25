@@ -47,6 +47,7 @@ const F = {
   house: take(3), // hut, cottage, manor
   hive: take(1),
   flotsam: take(1), // washed up on the beach
+  rare: take(4), // the visiting boat's decorations: gnome, parasol, campfire, fountain
 };
 const FRAMES = next;
 /** How many pictures the "tiles" texture holds. */
@@ -122,6 +123,7 @@ export function objectFrame(tiles: ArrayLike<number>, x: number, y: number): num
     case TILE.HOUSE3: return F.house + 2;
     case TILE.HIVE: return F.hive;
     case TILE.FLOTSAM: return F.flotsam;
+    case TILE.GNOME: case TILE.PARASOL: case TILE.CAMPFIRE: case TILE.FOUNTAIN: return F.rare + t - TILE.GNOME;
     case TILE.BRIDGE: { const m = mask(tiles, x, y, (n) => !isWet(n) || n === TILE.BRIDGE); return F.bridge + ((m & 10) && !(m & 5) ? 1 : 0); }
     default: return -1;
   }
@@ -298,6 +300,7 @@ function drawObject(g: G, f: number, x: number, y: number, s: number) {
   if (f >= F.flowers && f < F.flowers + 4) return drawFlowers(g, f - F.flowers, x, y);
   if (f >= F.house && f < F.house + 3) return drawHouse(g, f - F.house, x, y, s);
   if (f >= F.wall && f < F.wall + 16) return drawWall(g, f - F.wall, x, y);
+  if (f >= F.rare && f < F.rare + 4) return drawRare(g, f - F.rare, x, y);
   if (f === F.gate || f === F.gate + 1) {
     shadow(g, x + 16, y + 29, 26, 5);
     if (f === F.gate) { // in a horizontal fence: the door faces us
@@ -469,6 +472,39 @@ function drawFlowers(g: G, v: number, x: number, y: number) {
   }
 }
 
+/** The rare decorations from the visiting boat: a garden gnome, a parasol, a campfire, a fountain. */
+function drawRare(g: G, k: number, x: number, y: number) {
+  shadow(g, x + 17, y + 28, k === 0 ? 16 : 28, k === 0 ? 5 : 7);
+  if (k === 0) { // the gnome: blue coat, white beard, tall red cap
+    g.fillStyle(0x3d6fd9).fillRoundedRect(x + 11, y + 17, 11, 11, 3);
+    g.fillStyle(0x5b3a24).fillRect(x + 11, y + 27, 4, 2).fillRect(x + 18, y + 27, 4, 2);
+    g.fillStyle(0xf2c7a0).fillCircle(x + 16.5, y + 15, 4.5);
+    g.fillStyle(0xf4f4f4).fillTriangle(x + 12, y + 16, x + 21, y + 16, x + 16.5, y + 25);
+    g.fillStyle(0xe2453c).fillTriangle(x + 11, y + 13, x + 22, y + 13, x + 18, y + 1);
+    g.fillStyle(0x222222).fillCircle(x + 15, y + 14.5, 0.8).fillCircle(x + 18, y + 14.5, 0.8);
+  } else if (k === 1) { // the parasol: a striped shade over a towel
+    g.fillStyle(0x4db6d9).fillRoundedRect(x + 4, y + 22, 18, 6, 2);
+    g.fillStyle(0xffffff).fillRect(x + 8, y + 22, 2, 6).fillRect(x + 15, y + 22, 2, 6);
+    g.fillStyle(0x8a5a2b).fillRect(x + 17, y + 8, 2, 20);
+    g.fillStyle(0xe2453c).fillTriangle(x + 3, y + 13, x + 33 - 2, y + 13, x + 18, y + 1);
+    g.fillStyle(0xfff3d0).fillTriangle(x + 10, y + 13, x + 16, y + 13, x + 18, y + 1).fillTriangle(x + 22, y + 13, x + 27, y + 13, x + 18, y + 1);
+  } else if (k === 2) { // the campfire: a ring of stones, crossed logs, flames
+    g.fillStyle(0x8a8a8a);
+    for (let i = 0; i < 8; i++) g.fillCircle(x + 16 + Math.cos((i / 8) * 6.28) * 11, y + 23 + Math.sin((i / 8) * 6.28) * 5, 3);
+    g.lineStyle(4, 0x6d4320).lineBetween(x + 9, y + 26, x + 23, y + 19).lineBetween(x + 9, y + 19, x + 23, y + 26);
+    g.fillStyle(0xf2741e).fillTriangle(x + 9, y + 22, x + 23, y + 22, x + 16, y + 4);
+    g.fillStyle(0xffc93c).fillTriangle(x + 12, y + 22, x + 21, y + 22, x + 17, y + 10);
+    g.fillStyle(0xfff4c2).fillTriangle(x + 14, y + 22, x + 19, y + 22, x + 16, y + 15);
+  } else { // the fountain: a stone basin with a jet of water
+    g.fillStyle(0x9a9a9a).fillEllipse(x + 16, y + 24, 30, 12);
+    g.fillStyle(0xc2c2c2).fillEllipse(x + 16, y + 22, 30, 10);
+    g.fillStyle(0x4f9fe0).fillEllipse(x + 16, y + 22, 23, 7);
+    g.fillStyle(0xb5b5b5).fillRect(x + 14, y + 11, 4, 12).fillEllipse(x + 16, y + 11, 12, 5);
+    g.fillStyle(0x9fd3f0);
+    for (const [dx, dy] of [[16, 3], [16, 6], [11, 6], [21, 6], [9, 10], [23, 10], [8, 15], [24, 15]]) g.fillCircle(x + dx, y + dy, 1.7);
+  }
+}
+
 /** A trimmed hedge; it reaches over to the hedges next to it (m: N=1, E=2, S=4, W=8). */
 function drawHedge(g: G, m: number, x: number, y: number, s: number) {
   const l = m & 8 ? 0 : 4, r = m & 2 ? s : s - 4, t = m & 1 ? 0 : 6, b = m & 4 ? s : s - 3;
@@ -537,6 +573,7 @@ function drawWhole(g: G, id: number, x: number, y: number, s: number) {
     [TILE.LANDMARK]: F.landmark, [TILE.FLOWERS]: F.flowers, [TILE.BENCH]: F.bench, [TILE.LANTERN]: F.lantern,
     [TILE.WELL]: F.well, [TILE.HEDGE]: F.hedge + 10, [TILE.HOUSE1]: F.house, [TILE.HOUSE2]: F.house + 1,
     [TILE.HOUSE3]: F.house + 2, [TILE.HIVE]: F.hive, [TILE.FLOTSAM]: F.flotsam,
+    [TILE.GNOME]: F.rare, [TILE.PARASOL]: F.rare + 1, [TILE.CAMPFIRE]: F.rare + 2, [TILE.FOUNTAIN]: F.rare + 3,
   };
   if (obj[id] !== undefined) drawObject(g, obj[id]!, x, y, s);
 }

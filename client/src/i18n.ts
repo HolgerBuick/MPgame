@@ -1,5 +1,5 @@
 // German or English: the player's own choice (☰ menu or the login screen), else the browser's language.
-import { HARBOR_ORDER_BONUS, LIGHTHOUSE_NIGHT_FISH, MILL_WHEAT_SAVE, PROJECT_BY_ID } from "@mpgame/shared";
+import { HARBOR_ORDER_BONUS, ITEMS, LIGHTHOUSE_NIGHT_FISH, MILL_WHEAT_SAVE, PROJECT_BY_ID } from "@mpgame/shared";
 import type { AnimalKind, BadgeId, CropId, EventKind, ItemId, NewsKind, ProjectId, Season } from "@mpgame/shared";
 
 const chosen = (() => { try { return globalThis.localStorage?.getItem("lang"); } catch { return null; } })(); // (none in tests)
@@ -20,7 +20,11 @@ const en = {
   pwChanged: "Password changed.", back2: "Back", worlds: "Worlds", players: "Players",
   nameShort: "The name needs at least 3 letters or digits.", nameTaken: "This name is taken – please choose another.",
   passwordShort: "The password needs at least 4 characters.", wrongLogin: "Name or password is wrong.",
-  wrongPassword: "The current password is wrong.", samePassword: "The new password must be different.",
+  wrongPassword: "The current password is wrong.",
+  tabVisit: "Boat", visitName: "⛵ Visiting boat", visitTitle: "⛵ Today's wish", visitHint: "Everybody can bring something – each piece is paid twice the market price. A new wish comes every day.",
+  visitKeepsake: "All three together: everybody who helped also gets {0}.", visitDone: "🎉 Wish fulfilled! Come back tomorrow for a new one.",
+  visitHelpers: "Helping today: {0}", visitShop: "Rare things aboard today", visitShopHint: "Then tap grass → „🌸 Decorate“ to place it.",
+  visitGot: "A thank-you from the boat!", visitLine: "⛵ Boat: {0}", visitOwned: "you have {0}", tabIsland: "Island", tabCollect: "Collection", tabLook: "Look", tabSettings: "Settings", tooManyWorlds: "You already have 10 worlds of your own.", samePassword: "The new password must be different.",
   tooMany: "Too many wrong tries. Please wait 10 minutes.", tooManyNew: "Too many new accounts from here – please try again in an hour.", notYourself: "You can't do that to your own account.",
   fillIn: "Please enter name and password.",
   enter: "Enter", del: "Delete", deleteAll: "Delete all worlds", confirmDelWorld: "Delete world „{0}“ for good?",
@@ -170,7 +174,11 @@ const de: Dict = {
   pwChanged: "Passwort geändert.", back2: "Zurück", worlds: "Welten", players: "Spieler",
   nameShort: "Der Name braucht mindestens 3 Buchstaben oder Ziffern.", nameTaken: "Diesen Namen gibt es schon – bitte einen anderen wählen.",
   passwordShort: "Das Passwort braucht mindestens 4 Zeichen.", wrongLogin: "Name oder Passwort stimmt nicht.",
-  wrongPassword: "Das bisherige Passwort stimmt nicht.", samePassword: "Das neue Passwort muss anders sein.",
+  wrongPassword: "Das bisherige Passwort stimmt nicht.", tooManyWorlds: "Du hast schon 10 eigene Welten.",
+  tabVisit: "Boot", visitName: "⛵ Besuchsboot", visitTitle: "⛵ Wunsch von heute", visitHint: "Alle können etwas bringen – jedes Stück wird doppelt so gut bezahlt wie am Markt. Jeden Tag gibt es einen neuen Wunsch.",
+  visitKeepsake: "Alles zusammen: Wer geholfen hat, bekommt außerdem {0}.", visitDone: "🎉 Wunsch erfüllt! Morgen gibt es einen neuen.",
+  visitHelpers: "Heute geholfen: {0}", visitShop: "Seltenes an Bord", visitShopHint: "Dann auf Gras tippen → „🌸 Dekorieren“, um es aufzustellen.",
+  visitGot: "Ein Dankeschön vom Boot!", visitLine: "⛵ Boot: {0}", visitOwned: "du hast {0}", tabIsland: "Insel", tabCollect: "Sammlung", tabLook: "Figur", tabSettings: "Mehr", samePassword: "Das neue Passwort muss anders sein.",
   tooMany: "Zu viele falsche Versuche. Bitte 10 Minuten warten.", tooManyNew: "Zu viele neue Konten von hier aus – bitte in einer Stunde nochmal.", notYourself: "Das geht nicht mit deinem eigenen Konto.",
   fillIn: "Bitte Name und Passwort eingeben.",
   enter: "Betreten", del: "Löschen", deleteAll: "Alle Welten löschen", confirmDelWorld: "Welt „{0}“ endgültig löschen?",
@@ -323,6 +331,7 @@ const ITEM_NAMES: Record<"de" | "en", Record<ItemId, string>> = {
     axe: "Good axe", pickaxe: "Pickaxe", fineRod: "Fine rod", sandwich: "Sandwich", feast: "Feast",
     can: "Watering can", seasonSeeds: "Season seeds", strawberry: "Strawberries", sunflower: "Sunflower", corn: "Corn", cabbage: "Winter cabbage", nightFish: "Night fish", honey: "Honey", honeyCake: "Honey cake",
     truffle: "Truffle", truffleBread: "Truffle bread", shell: "Shell", coral: "Coral",
+    gnome: "Garden gnome", parasol: "Parasol", campfire: "Campfire", fountain: "Fountain",
   },
   de: {
     coins: "Münzen", wood: "Holz", stone: "Stein", iron: "Eisen", gold: "Gold", tractor: "Traktor", plane: "Flugzeug", trailer: "Anhänger", rocket: "Rakete", seeds: "Weizensamen", carrotSeeds: "Karottensamen", pumpkinSeeds: "Kürbissamen",
@@ -330,6 +339,7 @@ const ITEM_NAMES: Record<"de" | "en", Record<ItemId, string>> = {
     axe: "Gute Axt", pickaxe: "Spitzhacke", fineRod: "Feine Angel", sandwich: "Belegtes Brot", feast: "Festmahl",
     can: "Gießkanne", seasonSeeds: "Saison-Saat", strawberry: "Erdbeeren", sunflower: "Sonnenblume", corn: "Mais", cabbage: "Winterkohl", nightFish: "Nachtfisch", honey: "Honig", honeyCake: "Honigkuchen",
     truffle: "Trüffel", truffleBread: "Trüffelbrot", shell: "Muschel", coral: "Koralle",
+    gnome: "Gartenzwerg", parasol: "Sonnenschirm", campfire: "Lagerfeuer", fountain: "Springbrunnen",
   },
 };
 export const itemName = (id: ItemId) => ITEM_NAMES[lang][id];
@@ -348,9 +358,9 @@ export const animalName = (k: AnimalKind) => ANIMAL_NAMES[lang][k];
 
 const TILE_NAMES = {
   en: ["Grass", "Water", "Rock", "Sand", "Tree", "Field", "Fence", "Wooden floor", "Scarecrow", "Stone path", "Gate", "Iron ore", "Storehouse", "Market", "Stone wall", "Gold ore", "Bridge", "Anti-aircraft gun", "Kitchen", "Building",
-    "Flower bed", "Bench", "Lantern", "Well", "Hedge", "Hut", "Cottage", "Manor", "Beehive", "Flotsam"],
+    "Flower bed", "Bench", "Lantern", "Well", "Hedge", "Hut", "Cottage", "Manor", "Beehive", "Flotsam", "Garden gnome", "Parasol", "Campfire", "Fountain"],
   de: ["Gras", "Wasser", "Felsen", "Sand", "Baum", "Beet", "Zaun", "Holzboden", "Vogelscheuche", "Steinweg", "Tor", "Eisenerz", "Lagerhaus", "Markt", "Steinmauer", "Golderz", "Brücke", "Flugabwehr", "Küche", "Bauwerk",
-    "Blumenbeet", "Bank", "Laterne", "Brunnen", "Hecke", "Hütte", "Häuschen", "Landhaus", "Bienenstock", "Strandgut"],
+    "Blumenbeet", "Bank", "Laterne", "Brunnen", "Hecke", "Hütte", "Häuschen", "Landhaus", "Bienenstock", "Strandgut", "Gartenzwerg", "Sonnenschirm", "Lagerfeuer", "Springbrunnen"],
 };
 export const tileName = (id: number) => TILE_NAMES[lang][id] ?? "?";
 
@@ -366,6 +376,7 @@ export const TILE_INFO = {
     "lights up the night", "decoration", "a green hedge", "a hut – it can grow into a cottage", "a cottage – it can grow into a manor", "the biggest house there is",
     "its bees make honey 🍯 – flower beds nearby make them quicker",
     "washed up by the sea – tap it to see what it is (sometimes a message in a bottle!)",
+    "keeps watch over your garden", "a shady spot", "warm light at night", "splashing water, only from the boat",
   ],
   de: [
     "hier kannst du ein Beet anlegen, einen Baum pflanzen oder bauen", "hier angelst du mit der Angel 🎣 – eine Brücke führt hinüber", "abbauen gibt Stein 🪨",
@@ -377,6 +388,7 @@ export const TILE_INFO = {
     "leuchtet in der Nacht", "Schmuck", "eine grüne Hecke", "eine Hütte – sie kann zum Häuschen wachsen", "ein Häuschen – es kann zum Landhaus wachsen", "das größte Haus, das es gibt",
     "seine Bienen machen Honig 🍯 – Blumenbeete in der Nähe machen sie schneller",
     "vom Meer angespült – antippen, dann siehst du, was es ist (manchmal eine Flaschenpost!)",
+    "passt auf deinen Garten auf", "ein schattiges Plätzchen", "warmes Licht in der Nacht", "plätscherndes Wasser, nur vom Boot",
   ],
 };
 export const tileInfo = (id: number) => TILE_INFO[lang][id] ?? "";
@@ -389,7 +401,7 @@ const ACTION_NAMES: Record<"de" | "en", Record<string, string>> = {
     mineGold: "Mine gold", "build:wall": "Stone wall", "build:store": "Storehouse", "build:bridge": "Bridge", "build:flak": "Anti-aircraft gun", ram: "Ram 💥", fish: "Fish", "build:kitchen": "Kitchen",
     "build:flowers": "Flower bed", "build:bench": "Bench", "build:lantern": "Lantern", "build:well": "Well", "build:hedge": "Hedge",
     "build:house": "Build a house", "build:house2": "Enlarge: cottage", "build:house3": "Enlarge: manor", deco: "Decorate",
-    "build:hive": "Beehive", beach: "Pick up", dig: "Dig for the treasure",
+    "build:hive": "Beehive", "build:gnome": "Garden gnome", "build:parasol": "Parasol", "build:campfire": "Campfire", "build:fountain": "Fountain", beach: "Pick up", dig: "Dig for the treasure",
   },
   de: {
     till: "Beet anlegen", untill: "Beet entfernen", plantTree: "Baum pflanzen", "sow:wheat": "Weizen säen", "sow:carrot": "Karotten säen",
@@ -398,7 +410,7 @@ const ACTION_NAMES: Record<"de" | "en", Record<string, string>> = {
     mineGold: "Gold abbauen", "build:wall": "Steinmauer", "build:store": "Lagerhaus", "build:bridge": "Brücke", "build:flak": "Flugabwehr", ram: "Rammen 💥", fish: "Angeln", "build:kitchen": "Küche",
     "build:flowers": "Blumenbeet", "build:bench": "Bank", "build:lantern": "Laterne", "build:well": "Brunnen", "build:hedge": "Hecke",
     "build:house": "Haus bauen", "build:house2": "Ausbauen: Häuschen", "build:house3": "Ausbauen: Landhaus", deco: "Dekorieren",
-    "build:hive": "Bienenstock", beach: "Aufheben", dig: "Schatz ausgraben",
+    "build:hive": "Bienenstock", "build:gnome": "Gartenzwerg", "build:parasol": "Sonnenschirm", "build:campfire": "Lagerfeuer", "build:fountain": "Springbrunnen", beach: "Aufheben", dig: "Schatz ausgraben",
   },
 };
 export const actionName = (id: string) => ACTION_NAMES[lang][id] ?? id;
@@ -545,18 +557,20 @@ const NEWS_TEXT: Record<"de" | "en", Record<NewsKind, string>> = {
     lucky: "🥇 {0} found gold by luck", page: "📖 {0} filled the album page „{1}“", tasks: "🏆 {0} did all of today's tasks",
     gift: "🎁 {0} gave a present", project: "{2}: stage {1} is done – everybody gets a reward!",
     projectDone: "{2} is finished – thanks, everybody!", badge: "🥇 {0} earned the gold badge „{1}“",
-    treasure: "🧭 {0} dug up a treasure chest!",
+    treasure: "🧭 {0} dug up a treasure chest!", deco: "{1} {0} got something rare from the boat",
+    visit: "⛵ Today's wish is fulfilled – everybody who helped gets a present!",
   },
   de: {
     level: "⭐ {0} hat Stufe {1} erreicht", vehicle: "{1} {0} hat ein neues Fahrzeug", rareFish: "{1} {0} hat einen seltenen Fisch gefangen",
     lucky: "🥇 {0} hat Gold gefunden", page: "📖 {0} hat die Albumseite „{1}“ voll", tasks: "🏆 {0} hat alle Tagesaufgaben geschafft",
     gift: "🎁 {0} hat etwas verschenkt", project: "{2}: Stufe {1} ist fertig – alle bekommen eine Belohnung!",
     projectDone: "{2} ist fertig – danke an alle!", badge: "🥇 {0} hat das goldene Abzeichen „{1}“",
-    treasure: "🧭 {0} hat eine Schatztruhe ausgegraben!",
+    treasure: "🧭 {0} hat eine Schatztruhe ausgegraben!", deco: "{1} {0} hat etwas Seltenes vom Boot",
+    visit: "⛵ Der Wunsch von heute ist erfüllt – alle Helfenden bekommen ein Geschenk!",
   },
 };
 export function newsText(k: NewsKind, name: string, v?: string | number, p: ProjectId = "lighthouse"): string {
-  const what = k === "page" ? pageName(String(v)) : k === "badge" ? badgeName(String(v)) : k === "vehicle" ? (ITEM_ICONS[String(v)] ?? "🚜")
+  const what = k === "page" ? pageName(String(v)) : k === "badge" ? badgeName(String(v)) : k === "vehicle" ? (ITEM_ICONS[String(v)] ?? "🚜") : k === "deco" ? ITEMS[v as ItemId]?.icon ?? "⛵"
     : k === "rareFish" ? (v === "nightFish" ? "🐡" : "🐠") : String(v ?? "");
   return NEWS_TEXT[lang][k].replace("{0}", name).replace("{1}", what).replace("{2}", `${PROJECT_BY_ID[p]?.icon ?? ""} ${projectName(p)}`);
 }

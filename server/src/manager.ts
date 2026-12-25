@@ -9,6 +9,9 @@ import type { User } from "./auth.js";
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no look-alikes (0/O, 1/I)
 const makeCode = () => Array.from(randomBytes(6), (b) => CODE_CHARS[b % CODE_CHARS.length]).join("");
 
+/** How many worlds one account may own (each is a file on the server). */
+export const MAX_OWN_WORLDS = 10;
+
 export class WorldManager {
   private worlds = new Map<string, SavedWorld>(); // all known worlds (metadata + data)
   private running = new Map<string, World>(); // worlds with players online
@@ -58,6 +61,8 @@ export class WorldManager {
     return { id: w.id, code: w.code, name: w.name, owner: w.owner, players: this.running.get(w.id)?.online ?? 0 };
   }
 
+  ownedBy(userId: string) { return [...this.worlds.values()].filter((w) => w.owner === userId).length; }
+
   listFor(user: User): WorldInfo[] {
     return [...this.worlds.values()].filter((w) => w.members.includes(user.id)).map((w) => this.info(w));
   }
@@ -105,6 +110,7 @@ export class WorldManager {
       if (w.names) delete w.names[userId];
       if (w.animals) w.animals = w.animals.filter((x) => x.owner !== userId);
       delete w.notices[userId];
+      if (w.visit) w.visit.helpers = w.visit.helpers.filter((h) => h !== userId);
       for (const k of Object.keys(w.parked ?? {})) if (k.startsWith(`${userId}/`)) delete w.parked![k];
       void this.store.save(w).catch((e) => console.error("save failed", e));
     }

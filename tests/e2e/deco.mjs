@@ -72,6 +72,7 @@ ok("flower bed from the browser (the neighbour sees it)", b.tiles[51 * W + 31] =
 await p.click("#modeDone").catch(() => {}); await sleep(300);
 // the look in the menu
 await p.click("#menuBtn"); await sleep(400);
+await p.click("#menu-look"); await sleep(200);
 await p.evaluate(() => document.querySelector(".swatches")?.scrollIntoView());
 await p.click(".swatches >> nth=0 >> button >> nth=5"); await sleep(600);
 const chosen = await p.locator(".swatches").first().locator("button.on").getAttribute("aria-label");

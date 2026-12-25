@@ -14,7 +14,7 @@ import { Bucket, MSG_BURST, MSG_DROPS, MSG_PER_SEC, Window } from "./limit.js";
 // For automated tests only: GROW_SCALE=0.1 lets plants grow ten times faster (the game client doesn't know).
 const growScale = Number(process.env.GROW_SCALE);
 if (growScale > 0 && growScale !== 1) for (const d of Object.values(CROPS)) d.growMs = Math.round(d.growMs * growScale);
-import { WorldManager } from "./manager.js";
+import { MAX_OWN_WORLDS, WorldManager } from "./manager.js";
 import { Reports } from "./reports.js";
 import { numbers } from "./numbers.js";
 import { Push } from "./push.js";
@@ -179,6 +179,7 @@ const server = createServer(async (req, res) => {
     }
     if (m === "POST" && path === "/api/worlds") {
       const { name } = await readJson(req);
+      if (manager.ownedBy(user.id) >= MAX_OWN_WORLDS) return reply(res, 400, { error: "tooManyWorlds" });
       return reply(res, 200, manager.info(await manager.create(asUser(user), String(name ?? ""))));
     }
 
@@ -246,7 +247,20 @@ const server = createServer(async (req, res) => {
 // ---------- WebSocket: /ws?token=...&code=... ----------
 const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 1024 });
 
+// A phone that loses its network says nothing: ask now and then, and let go of whoever doesn't answer, so no ghost
+// stands on the island and takes a place.
+const alive = new WeakSet<object>();
+const heartbeat = setInterval(() => {
+  for (const ws of wss.clients) {
+    if (!alive.has(ws)) { ws.terminate(); continue; }
+    alive.delete(ws);
+    ws.ping();
+  }
+}, 30_000);
+
 wss.on("connection", (ws, req) => {
+  alive.add(ws);
+  ws.on("pong", () => alive.add(ws));
   const q = new URL(req.url ?? "", "http://x").searchParams;
   const account = accountFor(q.get("token"));
   const fail = (message: string) => { ws.send(JSON.stringify({ t: "error", message })); ws.close(); };
@@ -272,6 +286,6 @@ wss.on("connection", (ws, req) => {
 
 server.listen(PORT, () => console.log(`MPgame server on http://localhost:${PORT}`));
 
-const stop = async () => { push.stop(); await manager.shutdown(); process.exit(0); };
+const stop = async () => { clearInterval(heartbeat); push.stop(); await manager.shutdown(); process.exit(0); };
 process.on("SIGINT", stop);
 process.on("SIGTERM", stop);

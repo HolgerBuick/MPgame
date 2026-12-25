@@ -63,15 +63,14 @@ const ctx = await br.newContext({ viewport: { width: 390, height: 800 }, hasTouc
 const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
 await enterGame(p, na, "1234");
 await p.tap("#menuBtn"); await sleep(800);
-ok("the menu shows twelve badges, the harvest one in silver", await p.locator(".badge").count() === 12 && await p.locator(".badge.t2").count() === 1);
-ok("and the leaderboard with both, mine first and marked: " + await p.textContent(".ranks"), await p.locator(".rank").count() === 2
+ok("the leaderboard with both, mine first and marked: " + await p.textContent(".ranks"), await p.locator(".rank").count() === 2
   && (await p.textContent(".rank.me")).includes(na) && (await p.locator(".rank").first().getAttribute("class")).includes("me"));
-await p.locator(".ranks").scrollIntoViewIfNeeded();
 await p.screenshot({ path: OUT + "/ranks-menu.png" });
+await p.tap("#menu-collect"); await sleep(300);
+ok("the collection shows twelve badges, the harvest one in silver", await p.locator(".badge").count() === 12 && await p.locator(".badge.t2").count() === 1);
 await p.locator(".badge").first().tap(); await sleep(400);
 const tx = await p.textContent("#toasts");
 ok("a tap on a badge says how far: " + tx, tx.includes("Ernte") && tx.includes("320 von 1500"));
-await p.locator(".badges").scrollIntoViewIfNeeded();
 await p.screenshot({ path: OUT + "/ranks-badges.png" });
 ok("no errors in the page" + (errs.length ? ": " + errs.join(" | ") : ""), errs.length === 0);
 await br.close();

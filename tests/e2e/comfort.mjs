@@ -137,6 +137,7 @@ await p.click("#bag-things"); await sleep(300);
 await p.click("#sheetClose"); await sleep(300);
 // bigger text, and an idea sent from the menu
 await p.click("#menuBtn"); await sleep(400);
+await p.click("#menu-settings"); await sleep(200);
 const h0 = await p.evaluate(() => document.getElementById("nav").getBoundingClientRect().height);
 await p.click("#sheetBody button:has-text('Schriftgröße')"); await sleep(400);
 const h1 = await p.evaluate(() => document.getElementById("nav").getBoundingClientRect().height);

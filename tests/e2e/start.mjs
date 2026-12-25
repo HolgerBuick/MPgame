@@ -73,6 +73,7 @@ await p.click("#celBtn"); await sleep(900); await p.click("#celBtn"); await slee
 ok("arrow moved on to the next goal (a rock, or none nearby)", JSON.stringify(await p.evaluate(() => window.__hint)) !== JSON.stringify(hint));
 // less motion
 await p.click("#menuBtn"); await sleep(400);
+await p.click("#menu-settings"); await sleep(200);
 await p.click("#sheetBody button:has-text('Weniger Bewegung')"); await sleep(300);
 ok("less motion switched on", await p.evaluate(() => document.body.classList.contains("calm")));
 await p.screenshot({ path: OUT + "/s-menu.png" });

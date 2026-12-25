@@ -7,11 +7,11 @@ import { badgeName, lang, otherLang, switchLang, pageName, projectGood, projectN
 import { $, el, show, toast, toastAction } from "./ui/dom";
 import {
   account, built, game, inv, setAccount, setArmed, setGame, setGoalPending, setInv, setOrders, setSheet, setStats,
-  room, setRoom, setTileIcons, setWaiting, setWorld, sheet, stats, world, setMarketTab,
+  room, setRoom, setTileIcons, setWaiting, setWorld, sheet, stats, world, setMarketTab, setVisit,
 } from "./ui/state";
 import { flyGains, renderChips, renderFly, showNotice, xpFloat } from "./ui/hud";
 import { list } from "./ui/format";
-import { celebrate, parties, showParty, dailyOpened, offerDaily, releaseDaily, renderGoal, renderReady, welcomeBack } from "./ui/rewards";
+import { celebrate, parties, showParty, clearParties, dailyOpened, offerDaily, releaseDaily, renderGoal, renderReady, welcomeBack } from "./ui/rewards";
 import { applyCalm } from "./motion";
 import { startMusic, stopMusic } from "./music";
 import { albumNews, renderToday, setRanks } from "./ui/today";
@@ -117,6 +117,7 @@ export function play(code: string) {
         celebrate({ icon: "🎯", title: t("goalTitle"), sub: "", gives: r.gives, sound: "fanfare" });
         releaseDaily();
       }
+      else if (r.why === "visit") celebrate({ icon: "⛵", title: t("visitGot"), sub: t("visitShopHint"), gives: r.gives, sound: "gift" });
       else if (r.why === "daily") dailyOpened(r.streak ?? 1, r.gives);
       else if (r.why === "task") {
         const def = TASKS[r.task ?? -1];
@@ -155,6 +156,7 @@ export function play(code: string) {
         setMarketTab("project");
         toast(t("projectAt", projectName(game?.project()?.id ?? "lighthouse")));
       }
+      if (kind === "visit") setMarketTab("visit");
       setSheet(null); // (re)open, also if it was open
       openSheet("market");
     },
@@ -165,6 +167,7 @@ export function play(code: string) {
       else tick(t("tickerGift", g.fromName, game?.mapInfo().players.find((p) => p.id === g.to)?.name ?? "?"));
     },
     onProject: () => { if (sheet === "market") renderSheet(); },
+    onVisit: (v) => { setVisit(v); renderToday(); if (sheet === "market") renderSheet(); },
     onNews: (n) => news(account?.id, n),
     onRanks: (r) => { setRanks(r); if (sheet === "menu") renderSheet(); },
     onReconnect: (trying) => show("reconnect", trying),
@@ -199,6 +202,11 @@ export function leave() {
   stopMusic();
   game?.destroy();
   setGame(null);
+  // nothing of this world may show up on the next screen or in the next one
+  clearParties();
+  setRanks(null);
+  setOrders([]);
+  setVisit(null);
 }
 
 /** When I was last in this world (for the "welcome back" card). */
@@ -247,7 +255,7 @@ $("pwSave").onclick = async () => {
 
 $("createBtn").onclick = async () => {
   try { const w = await api.createWorld($<HTMLInputElement>("newName").value); play(w.code); }
-  catch (e) { $("msg").textContent = (e as Error).message; }
+  catch (e) { $("msg").textContent = errText(e); }
 };
 $("joinBtn").onclick = () => play($<HTMLInputElement>("joinCode").value);
 

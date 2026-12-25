@@ -75,6 +75,7 @@ await p.click(".mtabs button >> nth=2"); await sleep(300);
 await p.screenshot({ path: O + "/d-market2.png" });
 await p.click("#marketBtn"); await sleep(300);
 await p.click("#menuBtn"); await sleep(400);
+await p.click("#menu-settings"); await sleep(200);
 await p.click("details.help >> nth=0"); await sleep(300);
 await p.screenshot({ path: O + "/d-menu.png" });
 ok("no errors in the page" + (errs.length ? ": " + errs.join(" | ") : ""), errs.length === 0);

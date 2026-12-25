@@ -5,6 +5,7 @@ import type { Crop } from "./farming.ts";
 import type { Animal, AnimalKind, RecipeId } from "./animals.ts";
 
 import type { Order } from "./market.ts";
+import type { DecoId, VisitView } from "./visitor.ts";
 import type { Landmark, NewsKind, Project, ProjectId } from "./together.ts";
 import type { BadgeId, RankRow } from "./badges.ts";
 
@@ -76,6 +77,10 @@ export type ClientMsg =
   | { t: "gift"; to: string; item: ItemId; n: number }
   /** bring n of an item for the world project (standing at the market) */
   | { t: "contribute"; item: ItemId; n: number }
+  /** bring n of a thing the visiting boat wishes today (standing at the market) */
+  | { t: "bringWish"; item: ItemId; n: number }
+  /** buy one of the visiting boat's decorations (standing at the market) */
+  | { t: "buyDeco"; item: DecoId }
   /** choose my shirt and hat colour (lookCode; 0: as picked from my id) */
   | { t: "look"; v: number }
   /** reel in: something tugs at my line (see "bite") */
@@ -147,7 +152,7 @@ export type ServerMsg =
   /** something nice for me: a level reached, a goal or the daily gift collected, a lucky find */
   | {
     t: "reward"; why: "level" | "goal" | "daily" | "lucky" | "prize" | "task" | "tasks" | "album" | "project" | "badge"
-      | "beach" | "bottle" | "treasure"; gives: Inventory; level?: number;
+      | "beach" | "bottle" | "treasure" | "visit"; gives: Inventory; level?: number;
     streak?: number;
     /** why "task": which of today's tasks (index into TASKS) · why "album": the page that is full */
     task?: number; page?: string;
@@ -165,6 +170,8 @@ export type ServerMsg =
    * one, nextProject(built), has not been started) and the finished buildings
    */
   | { t: "project"; project: Project | null; built: Landmark[] }
+  /** today's visiting boat: its wish and wares (on joining, when something is brought, and on a new day) */
+  | { t: "visit"; visit: VisitView }
   /** a line for the world ticker: who did what (v: a level, item, page or stage, by k; p: the building, for k project…) */
   | { t: "news"; id: string; name: string; k: NewsKind; v?: string | number; p?: ProjectId }
   /** today's daily gift is waiting (streak: the how-manyth day in a row it will be) */

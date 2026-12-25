@@ -16,7 +16,7 @@ export function isRaining(now: number): boolean {
 /** Experience per counted action (stats keys; "build:" and "sow:" count for every kind). */
 export const XP: Record<string, number> = {
   chop: 2, mine: 2, mineOre: 3, mineGold: 6, harvest: 3, till: 1, plantTree: 2, "sow:": 1, water: 1, "build:": 2,
-  fish: 4, order: 30, cook: 6, collect: 3, feed: 1, beach: 3, treasure: 25,
+  fish: 4, order: 30, cook: 6, collect: 3, feed: 1, beach: 3, treasure: 25, visit: 1,
 };
 /** Experience for doing one `key` (a stats key) once. */
 export const xpPer = (key: string) => XP[key] ?? (key.startsWith("sow:") ? XP["sow:"] : key.startsWith("build:") ? XP["build:"] : 0);

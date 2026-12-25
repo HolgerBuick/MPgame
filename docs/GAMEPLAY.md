@@ -178,6 +178,12 @@ Everything is done by tapping, there is no tool to pick:
   a finished building says what it does. The **world ticker** (`news` messages, `client/src/ui/ticker.ts`) tells
   about the others: level 3+, a vehicle, a tropical fish, gold by luck, a full album page, all daily tasks, gifts, a
   building's stage, a gold badge.
+- **Visiting boat ⛵** (`shared/src/visitor.ts`, server `features/visitor.ts`): a visitor stands by the market and the
+  market has a "Boat" tab. Every day a wish of three things (sized for the island's highest level), brought by anybody
+  and paid at once at twice the market price; when it is whole, everybody who helped gets a keepsake decoration. Two
+  rare decorations (garden gnome, parasol, campfire that glows at night, fountain) are for sale for coins. They take no
+  bag room, are placed under "Decorate" and come back when removed.
+- **☰ menu:** four tabs — island (level, code, weekly ranks), collection (badges, album), figure, more (settings).
 - **Bees 🐝** (`TILE.HIVE`, `BUILDS.hive`: 6 wood + 1 iron): a beehive carries a `honey` crop (`CROPS.honey`,
   `hive: true`) that is never sown or watered. Collecting it (the usual `harvest`, so „✨ Ready“, the tractor and prize
   crops work) gives 2 🍯 and starts the honey again (`crop: "honey"` in the option). Every flower bed or sunflower
@@ -213,7 +219,7 @@ Everything is done by tapping, there is no tool to pick:
   always have a way from the start to the water (`shorePath` in `server/src/worldgen.ts`).
 - **Look 👕:** shirt and hat colour from the ☰ menu (`look` message → stats key `look`, `lookCode`); sent with each
   player in `state`, drawn by `figureTexture(scene, id, look)` (`client/src/figure.ts`).
-- **Clarity:** the market has four tabs, one thing to do in each (sell · orders · buy · building),
+- **Clarity:** the market has one thing to do per tab (sell · orders · buy · building · boat),
   no explaining paragraphs: every row says what it is, how many I have and what it costs or brings (`marketParts` in
   `ui/sheets.ts`); "buy" is grouped (seeds with the picture of what they grow into, animals, tools, vehicles, other),
   and the market sheet is taller than the others. My things work the same way: three tabs (things with the room and

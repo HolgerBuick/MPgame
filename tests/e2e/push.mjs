@@ -57,6 +57,7 @@ await p.evaluate(() => { localStorage.setItem("helpSeen2", "1"); localStorage.se
 await p.fill("#name", na); await p.fill("#password", "1234"); await p.click("#loginBtn"); await sleep(3000);
 ok("straight into the world, no list to pick from", await p.isVisible("#hud") && !(await p.isVisible("#lobby")) && !p.url().includes("play="));
 await p.tap("#menuBtn"); await sleep(600);
+await p.tap("#menu-settings"); await sleep(300);
 const btn = p.locator("button:has-text('Erinnerungen')");
 ok("the menu has the switch: " + await btn.textContent().catch(() => "-"), (await btn.count()) === 1 && (await btn.textContent()).includes("aus"));
 await btn.scrollIntoViewIfNeeded();

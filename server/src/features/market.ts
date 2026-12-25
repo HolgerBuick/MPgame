@@ -22,9 +22,10 @@ export function trade(w: World, c: Conn, kind: "sell" | "buy", item: unknown, n:
   if (c.flying) return w.fail(c, "flying");
   if (!nearMarket(w, c)) return w.fail(c, "farFromMarket");
   if (kind === "buy" && !w.fits(c, { [item]: count })) return w.fail(c, "full");
-  if (kind === "sell" && isVehicle(item) && !sellVehicle(w, c, item)) return;
   if (kind === "sell") {
+    // (checked before anything happens to a vehicle, so a wrong request leaves it standing)
     if (w.count(c, item) < count) return w.fail(c, "cantAfford");
+    if (isVehicle(item) && !sellVehicle(w, c, item)) return;
     w.take(c, { [item]: count });
     w.give(c, { coins: price * count });
     w.add(c, "sell", count);

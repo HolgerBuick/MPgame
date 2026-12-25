@@ -1,7 +1,8 @@
 import Phaser from "phaser";
 import {
-  CROPS, ITEMS, flowersNear, HIVE_FLOWER_SAVE, RAM_HP, REACH, TAP_ACTIONS, hasTool, isRaining, TILE, TILES, WORLD_H, WORLD_W, actionsAt, canAfford, isSolid, steer, LAND_MS, TICK_RATE,
+  CROPS, ITEMS, flowersNear, HIVE_FLOWER_SAVE, RAM_HP, REACH, TAP_ACTIONS, hasTool, isRaining, lookCode, HOME, TILE, TILES, WORLD_H, WORLD_W, actionsAt, canAfford, isSolid, steer, LAND_MS, TICK_RATE,
   type ActionOption, type Notice, type Order, type Animal, type AnimalKind, type RecipeId, ANIMALS, type ParkedVehicle, type ClientMsg, type Crop, type Inventory, type ItemId, type PlayerState, type ServerMsg, type Stats, type Project, type Landmark, PROJECT_BY_ID, type RoomParts,
+  type VisitView, type DecoId,
 } from "@mpgame/shared";
 import { Ambient, darkness, dayTime } from "./ambient";
 import { currentSeason } from "./daytime";
@@ -16,6 +17,8 @@ import { calm } from "./motion";
 import { Landmarks, type Site } from "./landmarks";
 
 const T = 32; // pixels per tile on screen
+/** Tiles that give light at night. */
+const glows = (tile: number) => tile === TILE.LANTERN || tile === TILE.CAMPFIRE;
 /** The figure's feet are a little below the middle of its tile. */
 const FEET = 0.8;
 /**
@@ -107,6 +110,10 @@ export interface GameHandle {
   gift(to: string, item: ItemId, n: number): void;
   /** Bring n of an item for the lighthouse (standing at the market). */
   contribute(item: ItemId, n: number): void;
+  /** Hand over a thing the visiting boat wishes (standing at the market). */
+  bringWish(item: ItemId, n: number): void;
+  /** Buy one of the boat's decorations. */
+  buyDeco(item: DecoId): void;
   /** The world project being built (null: the next one, nextProject(built()), is not started yet). */
   project(): Project | null;
   /** The world's finished buildings. */
@@ -158,7 +165,7 @@ interface Callbacks {
   /** Something happened to my things (`old`: while I was away). */
   onNotice(n: Notice, old: boolean): void;
   /** Tapped the market (tile index i): open its sheet. */
-  onOpen(kind: "market" | "project", i: number): void;
+  onOpen(kind: "market" | "project" | "visit", i: number): void;
   /** I got into or out of a vehicle. */
   onRide(): void;
   /** Where my vehicles stand changed. */
@@ -177,6 +184,8 @@ interface Callbacks {
   onGift(g: Extract<ServerMsg, { t: "gift" }>): void;
   /** The world project changed. */
   onProject(p: Project | null): void;
+  /** Today's visiting boat (its wish and wares). */
+  onVisit(v: VisitView): void;
   /** A line for the world ticker. */
   onNews(n: Extract<ServerMsg, { t: "news" }>): void;
   /** The world's leaderboard came (asked for with ranks()). */
@@ -231,6 +240,8 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   let proj: Project | null = null;
   let built: Landmark[] = [];
   let landmarks: Landmarks | null = null;
+  /** the visiting boat's figure by the market */
+  let visitor: { sprite: Phaser.GameObjects.Sprite; label: Phaser.GameObjects.Text; x: number; y: number } | null = null;
   /** my line in the water (float, line, "❗"), and when it last tugged */
   let bobber: Phaser.GameObjects.Container | null = null;
   let biteAt = 0;
@@ -470,9 +481,15 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         clockOffset = null;
         predicting = false;
         for (const e of players.values()) e.buf = [];
+        // the server starts a new figure: its waiting actions are gone, and the tractor's work mode must be told again
+        queued = new Set();
+        routeTarget = null;
+        cb.onQueue(0);
+        if (armed) send({ t: "implement", action: armed });
         you = m.you;
         tiles = m.world.tiles;
-        lanterns = new Set(tiles.flatMap((v, i) => (v === TILE.LANTERN ? [i] : [])));
+        lanterns = new Set(tiles.flatMap((v, i) => (glows(v) ? [i] : [])));
+        this.placeVisitor();
         timeOffset = m.now - Date.now();
         crops.clear();
         for (const c of m.crops) crops.set(c.i, { type: c.type, at: c.at, ...(c.wet ? { wet: true } : {}) });
@@ -519,6 +536,8 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         const at = proj && before && proj.id === before.id && proj.stage > before.stage ? proj.site : built.length > wasBuilt && before ? before.site : -1;
         if (at >= 0 && landmarks) { const p = landmarks.top(at); this.sparkle(p.x, p.y); }
         cb.onProject(proj);
+      } else if (m.t === "visit") {
+        cb.onVisit(m.visit);
       } else if (m.t === "news") {
         cb.onNews(m);
       } else if (m.t === "ranks") {
@@ -608,7 +627,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         }
         if (selected && selected.x === m.x && selected.y === m.y) select(m.x, m.y); // keep the action bar up to date
         if (m.tile === TILE.LANDMARK || before === TILE.LANDMARK) this.drawLandmarks();
-        if (m.tile === TILE.LANTERN) lanterns.add(i); else lanterns.delete(i);
+        if (glows(m.tile)) lanterns.add(i); else lanterns.delete(i);
       } else if (m.t === "state") {
         const seen = new Set<string>();
         // the server's clock: the quickest a message ever came is the best guess (slowly let go of, if it drifts)
@@ -867,6 +886,30 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         const a = (k / 10) * Math.PI * 2;
         this.tweens.add({ targets: s, x: x + Math.cos(a) * T * 1.4, y: y + Math.sin(a) * T * 1.4, alpha: 0, duration: 1100, onComplete: () => s.destroy() });
       }
+    }
+
+    /**
+     * The visitor from the boat stands on free grass by the market (nobody has to search for them); a tap on them
+     * opens their wish. Only a picture: the server doesn't know about the figure.
+     */
+    placeVisitor() {
+      visitor?.sprite.destroy(); visitor?.label.destroy(); visitor = null;
+      let market = -1, best = Infinity;
+      tiles.forEach((tl, i) => {
+        const d = Math.hypot((i % WORLD_W) - HOME.x, Math.floor(i / WORLD_W) - HOME.y);
+        if (tl === TILE.MARKET && d < best) { best = d; market = i; }
+      });
+      if (market < 0) return;
+      const mx = market % WORLD_W, my = Math.floor(market / WORLD_W);
+      const spot = [[-1, 0], [1, 0], [-2, 0], [2, 0], [-1, -1], [1, -1], [0, -1]]
+        .map(([dx, dy]) => ({ x: mx + dx, y: my + dy }))
+        .find((p) => [TILE.GRASS, TILE.SAND, TILE.PATH, TILE.FLOOR].includes(tiles[p.y * WORLD_W + p.x] as 0));
+      if (!spot) return;
+      const x = (spot.x + 0.5) * T, y = (spot.y + 0.5) * T;
+      const sprite = this.add.sprite(x, y, figureTexture(this, "visitor", lookCode(5, 2)), frameName("down", 0))
+        .setScale(FIGURE_SCALE).setOrigin(0.5, FEET).setDepth(1.96);
+      const label = this.add.text(x, y - T * 1.3, "⛵", { fontSize: "18px" }).setOrigin(0.5).setDepth(3);
+      visitor = { sprite, label, x: spot.x, y: spot.y };
     }
 
     /** The world's buildings over their tiles: the finished ones and the one being built. */
@@ -1639,6 +1682,14 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
       cb.onSelect(selected);
       return;
     }
+    // the visitor from the boat: walk there and see what they wish for
+    if (!armed && visitor && visitor.x === x && visitor.y === y) {
+      flash = { x, y, until: performance.now() + 300, ok: true };
+      deselect();
+      if (!near(nearestMarket())) walk(x, y, null);
+      cb.onOpen("visit", nearestMarket());
+      return;
+    }
     // the market: walk there and open it
     if (!armed && tiles[i] === TILE.MARKET) {
       flash = { x, y, until: performance.now() + 300, ok: true };
@@ -1732,6 +1783,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     for (const [i, c] of crops) {
       const def = CROPS[c.type];
       if (!def?.yields || now - c.at < def.growMs) continue;
+      if (def.hive && builtBy.get(i) !== you) continue; // someone else's honey is theirs
       const x = i % WORLD_W, y = Math.floor(i / WORLD_W);
       if (Math.hypot(x + 0.5 - me.x, y + 0.5 - me.y) <= range) out.push({ x, y });
     }
@@ -1900,6 +1952,8 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     setLook(v) { send({ t: "look", v }); },
     home() { send({ t: "home" }); setFollow(true); },
     contribute(item, n) { send({ t: "contribute", item, n }); },
+    bringWish(item, n) { send({ t: "bringWish", item, n }); },
+    buyDeco(item) { send({ t: "buyDeco", item }); },
     project() { return proj; },
     built() { return built; },
     distTo(id) {

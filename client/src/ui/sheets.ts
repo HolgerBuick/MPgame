@@ -2,7 +2,7 @@
 import {
   CRAFTS, CROPS, SEASON_CROP, TILE, seasonAt, ITEMS, ITEM_IDS, PLANE_CARGO, TRAILER_SIZE, BAG_SIZE, WORLD_H, WORLD_W, canAfford, loadOf, takesRoom,
   VEHICLES, STORE_SIZE, ANIMALS, ANIMAL_KINDS, levelOf, sellPrice, wantedItems, type Inventory, type ItemId,
-  PROJECT_BY_ID, nextProject, orderPay, projectMissing, projectShare, SHIRT_COUNT, lookCode, TOOLS,
+  PROJECT_BY_ID, nextProject, orderPay, projectMissing, projectShare, SHIRT_COUNT, lookCode, TOOLS, DECO_IDS, DECO_PRICES, visitMissing, wishPay,
   type VehicleKind,
 } from "@mpgame/shared";
 import { albumParts, badgeParts, rankParts } from "./today";
@@ -17,7 +17,7 @@ import { bigText, feedbackParts, setBigText } from "./comfort";
 import { $, el, show, toast } from "./dom";
 import { leave, showLobby } from "../main";
 import {
-  type Sheet, account, bagTab, built, game, inv, marketTab, orders, room, setBagTab, setMarketTab, setSheet, sheet, stats, world,
+  type Sheet, account, bagTab, built, game, inv, marketTab, menuTab, orders, room, setBagTab, setMarketTab, setMenuTab, setSheet, sheet, stats, visit, world,
 } from "./state";
 import { rideNow } from "./hud";
 import { duration, have, list, missing, seedCrop } from "./format";
@@ -99,7 +99,8 @@ export function roomParts(): HTMLElement[] {
 
 export function renderSheet() {
   show("sheet", !!sheet);
-  $("sheet").classList.toggle("tall", sheet === "market" || sheet === "bag"); // shopping needs room more than the view of the island
+  $("today").classList.toggle("covered", !!sheet); // its details would shine through the open sheet
+  $("sheet").classList.toggle("tall", sheet === "market" || sheet === "bag" || sheet === "menu"); // shopping needs room more than the view of the island
   for (const [id, k] of [["bagBtn", "bag"], ["marketBtn", "market"], ["mapBtn", "map"]] as const) $(id).classList.toggle("on", sheet === k);
   if (!sheet) { updateInset(); return; }
   const parts: HTMLElement[] = [];
@@ -124,15 +125,44 @@ export function renderSheet() {
     parts.push(canvas);
     parts.push(el("p", "mapKey", `<b style="color:#ffe14d">●</b> ${t("mapRipe")} · <b style="color:#ff5a5a">○</b> ${t("mapHungry")} · <b style="color:#3fe06a">○</b> ${t("mapReady")}`));
   } else {
-    $("sheetTitle").textContent = `☰ ${world.name || t("menu")}`;
+    menuParts(parts);
+  }
+  $("sheetBody").replaceChildren(...parts);
+  if (sheet === "map") redrawMap();
+  updateInset();
+}
+// ---- The ☰ menu: four tabs, each one question. How is my island doing? What have I collected? How do I look?
+// And the settings with the help. ----
+/** Help topics that are unfolded (the sheet is drawn anew now and then; they stay as the player left them). */
+const openHelp = new Set<string>();
+/** The feedback box is made once, so half-written words survive the sheet being drawn anew. */
+let feedback: HTMLElement[] | null = null;
+
+function menuParts(parts: HTMLElement[]) {
+  $("sheetTitle").textContent = `☰ ${world.name || t("menu")}`;
+  const tabs = el("div", "mtabs");
+  for (const [id, icon, label] of [
+    ["island", "🏝️", t("tabIsland")], ["collect", "🏅", t("tabCollect")], ["look", "👕", t("tabLook")], ["settings", "⚙️", t("tabSettings")],
+  ] as const) {
+    const b = el("button", menuTab === id ? "on" : "", `${icon}<small>${label}</small>`);
+    b.id = `menu-${id}`;
+    b.onclick = () => { setMenuTab(id); $("sheetBody").scrollTop = 0; renderSheet(); };
+    tabs.append(b);
+  }
+  parts.push(tabs);
+
+  if (menuTab === "island") {
     const lv = levelOf(stats);
     parts.push(el("h4", "", `⭐ ${t("level", lv.level)}`), el("div", "xpBar", `<i style="width:${Math.round(100 * (lv.xp - lv.from) / (lv.to - lv.from))}%"></i><span>${t("xpLine", lv.xp, lv.to)}</span>`));
     if ((stats.dailyStreak ?? 0) >= 2) parts.push(el("p", "", t("streak", stats.dailyStreak)));
-    parts.push(...rankParts());
-    parts.push(...badgeParts());
-    parts.push(...albumParts());
-    parts.push(...lookParts());
     parts.push(el("p", "", t("invite")), el("div", "code", world.code || "…"));
+    parts.push(...rankParts());
+    parts.push(btn(t("goHome"), () => { game?.home(); closeSheet(); toast(t("goneHome")); }, false, "bigBtn"));
+    parts.push(btn(t("leave"), () => { leave(); void showLobby(); }, false, "bigBtn red"));
+  }
+  if (menuTab === "collect") parts.push(...badgeParts(), ...albumParts());
+  if (menuTab === "look") parts.push(...lookParts());
+  if (menuTab === "settings") {
     parts.push(btn(`${isMuted() ? "🔇" : "🔊"} ${t("sound")}: ${isMuted() ? t("off") : t("on")}`, () => { setMuted(!isMuted()); renderSheet(); }, false, "bigBtn"));
     parts.push(btn(`🎵 ${t("music")}: ${musicOn() ? t("on") : t("off")}`, () => { setMusic(!musicOn()); renderSheet(); }, false, "bigBtn"));
     parts.push(btn(`🍃 ${t("calm")}: ${calm() ? t("on") : t("off")}`, () => { setCalm(!calm()); renderSheet(); }, false, "bigBtn"));
@@ -147,21 +177,19 @@ export function renderSheet() {
       }, false, "bigBtn");
       parts.push(b);
     } else if (needsHomeScreen()) parts.push(el("p", "", t("remindIphone")));
-    parts.push(btn(t("goHome"), () => { game?.home(); closeSheet(); toast(t("goneHome")); }, false, "bigBtn"));
-    parts.push(...feedbackParts());
     // help: one fold-out section per topic, instead of a long wall of text
     parts.push(el("h4", "", t("help")));
     for (const part of t("helpText").split("<br><br>")) {
       const m = /^<b>(.*?)<\/b>(.*)$/s.exec(part);
-      const d = el("details", "help", `<summary>${m ? m[1] : "…"}</summary><div>${(m ? m[2] : part).replace(/^\s*(–|<br>)\s*/, "")}</div>`);
+      const title = m ? m[1] : "…";
+      const d = el("details", "help", `<summary>${title}</summary><div>${(m ? m[2] : part).replace(/^\s*(–|<br>)\s*/, "")}</div>`);
+      d.open = openHelp.has(title);
+      d.ontoggle = () => { if (d.open) openHelp.add(title); else openHelp.delete(title); };
       parts.push(d);
     }
-    parts.push(btn(t("leave"), () => { leave(); void showLobby(); }, false, "bigBtn red"));
+    parts.push(...(feedback ??= feedbackParts()));
     parts.push(el("p", "", `${t("version")}: ${built.toLocaleString(lang)}`));
   }
-  $("sheetBody").replaceChildren(...parts);
-  if (sheet === "map") redrawMap();
-  updateInset();
 }
 export function redrawMap() {
   const c = document.getElementById("mapCanvas") as HTMLCanvasElement | null;
@@ -175,7 +203,7 @@ function bagParts(parts: HTMLElement[]) {
   const now = game?.now() ?? Date.now();
   const things = ITEM_IDS.filter((k) => takesRoom(k) && have(k) > 0);
   const pets = game?.myAnimals() ?? [];
-  const gear = [...TOOLS, ...VEHICLES].filter((k) => have(k) > 0);
+  const gear = [...TOOLS, ...VEHICLES, ...DECO_IDS].filter((k) => have(k) > 0);
   const waiting = pets.filter((a) => a.readyAt === null || now >= a.readyAt).length; // hungry or ready
   const tabs = el("div", "mtabs");
   for (const [id, icon, label, badge] of [
@@ -235,6 +263,8 @@ function bagParts(parts: HTMLElement[]) {
 
   if (bagTab === "gear") {
     if (!gear.length) parts.push(toMarket(`🛒 ${t("buyGear")}`));
+    const deco = DECO_IDS.filter((k) => have(k) > 0);
+    for (const k of deco) parts.push(mrow(ITEMS[k].icon, itemName(k), have(k), t("visitShopHint"), []));
     for (const k of gear.filter((x) => TOOLS.includes(x))) parts.push(mrow(ITEMS[k].icon, itemName(k), 0, vehicleInfo(k), []));
     for (const k of gear.filter((x) => VEHICLES.includes(x as VehicleKind))) {
       const v = myVehicle(k as VehicleKind);
@@ -276,6 +306,7 @@ function marketParts(parts: HTMLElement[]) {
   const pdef = proj ? PROJECT_BY_ID[proj.id] : nextProject(built);
   const need = projectMissing(proj ?? (pdef && { id: pdef.id, stage: 0, have: {} }));
   const canBring = (Object.keys(need) as ItemId[]).some((k) => have(k) > 0);
+  const wished = visit ? (Object.keys(visitMissing(visit)) as ItemId[]) : [];
   // the tabs, with a badge where something can be done right now
   const tabs = el("div", "mtabs");
   for (const [id, icon, label, badge] of [
@@ -283,6 +314,7 @@ function marketParts(parts: HTMLElement[]) {
     ["orders", "📜", t("tabOrders"), deliverable ? `✓${deliverable}` : ""],
     ["buy", "🛒", t("tabBuy"), ""],
     ["project", pdef?.icon ?? "🏛️", t("tabProject"), canBring ? "!" : ""],
+    ["visit", "⛵", t("tabVisit"), wished.some((k) => have(k) > 0) ? "!" : ""],
   ] as const) {
     const b = el("button", marketTab === id ? "on" : "", `${icon}<small>${label}</small>${badge ? `<i${id === "orders" ? ' class="go"' : ""}>${badge}</i>` : ""}`);
     b.id = `tab-${id}`;
@@ -369,6 +401,24 @@ function marketParts(parts: HTMLElement[]) {
     parts.push(el("h4", "", t("grpOther")));
     for (const k of ITEM_IDS.filter((x) => ITEMS[x].buy && ITEMS[x].kind === "weapon")) {
       parts.push(mrow(ITEMS[k].icon, itemName(k), have(k), t("rocketInfo"), buyBtns(k, ITEMS[k].buy!)));
+    }
+  }
+
+  // the visiting boat: today's wish (bring things, paid at once) and its rare decorations
+  if (marketTab === "visit" && visit) {
+    const left = visitMissing(visit), done = !Object.keys(left).length;
+    parts.push(el("h4", "", t("visitTitle")), el("p", "", t("visitHint")));
+    for (const [k, n] of Object.entries(visit.need) as [ItemId, number][]) {
+      const got = Math.min(n, visit.have[k] ?? 0), bring = Math.min(n - got, have(k));
+      parts.push(mrow(ITEMS[k].icon, itemName(k), 0, `${got} / ${n}${got < n ? ` · ${t("visitOwned", have(k))}` : ""}`,
+        got < n ? [btn(bring > 0 ? `${t("bringAll", bring)} · ${wishPay(k, bring)} 🪙` : t("bringAll", 0), () => game?.bringWish(k, bring), !here || bring <= 0, "wish")] : [btn("✓", () => {}, true)]));
+    }
+    parts.push(el("p", "projGood", done ? t("visitDone") : t("visitKeepsake", `${ITEMS[visit.keepsake].icon} ${itemName(visit.keepsake)}`)));
+    if (visit.helpers.length) { const p = el("p", ""); p.textContent = t("visitHelpers", visit.helpers.join(", ")); parts.push(p); }
+    parts.push(el("h4", "", t("visitShop")));
+    for (const k of visit.stock) {
+      parts.push(mrow(ITEMS[k].icon, itemName(k), have(k), t("visitShopHint"),
+        [btn(`${DECO_PRICES[k]} 🪙`, () => game?.buyDeco(k), !here || have("coins") < DECO_PRICES[k], "deco")]));
     }
   }
 

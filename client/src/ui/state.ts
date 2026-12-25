@@ -1,5 +1,5 @@
 // The page's state while playing: the game, my things, what is open. One place, so every part sees the same.
-import { BAG_SIZE, type ActionOption, type Inventory, type Order, type Stats } from "@mpgame/shared";
+import { BAG_SIZE, type ActionOption, type Inventory, type Order, type Stats, type VisitView } from "@mpgame/shared";
 import { type Me } from "../api";
 import { type GameHandle, type Room, type Selection } from "../game";
 
@@ -20,7 +20,11 @@ export type Sheet = "bag" | "market" | "menu" | "map";
 /** the market orders of this world */
 export let orders: Order[] = [];
 /** the open tab of the market sheet */
-export let marketTab: "sell" | "orders" | "buy" | "project" = "sell";
+export type MarketTab = "sell" | "orders" | "buy" | "project" | "visit";
+export let marketTab: MarketTab = "sell";
+/** today's visiting boat (null until the world has told) */
+export let visit: VisitView | null = null;
+export function setVisit(v: VisitView | null) { visit = v; }
 export let account: Me | null = null;
 export let armed: ActionOption | null = null;
 export let waiting = 0;
@@ -38,10 +42,14 @@ export function setTileIcons(v: string[]) { tileIcons = v; }
 export function setSelection(v: Selection | null) { selection = v; }
 export function setSheet(v: Sheet | null) { sheet = v; }
 export function setOrders(v: Order[]) { orders = v; }
-export function setMarketTab(v: "sell" | "orders" | "buy" | "project") { marketTab = v; }
+export function setMarketTab(v: MarketTab) { marketTab = v; }
 /** Which tab of my things is open. */
 export let bagTab: "things" | "animals" | "gear" = "things";
 export function setBagTab(v: "things" | "animals" | "gear") { bagTab = v; }
+/** Which tab of the ☰ menu is open. */
+export type MenuTab = "island" | "collect" | "look" | "settings";
+export let menuTab: MenuTab = "island";
+export function setMenuTab(v: MenuTab) { menuTab = v; }
 export function setAccount<T extends Me | null>(v: T): T { account = v; return v; }
 export function setArmed(v: ActionOption | null) { armed = v; }
 export function setWaiting(v: number) { waiting = v; }

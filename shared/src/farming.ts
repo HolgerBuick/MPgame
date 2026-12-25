@@ -56,7 +56,8 @@ export function plantedAt(crop: CropId, now: number, harvestedBefore: boolean) {
 export const FIELD_CROPS: CropId[] = ["wheat", "carrot", "pumpkin"];
 
 export type BuildId = "fence" | "gate" | "floor" | "path" | "scarecrow" | "wall" | "store" | "bridge" | "flak" | "kitchen"
-  | "flowers" | "bench" | "lantern" | "well" | "hedge" | "house" | "house2" | "house3" | "hive";
+  | "flowers" | "bench" | "lantern" | "well" | "hedge" | "house" | "house2" | "house3" | "hive"
+  | "gnome" | "parasol" | "campfire" | "fountain";
 /**
  * Things built directly from materials, on grass or sand unless `on` says otherwise (the first `on` tile is what
  * is left after taking it down). Taking them down gives the materials back.
@@ -84,9 +85,15 @@ export const BUILDS: Record<BuildId, { tile: number; cost: Inventory; on?: numbe
   house3: { tile: TILE.HOUSE3, cost: { stone: 30, iron: 10, gold: 3 }, on: [TILE.HOUSE2] },
   // bees: honey, quicker with flower beds around
   hive: { tile: TILE.HIVE, cost: { wood: 6, iron: 1 } },
+  // rare decoration from the visiting boat: placing uses the thing up, taking it down gives it back
+  gnome: { tile: TILE.GNOME, cost: { gnome: 1 } },
+  parasol: { tile: TILE.PARASOL, cost: { parasol: 1 } },
+  campfire: { tile: TILE.CAMPFIRE, cost: { campfire: 1 } },
+  fountain: { tile: TILE.FOUNTAIN, cost: { fountain: 1 } },
 };
 /** Pure decoration (the "🌸 Decorate" group in the action bar). */
-export const DECO_BUILDS = new Set<string>(["build:flowers", "build:bench", "build:lantern", "build:well", "build:hedge"]);
+export const DECO_BUILDS = new Set<string>(["build:flowers", "build:bench", "build:lantern", "build:well", "build:hedge",
+  "build:gnome", "build:parasol", "build:campfire", "build:fountain"]);
 const BUILD_BY_TILE = new Map(Object.values(BUILDS).map((b) => [b.tile, b]));
 /** Tiles players build (they remember who built them). */
 export const isBuilt = (tile: number) => BUILD_BY_TILE.has(tile);

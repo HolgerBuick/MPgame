@@ -2,12 +2,12 @@
 // more), and the collection album in the menu. What counts and pays is decided by the server; this only shows it.
 import {
   ALBUM, BADGES, ITEMS, SEASON_CROP, SEASON_ICON, TASKS, TASKS_BONUS, TASKS_PER_DAY, TIER_ICONS, WEEK_STATS, badgeCount, badgeKey,
-  dayNumber, eventAt, pageKey, seasonEnds, seenKey, taskKeys, type RankRow, type Stats,
+  dayNumber, eventAt, pageKey, seasonEnds, seenKey, taskKeys, type ItemId, type RankRow, type Stats,
 } from "@mpgame/shared";
 import { badgeName, badgeWhat, eventText, itemName, pageName, seasonName, statText, t } from "../i18n";
 import { currentSeason } from "../daytime";
 import { $, el, show, toast } from "./dom";
-import { account, game, stats } from "./state";
+import { account, game, stats, visit } from "./state";
 import { list } from "./format";
 
 /** A picture for each counter, for the short line. */
@@ -33,7 +33,13 @@ export function renderToday() {
   const allDone = tasks.length > 0 && tasks.every((x) => x.done);
   const short = allDone ? `📅 ✓✓✓` : `📅 ${tasks.map((x) => `${STAT_ICON[x.def.stat] ?? "•"} ${x.done ? "✓" : `${x.n}/${x.def.n}`}`).join(" · ")}`;
   const left = ev ? Math.max(1, Math.ceil((ev.until - now) / 60_000)) : 0;
-  $("todayLine").textContent = [tasks.length ? short : "", ev ? `${eventText(ev.kind)[0]} · ${t("eventLeft", t("minutes", left))}` : "", SEASON_ICON[season]].filter(Boolean).join("  ");
+  // the visiting boat: how far today's wish is (✓ when whole)
+  const wish = visit ? (Object.keys(visit.need) as ItemId[]) : [];
+  const whole = wish.filter((k) => (visit!.have[k] ?? 0) >= visit!.need[k]!).length;
+  const boat = wish.length ? `⛵ ${whole === wish.length ? "✓" : `${whole}/${wish.length}`}` : "";
+  // two short lines: what I have to do today, and what is going on on the island
+  const island = [boat, ev ? `${eventText(ev.kind)[0]} · ${t("eventLeft", t("minutes", left))}` : "", SEASON_ICON[season]];
+  $("todayLine").textContent = [tasks.length ? short : "", island.filter(Boolean).join("  |  ")].filter(Boolean).join("\n");
   const more = $("todayMore");
   more.replaceChildren();
   if (tasks.length) {
@@ -43,6 +49,7 @@ export function renderToday() {
     }
     more.append(el("div", "hint", allDone ? t("tasksNone") : t("tasksAllHint", list(TASKS_BONUS))));
   }
+  if (wish.length) more.append(el("div", "ev", t("visitLine", wish.map((k) => `${ITEMS[k].icon} ${Math.min(visit!.have[k] ?? 0, visit!.need[k]!)}/${visit!.need[k]}`).join(" · "))));
   if (ev) more.append(el("div", "ev", `<b>${eventText(ev.kind)[0]}</b>: ${eventText(ev.kind)[1]} (${t("eventLeft", t("minutes", left))})`));
   // the season: how long it still lasts, and what season seeds grow into now
   const days = Math.ceil((seasonEnds(now) - now) / 86_400_000), crop = SEASON_CROP[season];
