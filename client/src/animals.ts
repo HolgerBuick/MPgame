@@ -21,7 +21,7 @@ export function animalTexture(scene: Phaser.Scene, kind: AnimalKind): string {
   return key;
 }
 
-function ellipse(g: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, color: string) {
+export function ellipse(g: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, color: string) {
   g.fillStyle = color;
   g.beginPath();
   g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
@@ -31,7 +31,7 @@ function rect(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: n
   g.fillStyle = color;
   g.fillRect(x, y, w, h);
 }
-function outline(g: CanvasRenderingContext2D) {
+export function outline(g: CanvasRenderingContext2D) {
   g.lineWidth = 1.5;
   g.strokeStyle = "#0005";
   g.stroke();

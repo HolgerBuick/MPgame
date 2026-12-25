@@ -23,6 +23,7 @@ export interface PlayerState {
   landing?: boolean; // the plane is coming down (LAND_MS), then the pilot gets out
   level?: number; // experience level
   look?: number; // chosen shirt and hat colour (lookCode; missing: from the id)
+  pet?: number; // the companion along (petCode)
 }
 
 export interface WorldInfo {
@@ -81,6 +82,8 @@ export type ClientMsg =
   | { t: "bringWish"; item: ItemId; n: number }
   /** buy one of the visiting boat's decorations (standing at the market) */
   | { t: "buyDeco"; item: DecoId }
+  /** take a companion along (petCode; buys it the first time) or send it home (0) */
+  | { t: "pet"; v: number }
   /** choose my shirt and hat colour (lookCode; 0: as picked from my id) */
   | { t: "look"; v: number }
   /** reel in: something tugs at my line (see "bite") */

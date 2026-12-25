@@ -2,7 +2,7 @@
 import {
   CRAFTS, CROPS, SEASON_CROP, TILE, seasonAt, ITEMS, ITEM_IDS, PLANE_CARGO, TRAILER_SIZE, BAG_SIZE, WORLD_H, WORLD_W, canAfford, loadOf, takesRoom,
   VEHICLES, STORE_SIZE, ANIMALS, ANIMAL_KINDS, levelOf, sellPrice, wantedItems, type Inventory, type ItemId,
-  PROJECT_BY_ID, nextProject, orderPay, projectMissing, projectShare, SHIRT_COUNT, lookCode, TOOLS, DECO_IDS, DECO_PRICES, visitMissing, wishPay,
+  PROJECT_BY_ID, nextProject, orderPay, projectMissing, projectShare, SHIRT_COUNT, lookCode, TOOLS, DECO_IDS, DECO_PRICES, visitMissing, wishPay, PET_IDS, PET_ICONS, PET_PRICES, petCode,
   type VehicleKind,
 } from "@mpgame/shared";
 import { albumParts, badgeParts, rankParts } from "./today";
@@ -161,7 +161,7 @@ function menuParts(parts: HTMLElement[]) {
     parts.push(btn(t("leave"), () => { leave(); void showLobby(); }, false, "bigBtn red"));
   }
   if (menuTab === "collect") parts.push(...badgeParts(), ...albumParts());
-  if (menuTab === "look") parts.push(...lookParts());
+  if (menuTab === "look") parts.push(...lookParts(), ...petParts());
   if (menuTab === "settings") {
     parts.push(btn(`${isMuted() ? "🔇" : "🔊"} ${t("sound")}: ${isMuted() ? t("off") : t("on")}`, () => { setMuted(!isMuted()); renderSheet(); }, false, "bigBtn"));
     parts.push(btn(`🎵 ${t("music")}: ${musicOn() ? t("on") : t("off")}`, () => { setMusic(!musicOn()); renderSheet(); }, false, "bigBtn"));
@@ -494,5 +494,19 @@ function lookParts(): HTMLElement[] {
     el("h4", "", t("lookTitle")),
     row(t("lookShirt"), SHIRTS.map(hex), shirt, (k) => game?.setLook(lookCode(k, hat))),
     row(t("lookHat"), HATS.map(([c]) => c), hat, (k) => game?.setLook(lookCode(shirt, k))),
+  ];
+}
+
+/** Companions: buy one once, then take it along or send it home. */
+function petParts(): HTMLElement[] {
+  return [
+    el("h4", "", t("petTitle")),
+    el("p", "", t("petHint")),
+    ...PET_IDS.map((id) => {
+      const code = petCode(id), owned = !!stats[`pet:${id}`], along = stats.pet === code;
+      const label = along ? t("petHome") : owned ? t("petTake") : `${PET_PRICES[id]} 🪙`;
+      return mrow(PET_ICONS[id], t(`pet_${id}`), 0, along ? t("petAlong") : owned ? t("petWaits") : "",
+        [btn(label, () => game?.setPet(along ? 0 : code), !owned && have("coins") < PET_PRICES[id], "pet")]);
+    }),
   ];
 }

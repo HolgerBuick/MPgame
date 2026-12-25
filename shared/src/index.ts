@@ -15,3 +15,4 @@ export * from "./badges.ts";
 export * from "./beach.ts";
 export * from "./protocol.ts";
 export * from "./visitor.ts";
+export * from "./pets.ts";

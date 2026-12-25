@@ -60,6 +60,9 @@ export function unremove(w: World, c: Conn) {
     if (x.crop) w.setCrop(x.i, x.crop);
     back++;
   }
+  // put back, not rebuilt: the next new building counts again
+  const st = w.stats(c.user.id);
+  if (st.unbuilt) st.unbuilt = Math.max(0, st.unbuilt - back);
   if (short && !back) w.fail(c, "cantAfford");
   w.sendInv(c);
 }

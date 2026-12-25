@@ -1,5 +1,5 @@
 // German or English: the player's own choice (☰ menu or the login screen), else the browser's language.
-import { HARBOR_ORDER_BONUS, ITEMS, LIGHTHOUSE_NIGHT_FISH, MILL_WHEAT_SAVE, PROJECT_BY_ID } from "@mpgame/shared";
+import { HARBOR_ORDER_BONUS, ITEMS, PET_ICONS, type PetId, LIGHTHOUSE_NIGHT_FISH, MILL_WHEAT_SAVE, PROJECT_BY_ID } from "@mpgame/shared";
 import type { AnimalKind, BadgeId, CropId, EventKind, ItemId, NewsKind, ProjectId, Season } from "@mpgame/shared";
 
 const chosen = (() => { try { return globalThis.localStorage?.getItem("lang"); } catch { return null; } })(); // (none in tests)
@@ -24,7 +24,8 @@ const en = {
   tabVisit: "Boat", visitName: "⛵ Visiting boat", visitTitle: "⛵ Today's wish", visitHint: "Everybody can bring something – each piece is paid twice the market price. A new wish comes every day.",
   visitKeepsake: "All three together: everybody who helped also gets {0}.", visitDone: "🎉 Wish fulfilled! Come back tomorrow for a new one.",
   visitHelpers: "Helping today: {0}", visitShop: "Rare things aboard today", visitShopHint: "Then tap grass → „🌸 Decorate“ to place it.",
-  visitGot: "A thank-you from the boat!", visitLine: "⛵ Boat: {0}", visitOwned: "you have {0}", tabIsland: "Island", tabCollect: "Collection", tabLook: "Look", tabSettings: "Settings", tooManyWorlds: "You already have 10 worlds of your own.", samePassword: "The new password must be different.",
+  visitGot: "A thank-you from the boat!", petTitle: "🐾 Companion", petHint: "Trots after you and everybody sees it. Buy once, keep forever.", petTake: "Take along", petHome: "Send home", petAlong: "with you", petWaits: "waits at home",
+  pet_dog: "Dog", pet_cat: "Cat", pet_duck: "Duckling", pet_bunny: "Bunny", visitLine: "⛵ Boat: {0}", visitOwned: "you have {0}", tabIsland: "Island", tabCollect: "Collection", tabLook: "Look", tabSettings: "Settings", tooManyWorlds: "You already have 10 worlds of your own.", samePassword: "The new password must be different.",
   tooMany: "Too many wrong tries. Please wait 10 minutes.", tooManyNew: "Too many new accounts from here – please try again in an hour.", notYourself: "You can't do that to your own account.",
   fillIn: "Please enter name and password.",
   enter: "Enter", del: "Delete", deleteAll: "Delete all worlds", confirmDelWorld: "Delete world „{0}“ for good?",
@@ -178,7 +179,8 @@ const de: Dict = {
   tabVisit: "Boot", visitName: "⛵ Besuchsboot", visitTitle: "⛵ Wunsch von heute", visitHint: "Alle können etwas bringen – jedes Stück wird doppelt so gut bezahlt wie am Markt. Jeden Tag gibt es einen neuen Wunsch.",
   visitKeepsake: "Alles zusammen: Wer geholfen hat, bekommt außerdem {0}.", visitDone: "🎉 Wunsch erfüllt! Morgen gibt es einen neuen.",
   visitHelpers: "Heute geholfen: {0}", visitShop: "Seltenes an Bord", visitShopHint: "Dann auf Gras tippen → „🌸 Dekorieren“, um es aufzustellen.",
-  visitGot: "Ein Dankeschön vom Boot!", visitLine: "⛵ Boot: {0}", visitOwned: "du hast {0}", tabIsland: "Insel", tabCollect: "Sammlung", tabLook: "Figur", tabSettings: "Mehr", samePassword: "Das neue Passwort muss anders sein.",
+  visitGot: "Ein Dankeschön vom Boot!", petTitle: "🐾 Begleiter", petHint: "Läuft dir hinterher und alle sehen es. Einmal kaufen, für immer behalten.", petTake: "Mitnehmen", petHome: "Heimschicken", petAlong: "bei dir", petWaits: "wartet daheim",
+  pet_dog: "Hund", pet_cat: "Katze", pet_duck: "Entchen", pet_bunny: "Häschen", visitLine: "⛵ Boot: {0}", visitOwned: "du hast {0}", tabIsland: "Insel", tabCollect: "Sammlung", tabLook: "Figur", tabSettings: "Mehr", samePassword: "Das neue Passwort muss anders sein.",
   tooMany: "Zu viele falsche Versuche. Bitte 10 Minuten warten.", tooManyNew: "Zu viele neue Konten von hier aus – bitte in einer Stunde nochmal.", notYourself: "Das geht nicht mit deinem eigenen Konto.",
   fillIn: "Bitte Name und Passwort eingeben.",
   enter: "Betreten", del: "Löschen", deleteAll: "Alle Welten löschen", confirmDelWorld: "Welt „{0}“ endgültig löschen?",
@@ -557,7 +559,7 @@ const NEWS_TEXT: Record<"de" | "en", Record<NewsKind, string>> = {
     lucky: "🥇 {0} found gold by luck", page: "📖 {0} filled the album page „{1}“", tasks: "🏆 {0} did all of today's tasks",
     gift: "🎁 {0} gave a present", project: "{2}: stage {1} is done – everybody gets a reward!",
     projectDone: "{2} is finished – thanks, everybody!", badge: "🥇 {0} earned the gold badge „{1}“",
-    treasure: "🧭 {0} dug up a treasure chest!", deco: "{1} {0} got something rare from the boat",
+    treasure: "🧭 {0} dug up a treasure chest!", deco: "{1} {0} got something rare from the boat", pet: "{1} {0} has a new companion",
     visit: "⛵ Today's wish is fulfilled – everybody who helped gets a present!",
   },
   de: {
@@ -565,12 +567,12 @@ const NEWS_TEXT: Record<"de" | "en", Record<NewsKind, string>> = {
     lucky: "🥇 {0} hat Gold gefunden", page: "📖 {0} hat die Albumseite „{1}“ voll", tasks: "🏆 {0} hat alle Tagesaufgaben geschafft",
     gift: "🎁 {0} hat etwas verschenkt", project: "{2}: Stufe {1} ist fertig – alle bekommen eine Belohnung!",
     projectDone: "{2} ist fertig – danke an alle!", badge: "🥇 {0} hat das goldene Abzeichen „{1}“",
-    treasure: "🧭 {0} hat eine Schatztruhe ausgegraben!", deco: "{1} {0} hat etwas Seltenes vom Boot",
+    treasure: "🧭 {0} hat eine Schatztruhe ausgegraben!", deco: "{1} {0} hat etwas Seltenes vom Boot", pet: "{1} {0} hat jetzt einen Begleiter",
     visit: "⛵ Der Wunsch von heute ist erfüllt – alle Helfenden bekommen ein Geschenk!",
   },
 };
 export function newsText(k: NewsKind, name: string, v?: string | number, p: ProjectId = "lighthouse"): string {
-  const what = k === "page" ? pageName(String(v)) : k === "badge" ? badgeName(String(v)) : k === "vehicle" ? (ITEM_ICONS[String(v)] ?? "🚜") : k === "deco" ? ITEMS[v as ItemId]?.icon ?? "⛵"
+  const what = k === "page" ? pageName(String(v)) : k === "badge" ? badgeName(String(v)) : k === "vehicle" ? (ITEM_ICONS[String(v)] ?? "🚜") : k === "deco" ? ITEMS[v as ItemId]?.icon ?? "⛵" : k === "pet" ? PET_ICONS[v as PetId] ?? "🐾"
     : k === "rareFish" ? (v === "nightFish" ? "🐡" : "🐠") : String(v ?? "");
   return NEWS_TEXT[lang][k].replace("{0}", name).replace("{1}", what).replace("{2}", `${PROJECT_BY_ID[p]?.icon ?? ""} ${projectName(p)}`);
 }

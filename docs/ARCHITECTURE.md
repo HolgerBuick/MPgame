@@ -25,6 +25,7 @@ deploy/  scripts for the live server (auto-update)
 | `progress.ts` | weather (`isRaining`), experience (`XP`, `levelOf`), rewards (`GOALS`, `DAILY_GIFTS`, `rollLucky`, `levelReward`) |
 | `market.ts` | fishing (`FISHING`, `rollCatch`), market orders (`makeOrder`), `EMOTES` |
 | `together.ts` | gifts (`GIFT_REACH`, `giftable`), the world project (`PROJECT_STAGES`, `projectMissing`), ticker kinds |
+| `pets.ts` | companions: ids, prices, what is saved (pictures in `client/src/pets.ts`) |
 | `visitor.ts` | the visiting boat: wish and wares of a day (pure functions), prices of the rare decorations |
 | `daily.ts` | what changes with the date: daily tasks, wanted goods (`sellPrice`), events (`eventAt`), the album, endless goals |
 | `badges.ts` | badges (`BADGES`, `badgeTier`, `TIER_REWARD`) and this week's counters for the leaderboard (`countWeek`, `weekValue`, `RankRow`) |
@@ -55,6 +56,7 @@ function of the clock (`isRaining`, `eventAt`, `dayTime`, `seasonAt`).
 | `features/vehicles.ts` | tractor, trailer, plane: parking, getting in/out, driving, ramming, healing |
 | `features/combat.ts` | rockets and anti-aircraft guns |
 | `features/together.ts` | gifts, `contribute` to the world projects (lighthouse → windmill → harbor: site, stages, rewards, `built`), `news` for the ticker, weekly `ranks` |
+| `features/pets.ts` | companions: buying, taking along, sending home |
 | `features/visitor.ts` | the visiting boat: today's wish, the keepsake for all helpers, rare decorations for sale |
 | `features/beach.ts` | things washing up on the beach (`washUp`), picking them up, the treasure map and digging the chest |
 | `features/daily.ts` | daily tasks (picked on a new day, counted in `World.add`), the album (in `World.give`) |

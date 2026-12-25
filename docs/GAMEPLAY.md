@@ -183,6 +183,9 @@ Everything is done by tapping, there is no tool to pick:
   and paid at once at twice the market price; when it is whole, everybody who helped gets a keepsake decoration. Two
   rare decorations (garden gnome, parasol, campfire that glows at night, fountain) are for sale for coins. They take no
   bag room, are placed under "Decorate" and come back when removed.
+- **Companions 🐾** (`shared/src/pets.ts`): dog, cat, duckling or bunny, bought once in ☰ → figure; it trots after the
+  figure and everybody sees it. Purely for joy (no effect on the economy).
+- Building again what was just taken down gives no experience (`unbuilt`/`rebuilt` counters); goals still count it.
 - **☰ menu:** four tabs — island (level, code, weekly ranks), collection (badges, album), figure, more (settings).
 - **Bees 🐝** (`TILE.HIVE`, `BUILDS.hive`: 6 wood + 1 iron): a beehive carries a `honey` crop (`CROPS.honey`,
   `hive: true`) that is never sown or watered. Collecting it (the usual `harvest`, so „✨ Ready“, the tractor and prize

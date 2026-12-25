@@ -352,7 +352,10 @@ Jede Runde ist ein Prompt groß und für sich spielbar. Am meisten Wirkung für 
     Springbrunnen) als neue Münzsenke; ☰-Menü in vier Reiter (Insel · Sammlung · Figur · Mehr); „Heute“-Zeile in zwei
     lesbaren Zeilen; Fehlerkorrekturen aus einem Code-Review (Verbindungsabbrüche, Fahrzeugverkauf, Bienenstöcke
     anderer beim Alles-Ernten) (5, 7, 11, 16).
-22. **Laufend:** Feinschliff (16). Offen: Bauen und wieder Abreißen lässt sich für XP wiederholen.
+22. ✅ **Runde 22 – Begleiter:** Hund, Katze, Entchen oder Häschen, einmal gekauft (Münzsenke mit Freude), läuft
+    hinterher und ist für alle sichtbar; Bauen–Abreißen–Bauen bringt keine Erfahrung mehr (9, 11, 16).
+23. **Laufend:** Feinschliff (16). Offen: Eingaben während „verbinde neu …“ gehen verloren; etwas, wofür man einander
+    braucht (z. B. Tausch); Saison-Saatgut und Inselerweiterung als Münzsenken.
 
 ### Ehrliche Einschätzung (Runde 19): Macht das Spiel Spaß?
 

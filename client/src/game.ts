@@ -1,9 +1,10 @@
 import Phaser from "phaser";
 import {
-  CROPS, ITEMS, flowersNear, HIVE_FLOWER_SAVE, RAM_HP, REACH, TAP_ACTIONS, hasTool, isRaining, lookCode, HOME, TILE, TILES, WORLD_H, WORLD_W, actionsAt, canAfford, isSolid, steer, LAND_MS, TICK_RATE,
+  CROPS, ITEMS, flowersNear, HIVE_FLOWER_SAVE, RAM_HP, REACH, TAP_ACTIONS, hasTool, isRaining, lookCode, petOf, HOME, TILE, TILES, WORLD_H, WORLD_W, actionsAt, canAfford, isSolid, steer, LAND_MS, TICK_RATE,
   type ActionOption, type Notice, type Order, type Animal, type AnimalKind, type RecipeId, ANIMALS, type ParkedVehicle, type ClientMsg, type Crop, type Inventory, type ItemId, type PlayerState, type ServerMsg, type Stats, type Project, type Landmark, PROJECT_BY_ID, type RoomParts,
   type VisitView, type DecoId,
 } from "@mpgame/shared";
+import { petTexture } from "./pets";
 import { Ambient, darkness, dayTime } from "./ambient";
 import { currentSeason } from "./daytime";
 import { animalTexture } from "./animals";
@@ -104,6 +105,8 @@ export interface GameHandle {
   ranks(): void;
   /** Back to the start of the island (stuck somewhere). */
   home(): void;
+  /** Take a companion along (petCode; buys it the first time) or send it home (0). */
+  setPet(v: number): void;
   /** Choose my shirt and hat colour (lookCode; 0: as before). */
   setLook(v: number): void;
   /** Give n of an item to another player standing close by. */
@@ -299,7 +302,8 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   /** Zoomed out as far as the whole map fits on the screen. */
   const minZoom = () => Math.min(0.5, window.innerWidth / MAP_W, window.innerHeight / MAP_H);
   let zoom = Math.min(MAX_ZOOM, Math.max(minZoom(), Number(localStorage.getItem("zoom")) || 1));
-  const players = new Map<string, {
+  const players = new Map<string, PlayerEntry>();
+  interface PlayerEntry {
     target: PlayerState; sprite: Phaser.GameObjects.Sprite; label: Phaser.GameObjects.Text; ride: Phaser.GameObjects.Image;
     /** the last positions from the server (drawn INTERP_MS in the past); what is drawn now (tiles) and how fast */
     buf: Snap[]; view: PlayerState; dx: number; dy: number; vx: number; vy: number;
@@ -316,9 +320,11 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     alt: number; heading: number;
     /** the walking frame last shown (a new step makes a little dust) */
     step?: number;
+    /** the companion trotting behind, and how long it has been running / sitting */
+    pet?: Phaser.GameObjects.Sprite; petRun?: number;
     /** an emote over its head, until when */
     bubble?: Phaser.GameObjects.Container; bubbleUntil?: number;
-  }>();
+  }
   let layer: Phaser.Tilemaps.TilemapLayer | null = null;
   let objLayer: Phaser.Tilemaps.TilemapLayer | null = null;
   let scene: MainScene | null = null;
@@ -667,7 +673,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
           e.target = p;
         }
         for (const [id, e] of players) {
-          if (!seen.has(id)) { e.sprite.destroy(); e.label.destroy(); e.bubble?.destroy(); e.ride.destroy(); e.plane.destroy(); e.shadow.destroy(); e.trail.destroy(); players.delete(id); }
+          if (!seen.has(id)) { e.sprite.destroy(); e.label.destroy(); e.bubble?.destroy(); e.ride.destroy(); e.plane.destroy(); e.shadow.destroy(); e.trail.destroy(); e.pet?.destroy(); players.delete(id); }
         }
         const meNow = players.get(you)?.target;
         // my prediction: the server walks me by itself now (a route, landing), or nudge it toward the server's answer
@@ -1408,11 +1414,35 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         e.shadow.setVisible(inAir).setPosition(e.sprite.x, e.sprite.y + 4).setScale(1 - 0.35 * h).setAlpha(0.6 + 0.4 * (1 - h));
         e.sprite.setVisible(!inAir);
         if (inAir) e.label.setY(e.sprite.y - T * (0.9 + 0.9 * h));
+        this.drawPet(e, dt, inAir);
         if (e.bubble) {
           if (now > (e.bubbleUntil ?? 0)) { const b = e.bubble; e.bubble = undefined; this.tweens.add({ targets: b, alpha: 0, scale: 0.5, duration: 200, onComplete: () => b.destroy() }); }
           else e.bubble.setPosition(e.label.x, e.label.y - T * 0.75);
         }
       }
+    }
+
+    /**
+     * The companion: stays a step behind its person (only drawn here, the server just says which one is along).
+     * It runs when left behind, sits when they stand, and waits out a flight.
+     */
+    drawPet(e: PlayerEntry, dt: number, inAir: boolean) {
+      const id = petOf(e.view.pet);
+      if (!id || inAir) { e.pet?.destroy(); e.pet = undefined; return; }
+      const tx = e.sprite.x, ty = e.sprite.y;
+      if (e.pet && e.pet.texture.key !== `pet-${id}`) { e.pet.destroy(); e.pet = undefined; }
+      e.pet ??= this.add.sprite(tx + T * 0.8, ty, petTexture(this, id), "0").setOrigin(0.5, 0.9).setScale(0.75);
+      const dx = tx - e.pet.x, dy = ty - e.pet.y, d = Math.hypot(dx, dy), gap = T * 0.9;
+      let moved = 0;
+      if (d > T * 8) e.pet.setPosition(tx + T * 0.8, ty); // a jump (back to the start): it comes along
+      else if (d > gap) {
+        moved = (d - gap) * Math.min(1, dt * 7);
+        e.pet.x += (dx / d) * moved; e.pet.y += (dy / d) * moved;
+      }
+      e.petRun = moved > 0.3 ? (e.petRun ?? 0) + dt : 0;
+      if (Math.abs(dx) > 2) e.pet.setFlipX(dx > 0);
+      // behind or in front of its person, whichever stands further down
+      e.pet.setFrame(e.petRun && Math.floor(e.petRun * 9) % 2 ? "1" : "0").setDepth(e.pet.y < ty ? 1.97 : 2.02);
     }
 
     /** Is the player steering by hand right now (stick, finger or keys)? */
@@ -1950,6 +1980,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     emote(e) { send({ t: "emote", e }); },
     gift(to, item, n) { send({ t: "gift", to, item, n }); },
     setLook(v) { send({ t: "look", v }); },
+    setPet(v) { send({ t: "pet", v }); },
     home() { send({ t: "home" }); setFollow(true); },
     contribute(item, n) { send({ t: "contribute", item, n }); },
     bringWish(item, n) { send({ t: "bringWish", item, n }); },

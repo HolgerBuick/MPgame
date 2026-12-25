@@ -20,6 +20,7 @@ import { flak, shoot } from "./features/combat.js";
 import { albumSeen, ensureTasks, taskProgress } from "./features/daily.js";
 import { contribute, gift, news, ranks, sendProject } from "./features/together.js";
 import { bringWish, buyDeco, sendVisit, visitDay } from "./features/visitor.js";
+import { choosePet } from "./features/pets.js";
 
 /** For automated tests only: PRIZE_ODDS=1 makes every harvest a prize crop. */
 const PRIZE_ODDS = Number(process.env.PRIZE_ODDS) || PRIZE_CHANCE;
@@ -236,6 +237,8 @@ export class World {
       this.home(c);
     } else if (msg.t === "reel") {
       reel(this, c);
+    } else if (msg.t === "pet") {
+      choosePet(this, c, msg.v);
     } else if (msg.t === "look") {
       const v = Number(msg.v);
       if (!isLook(v)) return;
@@ -459,6 +462,12 @@ export class World {
       }
     }
     this.add(c, opt.id);
+    // taking down and building again must not be a way to gain experience (goals still count the building)
+    if (opt.id === "remove" && isBuilt(this.data.tiles[i])) this.add(c, "unbuilt");
+    else if (opt.id.startsWith("build:") && (this.stats(c.user.id).unbuilt ?? 0) > 0) {
+      this.stats(c.user.id).unbuilt--;
+      this.add(c, "rebuilt");
+    }
     lucky(this, c, opt.id);
     if (opt.tile !== undefined) this.setTile(i, opt.tile, isBuilt(opt.tile) ? c.user.id : null);
     if (opt.water) this.setCrop(i, watered(this.data.crops[i] as Crop));
@@ -645,6 +654,7 @@ export class World {
       id: c.user.id, name: c.user.name, x: round(c.x), y: round(c.y), ...(c.driving ? { tractor: true } : {}), ...(c.driving && c.hitched ? { trailer: true } : {}), ...(c.flying ? { flying: true } : {}), ...(c.landing !== undefined ? { landing: true } : {}),
       ...(c.level && c.level > 1 ? { level: c.level } : {}),
       ...(this.data.stats[c.user.id]?.look ? { look: this.data.stats[c.user.id].look } : {}),
+      ...(this.data.stats[c.user.id]?.pet ? { pet: this.data.stats[c.user.id].pet } : {}),
     }));
     for (const c of this.conns.values()) {
       const near = all.filter((p) => Math.hypot(p.x - c.x, p.y - c.y) <= INTEREST_RADIUS);
