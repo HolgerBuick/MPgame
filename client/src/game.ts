@@ -335,7 +335,15 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
 
   (window as unknown as { __animals: unknown }).__animals = () => [...animals.values()].map((e) => ({ id: e.a.id, kind: e.a.kind, x: e.sprite.x / T, y: e.sprite.y / T })); // test hook
   const this_pet = (e: { a: Animal; sprite: Phaser.GameObjects.Sprite }) => scene?.pet(e);
-  const send = (m: ClientMsg) => ws?.readyState === WebSocket.OPEN && ws.send(JSON.stringify(m));
+  // what was tapped while the connection was gone (a server update takes some seconds) is sent once it is back:
+  // only deliberate requests, never steering, and nothing older than a few moments
+  const KEEP = new Set<ClientMsg["t"]>(["goto", "sell", "buy", "gift", "contribute", "bringWish", "buyDeco", "pet", "look"]);
+  const HELD_MS = 15_000;
+  let held: { at: number; m: ClientMsg }[] = [];
+  const send = (m: ClientMsg) => {
+    if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m));
+    else if (KEEP.has(m.t) && !closed) held = [...held.slice(-19), { at: Date.now(), m }];
+  };
   const serverNow = () => Date.now() + timeOffset;
 
   class MainScene extends Phaser.Scene {
@@ -492,6 +500,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         routeTarget = null;
         cb.onQueue(0);
         if (armed) send({ t: "implement", action: armed });
+        for (const h of held.splice(0)) if (Date.now() - h.at < HELD_MS) send(h.m);
         you = m.you;
         tiles = m.world.tiles;
         lanterns = new Set(tiles.flatMap((v, i) => (glows(v) ? [i] : [])));

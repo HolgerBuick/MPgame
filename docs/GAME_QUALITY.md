@@ -270,8 +270,8 @@ sichert regelmäßig.
       *Erledigt:* `ambient.ts` misst die Bildzeit und zeichnet bei Ruckeln weniger Glitzer, Schmetterlinge und Tropfen.
 - [x] Verbindungsabbruch sichtbar und freundlich behandeln („Verbinde neu …“), ohne dass Eingaben verloren gehen.
       *Erledigt:* Bricht die Verbindung ab (z. B. Server-Neustart beim Update), zeigt das Spiel „📡 verbinde neu …“
-      und macht bis zu 90 s lang weiter, ohne Umweg über die Lobby (`connect` in `game.ts`). Eingaben in der Lücke
-      gehen noch verloren.
+      und macht bis zu 90 s lang weiter, ohne Umweg über die Lobby (`connect` in `game.ts`). Was in der Lücke
+      angetippt wird, wird danach nachgeholt (`held` in `game.ts`).
 
 ## 16. Feinschliff und Fehlerfreiheit
 
@@ -354,7 +354,7 @@ Jede Runde ist ein Prompt groß und für sich spielbar. Am meisten Wirkung für 
     anderer beim Alles-Ernten) (5, 7, 11, 16).
 22. ✅ **Runde 22 – Begleiter:** Hund, Katze, Entchen oder Häschen, einmal gekauft (Münzsenke mit Freude), läuft
     hinterher und ist für alle sichtbar; Bauen–Abreißen–Bauen bringt keine Erfahrung mehr (9, 11, 16).
-23. **Laufend:** Feinschliff (16). Offen: Eingaben während „verbinde neu …“ gehen verloren; etwas, wofür man einander
+23. **Laufend:** Feinschliff (16). Offen: etwas, wofür man einander
     braucht (z. B. Tausch); Saison-Saatgut und Inselerweiterung als Münzsenken.
 
 ### Ehrliche Einschätzung (Runde 19): Macht das Spiel Spaß?
