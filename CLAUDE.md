@@ -21,10 +21,9 @@ npm run dev:server & npm run dev:client   # local play: http://localhost:5173
 ## Deployment — pushing means going live
 
 The live server follows the branch `main` (`deploy/update.sh`, every 5 minutes) and rebuilds when it changed. Work
-happens on `claude/ecstatic-faraday-38yog8`; push the same commits to both (`git push origin HEAD` and
-`git push origin HEAD:main`, the owner agreed to this), so the two branches stay identical. Everything pushed to
-`main` is live within minutes: run `npm run check` (and the e2e tests for gameplay changes) before pushing. The owner
-can update at once on the server with `cd /opt/MPgame && sudo deploy/update.sh`.
+directly on `main` and push there (the owner's wish: no other branches). Everything pushed to `main` is live within
+minutes: run `npm run check` (and the e2e tests for gameplay changes) before pushing. The owner can update at once on
+the server with `cd /opt/MPgame && sudo deploy/update.sh`.
 
 ## Rules
 
