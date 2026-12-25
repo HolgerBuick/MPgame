@@ -232,6 +232,8 @@ Everything is done by tapping, there is no tool to pick:
 - **Map 🗺 and emotes:** the "Karte" button shows the whole world (`client/src/minimap.ts`) with players, markets,
   my storehouses and vehicles; tap to walk or fly there. 😊 (top right) shows a speech bubble over the figure for
   everyone (`EMOTES`, rate-limited by the server).
+- **Look of things:** trees, rocks, open water and grass come in variants picked by the tile position; fields, paths
+  and shores have soft edges; the meadows have light and dark patches (`Ambient.meadow`).
 - **Landscape:** `client/src/tiles.ts` draws a texture atlas in code: grass variants with flowers, sand with a grassy
   fringe, water with shallow edges and foam where it meets land, fences and walls that join their neighbours, and
   objects with shadows on a second layer. The frame for each tile depends on its neighbours (`groundFrame`,

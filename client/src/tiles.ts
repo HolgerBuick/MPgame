@@ -12,21 +12,24 @@ import { TILE, TILES, WORLD_H, WORLD_W, type Season } from "@mpgame/shared";
 
 type G = Phaser.GameObjects.Graphics;
 const COLS = 16;
+/** Room around each picture while drawing: a shadow reaching past its tile must not end up in the next picture. */
+const PAD = 8;
 
 // ---- frame numbers ----
 const N_TYPES = TILES.length;
 let next = N_TYPES;
 const take = (n: number) => { const f = next; next += n; return f; };
 const F = {
-  grass: take(4), // variants: plain, tufts, more tufts, flowers
+  grass: take(6), // variants: plain, tufts, more tufts, flowers, clover, pebbles
   sand: take(16), // by which sides have grass next to them (N=1, E=2, S=4, W=8)
   water: take(16), // by which sides have land next to them
-  soil: take(1),
+  soil: take(16), // by which sides are not field (grass grows over the edge there)
   floor: take(1),
-  path: take(1),
+  path: take(16), // by which sides are not path or floor
+  sea: take(3), // open water, with waves in different places
   // objects (transparent)
-  tree: take(1),
-  stone: take(1),
+  tree: take(4), // round, fir, double crown, fruit tree
+  stone: take(3), // one boulder, two stones, a mossy one
   ore: take(1),
   gold: take(1),
   fence: take(16), // by which sides join another fence, gate or wall
@@ -75,7 +78,7 @@ const mask = (tiles: ArrayLike<number>, x: number, y: number, f: (t: number) => 
 
 function grassFrame(x: number, y: number) {
   const r = tileHash(x, y);
-  return F.grass + (r < 0.55 ? 0 : r < 0.8 ? 1 : r < 0.94 ? 2 : 3);
+  return F.grass + (r < 0.42 ? 0 : r < 0.66 ? 1 : r < 0.8 ? 2 : r < 0.87 ? 3 : r < 0.94 ? 4 : 5);
 }
 
 /** The ground picture for tile (x, y). */
@@ -83,14 +86,16 @@ export function groundFrame(tiles: ArrayLike<number>, x: number, y: number): num
   const t = at(tiles, x, y);
   switch (t) {
     case TILE.WATER:
-    case TILE.BRIDGE:
-      return F.water + mask(tiles, x, y, (n) => !isWet(n));
+    case TILE.BRIDGE: {
+      const m = mask(tiles, x, y, (n) => !isWet(n));
+      return m ? F.water + m : F.sea + Math.floor(tileHash(x + 2, y + 9) * 3);
+    }
     case TILE.SAND:
     case TILE.FLOTSAM:
       return F.sand + mask(tiles, x, y, (n) => !isWet(n) && !isSand(n));
-    case TILE.SOIL: return F.soil;
+    case TILE.SOIL: return F.soil + mask(tiles, x, y, (n) => n !== TILE.SOIL);
     case TILE.FLOOR: return F.floor;
-    case TILE.PATH: return F.path;
+    case TILE.PATH: return F.path + mask(tiles, x, y, (n) => n !== TILE.PATH && n !== TILE.FLOOR && n !== TILE.BRIDGE);
     default: return grassFrame(x, y);
   }
 }
@@ -100,8 +105,8 @@ export function objectFrame(tiles: ArrayLike<number>, x: number, y: number): num
   const t = at(tiles, x, y);
   const joins = (n: number) => n === TILE.FENCE || n === TILE.GATE || n === TILE.WALL;
   switch (t) {
-    case TILE.TREE: return F.tree;
-    case TILE.STONE: return F.stone;
+    case TILE.TREE: return F.tree + Math.floor(tileHash(x + 11, y + 5) * 4);
+    case TILE.STONE: return F.stone + Math.floor(tileHash(x + 3, y + 13) * 3);
     case TILE.ORE: return F.ore;
     case TILE.GOLD: return F.gold;
     case TILE.FENCE: return F.fence + mask(tiles, x, y, joins);
@@ -162,6 +167,8 @@ function drawGrass(g: G, x: number, y: number, s: number, v: number) {
     [[5, 7], [19, 4], [12, 18], [25, 22]],
     [[5, 7], [19, 4], [12, 18], [25, 22], [4, 26], [27, 10]],
     [[6, 22], [24, 6]],
+    [[25, 5]], // clover
+    [[5, 6]], // pebbles
   ];
   for (const [bx, by] of tufts[v]) {
     g.fillStyle(C.grassDark).fillRect(x + bx, y + by, 1.5, 4).fillRect(x + bx + 2, y + by - 1, 1.5, 5);
@@ -171,10 +178,34 @@ function drawGrass(g: G, x: number, y: number, s: number, v: number) {
     g.fillStyle(0xf6fbff, 0.9).fillEllipse(x + 9 + v * 3, y + 12, 10, 5);
     if (v >= 2) g.fillEllipse(x + 22, y + 24 - v * 2, 8, 4);
   }
+  if (v === 4) { // a patch of clover
+    for (const [bx, by] of [[10, 11], [15, 16], [21, 22], [9, 24]]) {
+      g.fillStyle(C.grassLight).fillCircle(x + bx, y + by, 1.8).fillCircle(x + bx + 3, y + by, 1.8).fillCircle(x + bx + 1.5, y + by - 2.5, 1.8);
+    }
+  }
+  if (v === 5) { // two pebbles
+    g.fillStyle(C.shadow, 0.18).fillEllipse(x + 12, y + 21, 7, 3).fillEllipse(x + 21, y + 11, 5, 2.5);
+    g.fillStyle(0xb9c0b0).fillEllipse(x + 11, y + 20, 6, 4).fillEllipse(x + 20, y + 10, 4, 3);
+  }
   if (v === 3 && look.flowers) { // a few flowers
     for (const [bx, by, c] of [[10, 10, 0xffffff], [20, 16, 0xffe14d], [13, 24, 0xff8fb8], [25, 27, 0xffffff]] as const) {
       g.fillStyle(c).fillCircle(x + bx, y + by, 1.6);
       g.fillStyle(0xffc23d).fillCircle(x + bx, y + by, 0.7);
+    }
+  }
+}
+
+/** Grass growing over the sides m (N=1, E=2, S=4, W=8) of a field or path, so they don't end in a hard line. */
+function fringe(g: G, x: number, y: number, s: number, m: number) {
+  g.fillStyle(C.grass);
+  for (const side of [1, 2, 4, 8]) {
+    if (!(m & side)) continue;
+    for (let k = 0; k <= 8; k++) {
+      const a = k * 4, d = 1.6 + ((k * 7) % 3) * 0.7;
+      if (side === 1) g.fillCircle(x + a, y, d);
+      if (side === 2) g.fillCircle(x + s, y + a, d);
+      if (side === 4) g.fillCircle(x + a, y + s, d);
+      if (side === 8) g.fillCircle(x, y + a, d);
     }
   }
 }
@@ -197,10 +228,28 @@ function drawSand(g: G, x: number, y: number, s: number, m: number) {
   }
 }
 
+/** Two little waves; open water has three arrangements so the sea doesn't look like wallpaper. */
+function drawWaves(g: G, x: number, y: number, v: number) {
+  const waves = [[[5, 10], [19, 23]], [[16, 6], [6, 20]], [[9, 27], [20, 14]]][v];
+  g.lineStyle(1.5, 0x5f9be6, 0.8);
+  for (const [wx, wy] of waves) g.lineBetween(x + wx, y + wy, x + wx + 3, y + wy - 1.5).lineBetween(x + wx + 3, y + wy - 1.5, x + wx + 7, y + wy);
+}
+
+/** Where two shores meet, the corner is rounded off with sand and foam instead of ending square. */
+function roundCorner(g: G, cx: number, cy: number, sx: number, sy: number) {
+  const r = 13;
+  const arc = Array.from({ length: 9 }, (_, k) => {
+    const a = (k / 8) * (Math.PI / 2);
+    return { x: cx + sx * r * (1 - Math.sin(a)), y: cy + sy * r * (1 - Math.cos(a)) };
+  });
+  g.fillStyle(C.sand).fillPoints([{ x: cx, y: cy }, ...arc], true);
+  g.fillStyle(C.foam, 0.9);
+  for (const p of arc) g.fillCircle(p.x + sx * 0.8, p.y + sy * 0.8, 1.8);
+}
+
 function drawWater(g: G, x: number, y: number, s: number, m: number) {
   g.fillStyle(C.water).fillRect(x, y, s, s);
-  g.lineStyle(1.5, 0x5f9be6, 0.8);
-  g.lineBetween(x + 5, y + 10, x + 12, y + 10).lineBetween(x + 19, y + 23, x + 27, y + 23);
+  drawWaves(g, x, y, 0);
   // shallow water and foam along the shore
   for (const side of [1, 2, 4, 8]) {
     if (!(m & side)) continue;
@@ -223,14 +272,18 @@ function drawWater(g: G, x: number, y: number, s: number, m: number) {
       if (side === 8) g.fillCircle(x + 2.5, y + a, r);
     }
   }
+  for (const [a, b, cx, cy, sx, sy] of [[1, 8, 0, 0, 1, 1], [1, 2, s, 0, -1, 1], [4, 2, s, s, -1, -1], [4, 8, 0, s, 1, -1]]) {
+    if (m & a && m & b) roundCorner(g, x + cx, y + cy, sx, sy);
+  }
 }
 
-function drawSoil(g: G, x: number, y: number, s: number) {
+function drawSoil(g: G, x: number, y: number, s: number, m: number) {
   g.fillStyle(0x7d5433).fillRect(x, y, s, s);
   for (const ry of [5, 13, 21]) {
-    g.fillStyle(0x5c3c22).fillRect(x + 2, y + ry, s - 4, 4);
-    g.fillStyle(0x94683f).fillRect(x + 2, y + ry + 4, s - 4, 1);
+    g.fillStyle(0x5c3c22).fillRoundedRect(x + 2, y + ry, s - 4, 4, 2);
+    g.fillStyle(0x94683f).fillRect(x + 3, y + ry + 4, s - 6, 1);
   }
+  fringe(g, x, y, s, m);
 }
 function drawFloor(g: G, x: number, y: number, s: number) {
   g.fillStyle(0xc99a5b).fillRect(x, y, s, s);
@@ -240,15 +293,17 @@ function drawFloor(g: G, x: number, y: number, s: number) {
   g.fillStyle(0xdcb478);
   for (const ry of [1, 9, 17, 25]) g.fillRect(x, y + ry, s, 1);
 }
-function drawPath(g: G, x: number, y: number, s: number) {
-  drawGrass(g, x, y, s, 0);
-  const stones = [[2, 2, 13, 12], [17, 3, 13, 10], [3, 16, 10, 13], [15, 15, 15, 14]];
-  g.fillStyle(0x7f7a70);
-  for (const [bx, by, w, h] of stones) g.fillRoundedRect(x + bx, y + by + 1, w, h, 3);
-  g.fillStyle(0x9d988c);
-  for (const [bx, by, w, h] of stones) g.fillRoundedRect(x + bx, y + by, w, h - 1, 3);
-  g.fillStyle(0xb8b3a6);
-  for (const [bx, by, w] of [[4, 4, 7], [19, 5, 7], [5, 18, 5], [17, 17, 8]]) g.fillRect(x + bx, y + by, w, 1.5);
+/** A trodden earth path with cobbles; neighbouring path tiles run into each other. */
+function drawPath(g: G, x: number, y: number, s: number, m: number) {
+  g.fillStyle(0xc2a878).fillRect(x, y, s, s);
+  const stones = [[8, 7, 11, 8], [23, 9, 9, 7], [15, 17, 12, 9], [6, 25, 8, 7], [26, 25, 9, 8]];
+  g.fillStyle(0x8f8676);
+  for (const [bx, by, w, h] of stones) g.fillEllipse(x + bx, y + by + 1, w, h);
+  g.fillStyle(0xb5ad9c);
+  for (const [bx, by, w, h] of stones) g.fillEllipse(x + bx, y + by, w - 1, h - 1);
+  g.fillStyle(0xcfc8b8);
+  for (const [bx, by, w] of stones) g.fillEllipse(x + bx - 1.5, y + by - 1.5, w / 2.5, 2);
+  fringe(g, x, y, s, m);
 }
 
 const shadow = (g: G, cx: number, cy: number, w: number, h: number) => g.fillStyle(C.shadow, 0.22).fillEllipse(cx, cy, w, h);
@@ -295,6 +350,8 @@ function drawWall(g: G, m: number, x: number, y: number) {
 }
 
 function drawObject(g: G, f: number, x: number, y: number, s: number) {
+  if (f >= F.tree && f < F.tree + 4) return drawTree(g, f - F.tree, x, y);
+  if (f >= F.stone && f < F.stone + 3) return drawStones(g, f - F.stone, x, y);
   if (f >= F.fence && f < F.fence + 16) return drawFence(g, f - F.fence, x, y, s);
   if (f >= F.hedge && f < F.hedge + 16) return drawHedge(g, f - F.hedge, x, y, s);
   if (f >= F.flowers && f < F.flowers + 4) return drawFlowers(g, f - F.flowers, x, y);
@@ -325,21 +382,6 @@ function drawObject(g: G, f: number, x: number, y: number, s: number) {
     return;
   }
   switch (f) {
-    case F.tree:
-      shadow(g, x + 19, y + 27, 26, 8);
-      g.fillStyle(0x6d4c2f).fillRect(x + 13, y + 18, 6, 11);
-      g.fillStyle(0x5a3d24).fillRect(x + 17, y + 18, 2, 11);
-      g.fillStyle(C.leaf[0]).fillCircle(x + 16, y + 13, 12.5);
-      g.fillStyle(C.leaf[1]).fillCircle(x + 13, y + 11, 9).fillCircle(x + 20, y + 13, 7);
-      g.fillStyle(C.leaf[2]).fillCircle(x + 11, y + 8, 4.5);
-      g.fillStyle(C.leaf[3]).fillCircle(x + 10, y + 7, 1.8);
-      if (look.blossom) { // spring: blossoms on the crown
-        g.fillStyle(look.blossom);
-        for (const [bx, by] of [[9, 12], [15, 5], [21, 10], [18, 18], [11, 18], [24, 15]]) g.fillCircle(x + bx, y + by, 1.7);
-      }
-      if (look.snow) g.fillStyle(0xf6fbff).fillEllipse(x + 13, y + 4, 14, 5).fillEllipse(x + 21, y + 8, 8, 3); // winter: snow on top
-      break;
-    case F.stone: drawRock(g, x, y, 0x676767, 0x9a9a9a, 0xc8c8c8); break;
     case F.ore:
       drawRock(g, x, y, 0x6a4a3a, 0x9a6b4f, 0xc29274);
       g.fillStyle(0x3b3f46).fillCircle(x + 10, y + 17, 3).fillCircle(x + 19, y + 13, 2.5).fillCircle(x + 20, y + 21, 3);
@@ -460,6 +502,50 @@ function drawObject(g: G, f: number, x: number, y: number, s: number) {
   }
 }
 
+/** Four kinds of tree, in the season's colours: a round one, a fir, one with two crowns and a fruit tree. */
+function drawTree(g: G, v: number, x: number, y: number) {
+  const [dark, body, light, high] = C.leaf;
+  shadow(g, x + 19, y + 27, v === 1 ? 22 : 26, 8);
+  g.fillStyle(0x6d4c2f).fillRect(x + 13, y + 18, 6, 11);
+  g.fillStyle(0x5a3d24).fillRect(x + 17, y + 18, 2, 11);
+  if (v === 1) { // a fir: three tiers, pointed
+    for (const [w, top, bottom] of [[13, 10, 24], [11, 5, 17], [8, 0, 11]]) {
+      g.fillStyle(dark).fillTriangle(x + 16 - w, y + bottom, x + 16 + w, y + bottom, x + 16, y + top);
+      g.fillStyle(body).fillTriangle(x + 16 - w, y + bottom - 1, x + 16 + w * 0.3, y + bottom - 1, x + 16, y + top);
+      g.fillStyle(light).fillTriangle(x + 16 - w * 0.6, y + bottom - 3, x + 15, y + bottom - 3, x + 16, y + top + 2);
+    }
+    if (look.snow) g.fillStyle(0xf6fbff).fillTriangle(x + 12, y + 6, x + 20, y + 6, x + 16, y).fillEllipse(x + 8, y + 22, 7, 3).fillEllipse(x + 24, y + 22, 6, 3);
+    return;
+  }
+  const crowns = v === 2
+    ? { dark: [[11, 15, 9.5], [21, 11, 10]], body: [[10, 13, 7.5], [20, 9, 8]], light: [[8, 11, 4], [18, 6, 4.5]], high: [[7, 10, 1.6], [17, 5, 1.8]] }
+    : { dark: [[16, 13, 12.5]], body: [[13, 11, 9], [20, 13, 7]], light: [[11, 8, 4.5], [19, 8, 2.5]], high: [[10, 7, 1.8]] };
+  for (const [color, list] of [[dark, crowns.dark], [body, crowns.body], [light, crowns.light], [high, crowns.high]] as const) {
+    g.fillStyle(color);
+    for (const [cx, cy, r] of list) g.fillCircle(x + cx, y + cy, r);
+  }
+  const dots = [[9, 14], [15, 6], [22, 11], [18, 18], [11, 19], [24, 16]];
+  if (look.blossom) { // spring: blossoms on the crown
+    g.fillStyle(look.blossom);
+    for (const [bx, by] of dots) g.fillCircle(x + bx, y + by, 1.7);
+  } else if (v === 3 && !look.snow) { // the fruit tree bears
+    for (const [bx, by] of dots) g.fillStyle(0xd8392f).fillCircle(x + bx, y + by, 2).fillStyle(0xff8a80).fillCircle(x + bx - 0.6, y + by - 0.6, 0.7);
+  }
+  if (look.snow) g.fillStyle(0xf6fbff).fillEllipse(x + 13, y + 4, 14, 5).fillEllipse(x + 21, y + 8, 8, 3); // winter: snow on top
+}
+
+function drawStones(g: G, v: number, x: number, y: number) {
+  if (v === 1) { // a big one and a small one
+    shadow(g, x + 17, y + 26, 28, 9);
+    g.fillStyle(0x676767).fillEllipse(x + 13, y + 17, 20, 18).fillEllipse(x + 24, y + 22, 13, 11);
+    g.fillStyle(0x9a9a9a).fillEllipse(x + 12, y + 14.5, 17, 13).fillEllipse(x + 23, y + 20.5, 10, 8);
+    g.fillStyle(0xc8c8c8).fillEllipse(x + 9, y + 11, 6, 3.5).fillEllipse(x + 21, y + 18, 3.5, 2);
+    return;
+  }
+  drawRock(g, x, y, 0x676767, 0x9a9a9a, 0xc8c8c8);
+  if (v === 2) g.fillStyle(C.leaf[1]).fillEllipse(x + 19, y + 11, 9, 4).fillEllipse(x + 23, y + 14, 5, 4).fillStyle(C.leaf[2]).fillEllipse(x + 18, y + 10, 4, 2); // moss
+}
+
 /** A flower bed: a dark soil patch with blossoms in one of four colours. */
 function drawFlowers(g: G, v: number, x: number, y: number) {
   const [petal, middle] = ([[0xe2453c, 0xffd34d], [0xf2c230, 0xb5651d], [0x5a7de0, 0xfff1a8], [0xe87ab0, 0xfff1a8]] as const)[v];
@@ -553,12 +639,13 @@ function drawHouse(g: G, stage: number, x: number, y: number, s: number) {
 }
 
 function drawGround(g: G, f: number, x: number, y: number, s: number) {
-  if (f >= F.grass && f < F.grass + 4) return drawGrass(g, x, y, s, f - F.grass);
+  if (f >= F.grass && f < F.grass + 6) return drawGrass(g, x, y, s, f - F.grass);
   if (f >= F.sand && f < F.sand + 16) return drawSand(g, x, y, s, f - F.sand);
   if (f >= F.water && f < F.water + 16) return drawWater(g, x, y, s, f - F.water);
-  if (f === F.soil) return drawSoil(g, x, y, s);
+  if (f >= F.soil && f < F.soil + 16) return drawSoil(g, x, y, s, f - F.soil);
   if (f === F.floor) return drawFloor(g, x, y, s);
-  if (f === F.path) return drawPath(g, x, y, s);
+  if (f >= F.path && f < F.path + 16) return drawPath(g, x, y, s, f - F.path);
+  if (f >= F.sea && f < F.sea + 3) { g.fillStyle(C.water).fillRect(x, y, s, s); drawWaves(g, x, y, f - F.sea); }
 }
 
 /** Each tile type as a whole (for the menu icons): its ground, plus the object standing alone. */
@@ -584,14 +671,15 @@ function drawWhole(g: G, id: number, x: number, y: number, s: number) {
  */
 export function makeTileTexture(scene: Phaser.Scene, size: number) {
   const g = scene.make.graphics({}, false);
-  const raw = (f: number) => ({ x: (f % COLS) * size, y: Math.floor(f / COLS) * size });
+  const cell = size + PAD * 2;
+  const raw = (f: number) => ({ x: (f % COLS) * cell + PAD, y: Math.floor(f / COLS) * cell + PAD });
   for (let f = 0; f < FRAMES; f++) {
     const { x, y } = raw(f);
     if (f < N_TYPES) drawWhole(g, f, x, y, size);
     else if (f < F.tree) drawGround(g, f, x, y, size);
     else drawObject(g, f, x, y, size);
   }
-  g.generateTexture("tilesRaw", size * COLS, size * ROWS);
+  g.generateTexture("tilesRaw", cell * COLS, cell * ROWS);
   g.destroy();
   const src = scene.textures.get("tilesRaw").getSourceImage() as CanvasImageSource;
   const tex = scene.textures.createCanvas("tiles", (size + 2) * COLS, (size + 2) * ROWS)!;

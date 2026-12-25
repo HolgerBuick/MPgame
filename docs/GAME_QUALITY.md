@@ -354,7 +354,10 @@ Jede Runde ist ein Prompt groß und für sich spielbar. Am meisten Wirkung für 
     anderer beim Alles-Ernten) (5, 7, 11, 16).
 22. ✅ **Runde 22 – Begleiter:** Hund, Katze, Entchen oder Häschen, einmal gekauft (Münzsenke mit Freude), läuft
     hinterher und ist für alle sichtbar; Bauen–Abreißen–Bauen bringt keine Erfahrung mehr (9, 11, 16).
-23. **Laufend:** Feinschliff (16). Offen: etwas, wofür man einander
+23. ✅ **Runde 23 – Schöner:** vier Baum- und drei Felsenarten, runde Ufer, Wellen, Gras wächst über Acker- und
+    Wegränder, Flecken in den Wiesen, Fenster leuchten nachts, einheitliche Bedienleisten, eine Insel auf dem
+    Startbildschirm; behoben: Schatten liefen ins Nachbarbild (dunkle Striche) (2, 16).
+24. **Laufend:** Feinschliff (16). Offen: etwas, wofür man einander
     braucht (z. B. Tausch); Saison-Saatgut und Inselerweiterung als Münzsenken.
 
 ### Ehrliche Einschätzung (Runde 19): Macht das Spiel Spaß?

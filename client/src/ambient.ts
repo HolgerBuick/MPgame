@@ -52,10 +52,39 @@ export class Ambient {
       }
       c.refresh();
     }
+    this.meadow();
     for (let k = 0; k < 5; k++) {
       const x = Math.random() * w * T, y = Math.random() * h * T;
       const img = scene.add.image(x, y, "cloud").setDepth(4.5).setAlpha(0.22).setScale(2.5 + Math.random() * 2);
       this.clouds.push({ img, x, y, speed: 6 + Math.random() * 6 });
+    }
+  }
+
+  /**
+   * Soft lighter and darker patches over the meadows, so large grass areas don't look like one flat carpet. Always in
+   * the same places; drawn right over the ground, under everything that stands on it.
+   */
+  private meadow() {
+    if (!this.scene.textures.exists("patch")) {
+      const c = this.scene.textures.createCanvas("patch", 128, 128)!;
+      const ctx = c.getContext(), gr = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+      gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.55, "rgba(255,255,255,0.6)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = gr; ctx.fillRect(0, 0, 128, 128); c.refresh();
+    }
+    const T = this.T, STEP = 5; // one candidate per 5 × 5 tiles
+    for (let gy = 0; gy < this.h; gy += STEP) for (let gx = 0; gx < this.w; gx += STEP) {
+      const r = (k: number) => Math.abs(Math.sin(gx * 12.9898 + gy * 78.233 + k * 37.7) * 43758.5453) % 1;
+      const x = gx + r(1) * STEP, y = gy + r(2) * STEP, size = (3 + r(3) * 3) * T;
+      // only well inside the land: a patch must not colour the sea or the beach
+      const reach = Math.ceil(size / T / 2);
+      const onLand = [[0, 0], [reach, 0], [-reach, 0], [0, reach], [0, -reach]].every(([dx, dy]) => {
+        const t = this.tileAt(Math.floor(x + dx), Math.floor(y + dy));
+        return t !== TILE.WATER && t !== TILE.SAND;
+      });
+      if (!onLand) continue;
+      const light = r(4) < 0.5;
+      this.scene.add.image(x * T, y * T, "patch").setDisplaySize(size, size * 0.75).setDepth(0.4)
+        .setTint(light ? 0xf4ff9a : 0x0d4a30).setAlpha(light ? 0.16 : 0.13);
     }
   }
 
@@ -127,7 +156,7 @@ export class Ambient {
       for (const l of lights) {
         if (!view.contains(l.x, l.y)) continue;
         const img = this.glows[n] ?? (this.glows[n] = this.scene.add.image(0, 0, "glow").setDepth(9.1).setBlendMode(Phaser.BlendModes.ADD));
-        img.setPosition(l.x, l.y - T * 0.3).setDisplaySize(T * 6, T * 6).setAlpha(dark).setVisible(true);
+        img.setPosition(l.x, l.y - T * 0.3).setDisplaySize(T * 5, T * 5).setAlpha(dark * 0.7).setVisible(true);
         n++;
       }
     }

@@ -19,7 +19,8 @@ import { Landmarks, type Site } from "./landmarks";
 
 const T = 32; // pixels per tile on screen
 /** Tiles that give light at night. */
-const glows = (tile: number) => tile === TILE.LANTERN || tile === TILE.CAMPFIRE;
+const GLOWING: number[] = [TILE.LANTERN, TILE.CAMPFIRE, TILE.HOUSE1, TILE.HOUSE2, TILE.HOUSE3, TILE.KITCHEN, TILE.MARKET];
+const glows = (tile: number) => GLOWING.includes(tile);
 /** The figure's feet are a little below the middle of its tile. */
 const FEET = 0.8;
 /**
@@ -642,6 +643,8 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         }
         if (selected && selected.x === m.x && selected.y === m.y) select(m.x, m.y); // keep the action bar up to date
         if (m.tile === TILE.LANDMARK || before === TILE.LANDMARK) this.drawLandmarks();
+        // something built where the visitor stands (or a market changed): they step aside, so taps reach the tile
+        if ((visitor && visitor.x === m.x && visitor.y === m.y) || m.tile === TILE.MARKET || before === TILE.MARKET) this.placeVisitor();
         if (glows(m.tile)) lanterns.add(i); else lanterns.delete(i);
       } else if (m.t === "state") {
         const seen = new Set<string>();

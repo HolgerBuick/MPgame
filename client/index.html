@@ -20,11 +20,16 @@
     /* login and lobby: a calm island scene behind a card */
     #login, #lobby, #pwPanel {
       background:
-        radial-gradient(ellipse 75% 13% at 50% 99%, #5aa94f 0 58%, #e9d6a0 60% 70%, #ffffffbb 72%, transparent 75%),
         radial-gradient(circle at 80% 14%, #fff7c2 0 4%, #ffe58a55 6%, transparent 16%),
         linear-gradient(#7cc3f0 0%, #a9dcf5 42%, #3b7fd9 62%, #2f6cc0 100%);
     }
     #login > *, #lobby > *, #pwPanel > * { position: relative; }
+    .scene { position: fixed !important; left: 50%; bottom: -6px; transform: translateX(-50%); width: min(500px, 116vw); pointer-events: none; }
+    .cloud { position: absolute !important; width: 90px; height: 26px; border-radius: 26px; background: #fff; opacity: 0.93; pointer-events: none; animation: drift 38s linear infinite alternate; }
+    .cloud::before { content: ""; position: absolute; left: 18px; top: -16px; width: 42px; height: 42px; border-radius: 50%; background: inherit; }
+    @keyframes drift { to { transform: translateX(60px); } }
+    /* a short window (keyboard open, phone held sideways): the picture must not sit behind the fields */
+    @media (max-height: 640px) { .scene { opacity: 0.25; } }
     #login h1, #lobby h1, #pwPanel h1 { color: #fff; text-shadow: 0 2px 0 #1d3557, 0 4px 14px #0006; font-size: 34px; }
     #login .tagline { color: #fff; text-shadow: 0 1px 3px #0008; margin: -14px 0 8px; font-size: 15px; }
     #login input, #lobby input, #pwPanel input { background: #ffffffee; color: #1d2430; border-color: #ffffff; }
@@ -38,6 +43,9 @@
     .panel input, .panel button { font-size: 16px; padding: 10px 14px; border-radius: 8px; border: 1px solid #3a4352; background: #1f2631; color: #eee; min-width: 240px; }
     .panel button { background: #3d7de0; border: 0; cursor: pointer; }
     .panel button.secondary { background: #2b3444; }
+    #login button, #lobby button, #pwPanel button { border-radius: 14px; box-shadow: 0 3px 0 #0b1f4488; font-weight: 600; }
+    #login input, #lobby input, #pwPanel input { border-radius: 14px; box-shadow: 0 2px 8px #1d355733; }
+    #login button.secondary, #lobby button.secondary, #pwPanel button.secondary { background: #1d3557cc; border: 1px solid #ffffff40; }
     .row { display: flex; gap: 8px; }
     .row input { min-width: 0; flex: 1; }
     .row button { min-width: 0; }
@@ -63,10 +71,13 @@
     .version { position: fixed; bottom: 8px; font-size: 12px; color: #667; }
 
     /* ---- in-game HUD ---- */
+    /* one look for everything that lies over the island: deep sea blue, a light rim, a soft shadow */
+    :root { --panel: linear-gradient(#263650f2, #18233af2); --rim: #ffffff24; --lift: 0 3px 10px #0004, inset 0 1px 0 #ffffff1c; --edge: 0 3px 0 #0b1222aa; }
     button { font-family: inherit; }
     #hud { position: fixed; top: 0; left: 0; right: 0; padding: 8px; padding-top: max(8px, env(safe-area-inset-top)); display: flex; flex-direction: column; gap: 6px; align-items: flex-start; pointer-events: none; }
     #top { display: flex; gap: 6px; align-items: stretch; width: 100%; }
-    #top button { pointer-events: auto; background: #000b; color: #fff; border: 0; border-radius: 10px; font-size: 16px; min-height: 40px; padding: 0 12px; }
+    #top button { pointer-events: auto; background: var(--panel); color: #fff; border: 1px solid var(--rim); border-radius: 14px; box-shadow: var(--lift); font-size: 16px; min-height: 40px; padding: 0 12px; }
+    #chips { font-weight: 700; font-variant-numeric: tabular-nums; }
     #chips { display: flex; gap: 9px; align-items: center; position: relative; overflow: hidden; }
     #chips > span { display: inline-block; }
     #xpFill { position: absolute; left: 0; bottom: 0; height: 3px; background: linear-gradient(90deg, #f2b632, #ffe27a); border-radius: 0 2px 2px 0; transition: width 0.6s ease-out; box-shadow: 0 0 6px #ffd34d; }
@@ -108,7 +119,7 @@
     #goal.claim { background: linear-gradient(#3fae5a, #2d8a45); box-shadow: 0 0 16px #6fff8a88; animation: glow 1.2s ease-in-out infinite; font-weight: 700; }
     #goal .gr { opacity: 0.85; font-weight: 400; }
     /* market tabs */
-    .mtabs { display: flex; gap: 4px; margin: 2px 0 8px; position: sticky; top: 0; background: #14181f; z-index: 1; padding-bottom: 4px; }
+    .mtabs { display: flex; gap: 4px; margin: 2px 0 8px; position: sticky; top: 0; background: #1d2940; z-index: 1; padding-bottom: 4px; }
     .mtabs button { flex: 1; min-width: 0; border: 0; border-radius: 8px; background: #2b3444; color: #ccd; padding: 5px 2px; font-size: 16px; position: relative; line-height: 1.15; }
     .mtabs button small { display: block; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .projBar { position: relative; height: 26px; border-radius: 13px; background: #2b3444; overflow: hidden; margin: 6px 0; }
@@ -141,10 +152,10 @@
     .xpBar span { position: relative; display: block; text-align: center; font-size: 12.5px; line-height: 22px; color: #fff; text-shadow: 0 1px 2px #000; }
     .note { background: #2d3b2a; border-radius: 8px; padding: 8px 10px; }
     .note.warn { background: #4a3520; }
-    #goal { pointer-events: auto; background: #1d3557eb; border-radius: 10px; padding: 7px 10px; font-size: 14px; max-width: 440px; cursor: pointer; }
+    #goal { pointer-events: auto; background: linear-gradient(#2b5a93f2, #1f4373f2); border: 1px solid var(--rim); box-shadow: var(--lift); border-radius: 14px; padding: 7px 10px; font-size: 14px; max-width: 440px; cursor: pointer; }
     #goalHow { font-size: 13px; opacity: 0.9; margin-top: 3px; line-height: 1.35; }
     #goal.small #goalHow { display: none; }
-    #today { pointer-events: auto; border: 0; text-align: left; background: #2b2141e6; color: #fff; border-radius: 10px; padding: 5px 10px; font-size: 13px; max-width: 440px; }
+    #today { pointer-events: auto; border: 1px solid var(--rim); box-shadow: var(--lift); text-align: left; background: var(--panel); color: #fff; border-radius: 14px; padding: 5px 10px; font-size: 13px; max-width: 440px; }
     #todayLine { white-space: pre-line; line-height: 1.45; }
     #todayMore { display: none; margin-top: 4px; line-height: 1.5; }
     #today.open #todayMore { display: block; }
@@ -182,7 +193,7 @@
     .swatches button { width: 38px; height: 38px; border-radius: 50%; border: 2px solid #ffffff30; padding: 0; }
     .swatches button.on { border: 3px solid #fff; box-shadow: 0 0 0 2px #3d7de0; }
     #side { align-self: flex-end; display: flex; gap: 6px; align-items: flex-start; }
-    #side button { pointer-events: auto; border: 0; background: #000b; color: #fff; border-radius: 22px; width: 44px; height: 44px; font-size: 22px; }
+    #side button { pointer-events: auto; border: 1px solid var(--rim); box-shadow: var(--lift); background: var(--panel); color: #fff; border-radius: 22px; width: 44px; height: 44px; font-size: 22px; }
     #emotes { pointer-events: auto; display: grid; grid-template-columns: repeat(4, 40px); gap: 4px; background: #000b; border-radius: 14px; padding: 6px; }
     #emotes button { width: 40px; height: 40px; font-size: 22px; background: transparent; border-radius: 10px; }
     #emotes button:active { background: #fff3; }
@@ -195,20 +206,21 @@
     #bottom { position: fixed; left: 0; right: 0; bottom: 0; padding: 8px; padding-bottom: max(8px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
     #bottom > * { pointer-events: auto; width: 100%; max-width: 520px; }
     #nav { display: flex; gap: 8px; }
-    #nav button { flex: 1; min-width: 0; height: 52px; border: 0; border-radius: 12px; background: #1f2631f0; color: #fff; font-size: 20px; line-height: 1.1; padding: 2px 2px 0; white-space: nowrap; overflow: hidden; }
+    #nav button { flex: 1; min-width: 0; height: 54px; border: 1px solid var(--rim); border-radius: 16px; box-shadow: var(--lift), var(--edge); background: var(--panel); font-weight: 600; color: #fff; font-size: 20px; line-height: 1.1; padding: 2px 2px 0; white-space: nowrap; overflow: hidden; }
     #nav button span { display: block; font-size: 12px; text-overflow: ellipsis; overflow: hidden; }
-    #nav button.on { background: #3d7de0; }
-    .box { background: #14181ff5; border: 1px solid #3a4352; border-radius: 14px; padding: 10px; color: #eee; font-size: 14px; }
+    #nav button.on { background: linear-gradient(#5a9bf0, #356fd0); }
+    #nav button:active, .act:active, .line button:active:not(:disabled) { transform: translateY(2px); box-shadow: none; }
+    .box { background: linear-gradient(#1f2b42fa, #141b2cfa); border: 1px solid var(--rim); box-shadow: 0 -4px 24px #0006; border-radius: 20px; padding: 10px; color: #eee; font-size: 14px; }
     .boxHead { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-weight: 600; font-size: 15px; }
     .boxHead img { width: 24px; height: 24px; image-rendering: pixelated; border-radius: 4px; }
     .boxHead .x { margin-left: auto; background: #2b3444; color: #fff; border: 0; border-radius: 8px; width: 34px; height: 34px; font-size: 16px; }
     #actionList { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
-    .act { flex: 0 0 auto; width: 98px; border: 0; border-radius: 10px; background: #2d5fae; color: #fff; padding: 8px 6px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 13px; line-height: 1.25; }
+    .act { flex: 0 0 auto; width: 98px; border: 0; border-radius: 14px; box-shadow: 0 3px 0 #173766, inset 0 1px 0 #ffffff30; background: linear-gradient(#3f7fd8, #2d5fae); color: #fff; padding: 8px 6px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 13px; line-height: 1.25; }
     .act .ic { font-size: 24px; height: 30px; display: flex; align-items: center; }
     .act .ic img { width: 28px; height: 28px; image-rendering: pixelated; border-radius: 4px; }
     .act b { font-size: 13.5px; }
     .act small { opacity: 0.9; font-size: 12px; }
-    .act.no { background: #2b3444; color: #aab; }
+    .act.no { background: #2b3448; box-shadow: none; color: #aab; }
     .act .miss { color: #ff9b9b; }
     #sheetBody { max-height: 52vh; overflow: auto; line-height: 1.45; }
     #sheet.tall #sheetBody { max-height: 68vh; }
@@ -222,13 +234,13 @@
     #sheetBody h4 { margin: 10px 0 4px; font-size: 13px; color: #9ab; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
     #sheetBody h4:first-child { margin-top: 0; }
     #sheetBody p { margin: 4px 0 8px; color: #bcc; }
-    .line { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #262e3a; }
-    .line .ic { font-size: 20px; width: 28px; text-align: center; }
+    .line { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #ffffff12; }
+    .line .ic { font-size: 20px; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; background: #ffffff10; border-radius: 10px; flex: none; }
     .line .nm { flex: 1; }
     .line .nm small { display: block; color: #9ab; }
     .line .n { font-weight: 600; min-width: 2.5em; text-align: right; }
-    .line button, .bigBtn { border: 0; border-radius: 8px; background: #3d7de0; color: #fff; padding: 8px 10px; font-size: 14px; min-width: 52px; }
-    .line button:disabled { background: #2b3444; color: #778; }
+    .line button, .bigBtn { border: 0; border-radius: 10px; box-shadow: 0 2px 0 #1d4585; background: linear-gradient(#4c8ee8, #3670cc); font-weight: 600; color: #fff; padding: 8px 10px; font-size: 14px; min-width: 52px; }
+    .line button:disabled { background: #2b3448; box-shadow: none; color: #778; }
     /* Small buttons get a bigger invisible tap area (about 44 px), so a finger hits them without making lists longer:
        it reaches into the row's own padding, not into the next row. */
     .line button, .boxHead .x, .swatches button, #top button { position: relative; }
@@ -305,6 +317,22 @@
 
   <div id="login" class="panel">
     <div class="wave" style="top: 64%"></div><div class="wave" style="top: 76%; animation-duration: 9s; opacity: 0.6"></div>
+    <div class="cloud" style="top: 9%; left: 8%"></div><div class="cloud" style="top: 19%; left: 52%; transform: scale(0.7); animation-duration: 52s"></div>
+    <svg class="scene" viewBox="0 0 400 170" aria-hidden="true">
+      <ellipse cx="200" cy="150" rx="196" ry="44" fill="#ffffff55"/><ellipse cx="200" cy="152" rx="180" ry="40" fill="#ecd9a4"/>
+      <path d="M45 148 Q100 96 190 108 Q300 98 355 148 Q300 170 200 170 Q95 170 45 148Z" fill="#62b14f"/>
+      <path d="M70 142 Q120 108 190 114 Q150 122 110 146Z" fill="#7cc766"/>
+      <!-- the hut -->
+      <rect x="236" y="104" width="46" height="32" fill="#c08a52"/><path d="M228 108 L259 82 L290 108Z" fill="#a8432f"/>
+      <rect x="252" y="116" width="13" height="20" rx="3" fill="#5b3a24"/><rect x="239" y="113" width="9" height="9" fill="#ffe08a"/>
+      <!-- the palm -->
+      <path d="M118 134 Q108 96 128 58" stroke="#8a5a2b" stroke-width="9" fill="none" stroke-linecap="round"/>
+      <g fill="#2f9444"><path d="M128 58 Q96 34 70 56 Q100 52 128 62Z"/><path d="M128 58 Q160 30 186 54 Q156 50 128 62Z"/><path d="M128 58 Q108 26 84 24 Q112 34 122 62Z"/><path d="M128 58 Q146 22 176 24 Q148 34 134 62Z"/><path d="M128 58 Q134 84 164 90 Q146 66 130 56Z"/></g>
+      <circle cx="123" cy="64" r="5" fill="#7a4b22"/><circle cx="134" cy="65" r="5" fill="#8a5a2b"/>
+      <!-- firs and flowers -->
+      <g fill="#2a7d3c"><path d="M314 138 L328 98 L342 138Z"/><path d="M298 142 L309 114 L320 142Z"/><path d="M76 146 L86 120 L96 146Z"/></g>
+      <g fill="#ffd34d"><circle cx="160" cy="142" r="3"/><circle cx="205" cy="150" r="3"/></g><g fill="#ff8fb8"><circle cx="182" cy="134" r="3"/><circle cx="228" cy="148" r="3"/></g>
+    </svg>
     <h1>🏝️ Die Insel</h1>
     <p class="tagline" data-i18n="tagline"></p>
     <input id="name" placeholder="Name" data-i18n-ph="namePh" maxlength="16" autocomplete="username" autocapitalize="off" />

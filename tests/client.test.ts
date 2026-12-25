@@ -63,7 +63,8 @@ test("tile pictures: shores, fringes and joined fences", () => {
   set(12, 12, TILE.FENCE); set(13, 12, TILE.FENCE); set(14, 12, TILE.GATE); set(15, 12, TILE.FENCE);
   const open = groundFrame(tiles, 2, 2), shore = groundFrame(tiles, 9, 15);
   assert.notEqual(open, shore, "water beside land has foam");
-  assert.equal(groundFrame(tiles, 30, 30), open, "open sea looks the same everywhere");
+  const sea = new Set(Array.from({ length: 40 }, (_, k) => groundFrame(tiles, 40 + k, 40)));
+  assert.ok(sea.size <= 3 && !sea.has(shore), "open sea: a few wave patterns, never foam");
   assert.equal(objectFrame(tiles, 11, 11), -1, "nothing stands on grass");
   const lone = objectFrame(tiles, 12, 12), mid = objectFrame(tiles, 13, 12);
   assert.notEqual(lone, mid, "a fence joins its neighbours");
