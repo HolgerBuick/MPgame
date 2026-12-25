@@ -1,5 +1,5 @@
 // The page's state while playing: the game, my things, what is open. One place, so every part sees the same.
-import { BAG_SIZE, type ActionOption, type Inventory, type Order, type Stats, type VisitView } from "@mpgame/shared";
+import { BAG_SIZE, type ActionOption, type Inventory, type Order, type Stats, type VisitView, type OfferView } from "@mpgame/shared";
 import { type Me } from "../api";
 import { type GameHandle, type Room, type Selection } from "../game";
 
@@ -25,6 +25,9 @@ export let marketTab: MarketTab = "sell";
 /** today's visiting boat (null until the world has told) */
 export let visit: VisitView | null = null;
 export function setVisit(v: VisitView | null) { visit = v; }
+/** what is offered on the island's board */
+export let board: OfferView[] = [];
+export function setBoard(v: OfferView[]) { board = v; }
 export let account: Me | null = null;
 export let armed: ActionOption | null = null;
 export let waiting = 0;

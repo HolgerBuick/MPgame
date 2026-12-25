@@ -21,6 +21,7 @@ import { albumSeen, ensureTasks, taskProgress } from "./features/daily.js";
 import { contribute, gift, news, ranks, sendProject } from "./features/together.js";
 import { bringWish, buyDeco, sendVisit, visitDay } from "./features/visitor.js";
 import { choosePet } from "./features/pets.js";
+import { offer, sendBoard, takeOffer, tellSold } from "./features/board.js";
 
 /** For automated tests only: PRIZE_ODDS=1 makes every harvest a prize crop. */
 const PRIZE_ODDS = Number(process.env.PRIZE_ODDS) || PRIZE_CHANCE;
@@ -144,6 +145,8 @@ export class World {
     const st = this.stats(user.id), c = this.conns.get(user.id)!;
     sendProject(this, c);
     sendVisit(this, c);
+    sendBoard(this, c);
+    tellSold(this, c);
     c.level = levelOf(st).level;
     st.lvlPaid ??= c.level; // level rewards count from now on (no flood for old saves)
     offerDaily(this, c);
@@ -237,6 +240,10 @@ export class World {
       this.home(c);
     } else if (msg.t === "reel") {
       reel(this, c);
+    } else if (msg.t === "offer") {
+      offer(this, c, msg.item);
+    } else if (msg.t === "takeOffer") {
+      takeOffer(this, c, msg.id);
     } else if (msg.t === "pet") {
       choosePet(this, c, msg.v);
     } else if (msg.t === "look") {

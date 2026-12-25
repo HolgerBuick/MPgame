@@ -183,6 +183,9 @@ Everything is done by tapping, there is no tool to pick:
   and paid at once at twice the market price; when it is whole, everybody who helped gets a keepsake decoration. Two
   rare decorations (garden gnome, parasol, campfire that glows at night, fountain) are for sale for coins. They take no
   bag room, are placed under "Decorate" and come back when removed.
+- **Island board 📌** (`shared/src/board.ts`, server `features/board.ts`; in the market tab "orders"): players sell goods
+  to each other for a fixed 1.5 × market price, up to three offers each, also while the seller is away (they are told
+  on coming back). Offered goods leave the seller until bought or taken back. Coins only move, none are made.
 - **Companions 🐾** (`shared/src/pets.ts`): dog, cat, duckling or bunny, bought once in ☰ → figure; it trots after the
   figure and everybody sees it. Purely for joy (no effect on the economy).
 - Building again what was just taken down gives no experience (`unbuilt`/`rebuilt` counters); goals still count it.

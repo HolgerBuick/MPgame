@@ -2,7 +2,7 @@ import Phaser from "phaser";
 import {
   CROPS, ITEMS, flowersNear, HIVE_FLOWER_SAVE, RAM_HP, REACH, TAP_ACTIONS, hasTool, isRaining, lookCode, petOf, HOME, TILE, TILES, WORLD_H, WORLD_W, actionsAt, canAfford, isSolid, steer, LAND_MS, TICK_RATE,
   type ActionOption, type Notice, type Order, type Animal, type AnimalKind, type RecipeId, ANIMALS, type ParkedVehicle, type ClientMsg, type Crop, type Inventory, type ItemId, type PlayerState, type ServerMsg, type Stats, type Project, type Landmark, PROJECT_BY_ID, type RoomParts,
-  type VisitView, type DecoId,
+  type VisitView, type DecoId, type OfferView,
 } from "@mpgame/shared";
 import { petTexture } from "./pets";
 import { Ambient, darkness, dayTime } from "./ambient";
@@ -106,6 +106,10 @@ export interface GameHandle {
   ranks(): void;
   /** Back to the start of the island (stuck somewhere). */
   home(): void;
+  /** Put something up on the island's board. */
+  offer(item: ItemId): void;
+  /** Buy an offer, or take my own back. */
+  takeOffer(id: number): void;
   /** Take a companion along (petCode; buys it the first time) or send it home (0). */
   setPet(v: number): void;
   /** Choose my shirt and hat colour (lookCode; 0: as before). */
@@ -190,6 +194,8 @@ interface Callbacks {
   onProject(p: Project | null): void;
   /** Today's visiting boat (its wish and wares). */
   onVisit(v: VisitView): void;
+  /** What is offered on the island's board. */
+  onBoard(offers: OfferView[]): void;
   /** A line for the world ticker. */
   onNews(n: Extract<ServerMsg, { t: "news" }>): void;
   /** The world's leaderboard came (asked for with ranks()). */
@@ -338,7 +344,7 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
   const this_pet = (e: { a: Animal; sprite: Phaser.GameObjects.Sprite }) => scene?.pet(e);
   // what was tapped while the connection was gone (a server update takes some seconds) is sent once it is back:
   // only deliberate requests, never steering, and nothing older than a few moments
-  const KEEP = new Set<ClientMsg["t"]>(["goto", "sell", "buy", "gift", "contribute", "bringWish", "buyDeco", "pet", "look"]);
+  const KEEP = new Set<ClientMsg["t"]>(["goto", "sell", "buy", "gift", "contribute", "bringWish", "buyDeco", "offer", "takeOffer", "pet", "look"]);
   const HELD_MS = 15_000;
   let held: { at: number; m: ClientMsg }[] = [];
   const send = (m: ClientMsg) => {
@@ -552,6 +558,8 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
         const at = proj && before && proj.id === before.id && proj.stage > before.stage ? proj.site : built.length > wasBuilt && before ? before.site : -1;
         if (at >= 0 && landmarks) { const p = landmarks.top(at); this.sparkle(p.x, p.y); }
         cb.onProject(proj);
+      } else if (m.t === "board") {
+        cb.onBoard(m.offers);
       } else if (m.t === "visit") {
         cb.onVisit(m.visit);
       } else if (m.t === "news") {
@@ -1993,6 +2001,8 @@ export function startGame(parent: HTMLElement, token: string, code: string, cb: 
     gift(to, item, n) { send({ t: "gift", to, item, n }); },
     setLook(v) { send({ t: "look", v }); },
     setPet(v) { send({ t: "pet", v }); },
+    offer(item) { send({ t: "offer", item }); },
+    takeOffer(id) { send({ t: "takeOffer", id }); },
     home() { send({ t: "home" }); setFollow(true); },
     contribute(item, n) { send({ t: "contribute", item, n }); },
     bringWish(item, n) { send({ t: "bringWish", item, n }); },

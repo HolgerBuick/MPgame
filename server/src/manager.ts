@@ -110,6 +110,7 @@ export class WorldManager {
       if (w.names) delete w.names[userId];
       if (w.animals) w.animals = w.animals.filter((x) => x.owner !== userId);
       delete w.notices[userId];
+      if (w.board) w.board = w.board.filter((o) => o.by !== userId);
       if (w.visit) w.visit.helpers = w.visit.helpers.filter((h) => h !== userId);
       for (const k of Object.keys(w.parked ?? {})) if (k.startsWith(`${userId}/`)) delete w.parked![k];
       void this.store.save(w).catch((e) => console.error("save failed", e));

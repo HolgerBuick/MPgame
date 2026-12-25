@@ -7,7 +7,7 @@ import { badgeName, lang, otherLang, switchLang, pageName, projectGood, projectN
 import { $, el, show, toast, toastAction } from "./ui/dom";
 import {
   account, built, game, inv, setAccount, setArmed, setGame, setGoalPending, setInv, setOrders, setSheet, setStats,
-  room, setRoom, setTileIcons, setWaiting, setWorld, sheet, stats, world, setMarketTab, setVisit,
+  room, setRoom, setTileIcons, setWaiting, setWorld, sheet, stats, world, setMarketTab, setVisit, setBoard,
 } from "./ui/state";
 import { flyGains, renderChips, renderFly, showNotice, xpFloat } from "./ui/hud";
 import { list } from "./ui/format";
@@ -117,6 +117,7 @@ export function play(code: string) {
         celebrate({ icon: "🎯", title: t("goalTitle"), sub: "", gives: r.gives, sound: "fanfare" });
         releaseDaily();
       }
+      else if (r.why === "sold") { toast(t("boardSold", r.gives.coins ?? 0), 6000); play("coins"); }
       else if (r.why === "visit") celebrate({ icon: "⛵", title: t("visitGot"), sub: t("visitShopHint"), gives: r.gives, sound: "gift" });
       else if (r.why === "daily") dailyOpened(r.streak ?? 1, r.gives);
       else if (r.why === "task") {
@@ -167,6 +168,7 @@ export function play(code: string) {
       else tick(t("tickerGift", g.fromName, game?.mapInfo().players.find((p) => p.id === g.to)?.name ?? "?"));
     },
     onProject: () => { if (sheet === "market") renderSheet(); },
+    onBoard: (offers) => { setBoard(offers); if (sheet === "market") renderSheet(); },
     onVisit: (v) => { setVisit(v); renderToday(); if (sheet === "market") renderSheet(); },
     onNews: (n) => news(account?.id, n),
     onRanks: (r) => { setRanks(r); if (sheet === "menu") renderSheet(); },
@@ -207,6 +209,7 @@ export function leave() {
   setRanks(null);
   setOrders([]);
   setVisit(null);
+  setBoard([]);
 }
 
 /** When I was last in this world (for the "welcome back" card). */

@@ -8,7 +8,7 @@ import {
   EVENT_SLOT_MS, endlessGoal, XP, PROJECT_BY_ID, PROJECTS, nextProject, orderPay, recipeCost, HARBOR_ORDER_BONUS, MILL_WHEAT_SAVE, stackLimit, MAX_STACK, projectMissing, projectShare, giftable, lookCode, isLook, SHIRT_COUNT,
   HAT_COUNT, DECO_BUILDS, TILES, watered, thirsty, WATER_SAVE, SEASONS, SEASON_CROP, seasonAt, seasonEnds, isNight, DAY_MS,
   flowersNear, hiveStart, HIVE_FLOWER_SAVE, HIVE_FLOWERS, BADGES, BADGE_BY_ID, TIER_REWARD, badgeCount, badgeTier, badgeTotal,
-  countWeek, weekValue, wishOn, WISH_SIZE, stockOn, DECO_IDS, visitMissing,
+  countWeek, weekValue, offerable, offerPrice, wishOn, WISH_SIZE, stockOn, DECO_IDS, visitMissing,
 } from "@mpgame/shared";
 import { generateWorld } from "../server/src/worldgen.ts";
 
@@ -423,4 +423,9 @@ test("the visiting boat: a wish that fits the level, two different wares, rare d
     assert.ok(TILES[BUILDS[k].tile].solid);
   }
   assert.deepEqual(visitMissing({ need: { wood: 5, egg: 2 }, have: { wood: 5, egg: 1 } }), { egg: 1 });
+});
+
+test("the island board: only goods, a price between selling and buying, no new coins", () => {
+  assert.ok(offerable("wood") && offerable("egg") && !offerable("coins") && !offerable("rod") && !offerable("gnome") && !offerable("seeds"));
+  assert.equal(offerPrice("wheat", 10), Math.ceil(ITEMS.wheat.sell! * 1.5 * 10));
 });

@@ -1,5 +1,6 @@
 // Player state and the network protocol (client <-> server messages).
 
+import type { OfferView } from "./board.ts";
 import type { Inventory, ItemId, ParkedVehicle, RoomParts } from "./items.ts";
 import type { Crop } from "./farming.ts";
 import type { Animal, AnimalKind, RecipeId } from "./animals.ts";
@@ -82,6 +83,10 @@ export type ClientMsg =
   | { t: "bringWish"; item: ItemId; n: number }
   /** buy one of the visiting boat's decorations (standing at the market) */
   | { t: "buyDeco"; item: DecoId }
+  /** put something up on the island's board (standing at the market) */
+  | { t: "offer"; item: ItemId }
+  /** buy somebody's offer, or take my own back */
+  | { t: "takeOffer"; id: number }
   /** take a companion along (petCode; buys it the first time) or send it home (0) */
   | { t: "pet"; v: number }
   /** choose my shirt and hat colour (lookCode; 0: as picked from my id) */
@@ -154,7 +159,7 @@ export type ServerMsg =
   | { t: "cooked"; i: number; recipe: RecipeId }
   /** something nice for me: a level reached, a goal or the daily gift collected, a lucky find */
   | {
-    t: "reward"; why: "level" | "goal" | "daily" | "lucky" | "prize" | "task" | "tasks" | "album" | "project" | "badge"
+    t: "reward"; why: "level" | "goal" | "daily" | "lucky" | "prize" | "task" | "tasks" | "album" | "project" | "badge" | "sold"
       | "beach" | "bottle" | "treasure" | "visit"; gives: Inventory; level?: number;
     streak?: number;
     /** why "task": which of today's tasks (index into TASKS) · why "album": the page that is full */
@@ -173,6 +178,8 @@ export type ServerMsg =
    * one, nextProject(built), has not been started) and the finished buildings
    */
   | { t: "project"; project: Project | null; built: Landmark[] }
+  /** everything offered on the island's board */
+  | { t: "board"; offers: OfferView[] }
   /** today's visiting boat: its wish and wares (on joining, when something is brought, and on a new day) */
   | { t: "visit"; visit: VisitView }
   /** a line for the world ticker: who did what (v: a level, item, page or stage, by k; p: the building, for k project…) */

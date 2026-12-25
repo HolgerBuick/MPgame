@@ -357,8 +357,9 @@ Jede Runde ist ein Prompt groß und für sich spielbar. Am meisten Wirkung für 
 23. ✅ **Runde 23 – Schöner:** vier Baum- und drei Felsenarten, runde Ufer, Wellen, Gras wächst über Acker- und
     Wegränder, Flecken in den Wiesen, Fenster leuchten nachts, einheitliche Bedienleisten, eine Insel auf dem
     Startbildschirm; behoben: Schatten liefen ins Nachbarbild (dunkle Striche) (2, 16).
-24. **Laufend:** Feinschliff (16). Offen: etwas, wofür man einander
-    braucht (z. B. Tausch); Saison-Saatgut und Inselerweiterung als Münzsenken.
+24. ✅ **Runde 24 – Inselbrett:** Mitspieler verkaufen einander Waren (fester Preis, auch wenn der Verkäufer weg ist) –
+    das erste, wofür man einander wirklich braucht (8, 11).
+25. **Laufend:** Feinschliff (16). Offen: Saison-Saatgut und Inselerweiterung als Münzsenken.
 
 ### Ehrliche Einschätzung (Runde 19): Macht das Spiel Spaß?
 

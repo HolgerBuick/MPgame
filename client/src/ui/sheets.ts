@@ -2,7 +2,7 @@
 import {
   CRAFTS, CROPS, SEASON_CROP, TILE, seasonAt, ITEMS, ITEM_IDS, PLANE_CARGO, TRAILER_SIZE, BAG_SIZE, WORLD_H, WORLD_W, canAfford, loadOf, takesRoom,
   VEHICLES, STORE_SIZE, ANIMALS, ANIMAL_KINDS, levelOf, sellPrice, wantedItems, type Inventory, type ItemId,
-  PROJECT_BY_ID, nextProject, orderPay, projectMissing, projectShare, SHIRT_COUNT, lookCode, TOOLS, DECO_IDS, DECO_PRICES, visitMissing, wishPay, PET_IDS, PET_ICONS, PET_PRICES, petCode,
+  PROJECT_BY_ID, nextProject, orderPay, projectMissing, projectShare, SHIRT_COUNT, lookCode, TOOLS, DECO_IDS, DECO_PRICES, visitMissing, wishPay, BOARD_LOT, BOARD_MAX, offerable, offerPrice, PET_IDS, PET_ICONS, PET_PRICES, petCode,
   type VehicleKind,
 } from "@mpgame/shared";
 import { albumParts, badgeParts, rankParts } from "./today";
@@ -17,7 +17,7 @@ import { bigText, feedbackParts, setBigText } from "./comfort";
 import { $, el, show, toast } from "./dom";
 import { leave, showLobby } from "../main";
 import {
-  type Sheet, account, bagTab, built, game, inv, marketTab, menuTab, orders, room, setBagTab, setMarketTab, setMenuTab, setSheet, sheet, stats, visit, world,
+  type Sheet, account, bagTab, built, game, inv, marketTab, menuTab, orders, room, setBagTab, setMarketTab, setMenuTab, setSheet, sheet, stats, visit, world, board,
 } from "./state";
 import { rideNow } from "./hud";
 import { duration, have, list, missing, seedCrop } from "./format";
@@ -311,7 +311,7 @@ function marketParts(parts: HTMLElement[]) {
   const tabs = el("div", "mtabs");
   for (const [id, icon, label, badge] of [
     ["sell", "🪙", t("tabSell"), sellable.length ? String(sellable.length) : ""],
-    ["orders", "📜", t("tabOrders"), deliverable ? `✓${deliverable}` : ""],
+    ["orders", "📜", t("tabOrders"), deliverable ? `✓${deliverable}` : board.some((o) => o.by !== account?.id) ? "📌" : ""],
     ["buy", "🛒", t("tabBuy"), ""],
     ["project", pdef?.icon ?? "🏛️", t("tabProject"), canBring ? "!" : ""],
     ["visit", "⛵", t("tabVisit"), wished.some((k) => have(k) > 0) ? "!" : ""],
@@ -361,6 +361,7 @@ function marketParts(parts: HTMLElement[]) {
       if (ready) row.classList.add("ready");
       parts.push(row);
     }
+    boardParts(parts, here);
   }
 
   if (marketTab === "buy") {
@@ -495,6 +496,31 @@ function lookParts(): HTMLElement[] {
     row(t("lookShirt"), SHIRTS.map(hex), shirt, (k) => game?.setLook(lookCode(k, hat))),
     row(t("lookHat"), HATS.map(([c]) => c), hat, (k) => game?.setLook(lookCode(shirt, k))),
   ];
+}
+
+/** The island's board: what the others offer (one tap buys it), mine, and what I could put up. */
+function boardParts(parts: HTMLElement[], here: boolean) {
+  const me = account?.id;
+  const others = board.filter((o) => o.by !== me), mine = board.filter((o) => o.by === me);
+  parts.push(el("h4", "", t("boardTitle")), el("p", "", t("boardHint")));
+  for (const o of [...others, ...mine]) {
+    const own = o.by === me, price = offerPrice(o.item, o.n);
+    const row = mrow(ITEMS[o.item].icon, `${o.n} × ${itemName(o.item)}`, 0, "",
+      [btn(own ? t("boardBack") : t("boardBuy", price), () => game?.takeOffer(o.id), !here || (!own && have("coins") < price), own ? "small" : "take")]);
+    const who = el("small", "", "");
+    who.textContent = own ? t("boardMine", price) : o.name; // a name is text, never markup
+    row.querySelector(".nm")!.append(who);
+    parts.push(row);
+  }
+  if (mine.length >= BOARD_MAX) return;
+  const spare = ITEM_IDS.filter((k) => offerable(k) && have(k) > 0);
+  if (!spare.length) return;
+  parts.push(el("h4", "", t("boardPut")));
+  for (const k of spare) {
+    const n = Math.min(BOARD_LOT, have(k));
+    parts.push(mrow(ITEMS[k].icon, itemName(k), have(k), "",
+      [btn(t("boardOffer", n, offerPrice(k, n)), () => game?.offer(k), !here, "offer")]));
+  }
 }
 
 /** Companions: buy one once, then take it along or send it home. */
